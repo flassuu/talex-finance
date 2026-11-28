@@ -72,7 +72,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -295,9 +296,11 @@ private fun RowScope.LeftPill(
     onQuickAdd: () -> Unit,
 ) {
     val bounds = remember { mutableStateListOf<Rect?>(null, null, null) }
+    var pillCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var dragIndex by remember { mutableStateOf<Int?>(null) }
     var stretch by remember { mutableStateOf(0f) }
     val displayIndex = dragIndex ?: activeIndex
+    val active = displayIndex
 
     Row(
         modifier = Modifier
@@ -306,12 +309,14 @@ private fun RowScope.LeftPill(
             .graphicsLayer { scaleX = 1f + stretch }
             .frostedGlass(hazeState = hazeState, shape = CircleShape)
             .padding(6.dp)
+            .onGloballyPositioned { pillCoordinates = it }
             .pointerInput(destinations) {
                 detectHorizontalDragGestures(
                     onDragStart = { offset ->
                         haptics?.perform(Feel.Press)
                         stretch = 0f
-                        val index = slotIndexAt(offset.x, bounds)
+                        val root = pillCoordinates?.localToRoot(offset) ?: offset
+                        val index = slotIndexAt(root.x, bounds)
                         if (index != null) {
                             dragIndex = index
                             haptics?.perform(Feel.Tick)
@@ -319,7 +324,8 @@ private fun RowScope.LeftPill(
                     },
                     onHorizontalDrag = { change, delta ->
                         stretch = (stretch + delta / 900f).coerceIn(-0.06f, 0.06f)
-                        val index = slotIndexAt(change.position.x, bounds)
+                        val root = pillCoordinates?.localToRoot(change.position) ?: change.position
+                        val index = slotIndexAt(root.x, bounds)
                         if (index != null && index != dragIndex) {
                             dragIndex = index
                             haptics?.perform(Feel.Tick)
@@ -339,39 +345,46 @@ private fun RowScope.LeftPill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        val active = displayIndex
-        val leftBalance by animateFloatAsState(
-            targetValue = if (active == 2) 0.8f else 0.0001f,
-            animationSpec = TalexMotion.SpatialDefault,
-            label = "leftBalance",
-        )
-        val rightBalance by animateFloatAsState(
-            targetValue = if (active == 0 || active == 1) 1.8f else 1f,
-            animationSpec = TalexMotion.SpatialDefault,
-            label = "rightBalance",
-        )
-
-        DockSlot(
-            destination = destinations[0],
-            selected = active == 0,
-            onClick = { onNavigate(destinations[0].route) },
-            modifier = Modifier.onGloballyPositioned { bounds[0] = it.boundsInParent() },
-        )
-        DockSlot(
-            destination = destinations[1],
-            selected = active == 1,
-            onClick = { onNavigate(destinations[1].route) },
-            modifier = Modifier.onGloballyPositioned { bounds[1] = it.boundsInParent() },
-        )
-        Spacer(Modifier.weight(leftBalance.coerceAtLeast(0.0001f)))
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            DockSlot(
+                destination = destinations[0],
+                selected = active == 0,
+                onClick = {
+                    haptics?.perform(Feel.Tap)
+                    onNavigate(destinations[0].route)
+                },
+                modifier = Modifier.onGloballyPositioned { bounds[0] = it.boundsInRoot() },
+            )
+            DockSlot(
+                destination = destinations[1],
+                selected = active == 1,
+                onClick = {
+                    haptics?.perform(Feel.Tap)
+                    onNavigate(destinations[1].route)
+                },
+                modifier = Modifier.onGloballyPositioned { bounds[1] = it.boundsInRoot() },
+            )
+        }
         QuickAddButton(onClick = onQuickAdd, haptics = haptics)
-        DockSlot(
-            destination = destinations[2],
-            selected = active == 2,
-            onClick = { onNavigate(destinations[2].route) },
-            modifier = Modifier.onGloballyPositioned { bounds[2] = it.boundsInParent() },
-        )
-        Spacer(Modifier.weight(rightBalance.coerceAtLeast(0.0001f)))
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            DockSlot(
+                destination = destinations[2],
+                selected = active == 2,
+                onClick = {
+                    haptics?.perform(Feel.Tap)
+                    onNavigate(destinations[2].route)
+                },
+                modifier = Modifier.onGloballyPositioned { bounds[2] = it.boundsInRoot() },
+            )
+        }
     }
 }
 
@@ -383,7 +396,7 @@ private fun RowScope.DockSlot(
     modifier: Modifier = Modifier,
 ) {
     val weight by animateFloatAsState(
-        targetValue = if (selected) 1.8f else 1f,
+        targetValue = if (selected) 3f else 1f,
         animationSpec = TalexMotion.SpatialDefault,
         label = "slotWeight",
     )
@@ -408,7 +421,7 @@ private fun RowScope.DockSlot(
                 },
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -420,7 +433,7 @@ private fun RowScope.DockSlot(
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(18.dp),
         )
         AnimatedVisibility(
             visible = selected,
@@ -433,11 +446,11 @@ private fun RowScope.DockSlot(
         ) {
             Text(
                 text = stringResource(destination.labelRes),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 6.dp),
+                modifier = Modifier.padding(start = 4.dp),
             )
         }
     }

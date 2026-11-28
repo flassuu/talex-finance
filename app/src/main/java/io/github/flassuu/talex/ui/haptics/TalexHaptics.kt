@@ -3,9 +3,11 @@ package io.github.flassuu.talex.ui.haptics
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -58,6 +60,10 @@ class TalexHaptics(
         if (!enabled || count <= 0) return
         sink.cascade(count)
     }
+
+    private companion object {
+        const val TAG = "TalexHaptics"
+    }
 }
 
 /**
@@ -74,24 +80,53 @@ class AndroidHapticSink(context: Context) : HapticSink {
     }
 
     override fun perform(feel: Feel) {
-        val device = vibrator?.takeIf { it.hasVibrator() } ?: return
-        runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                device.vibrate(composition(feel))
-            } else {
-                device.vibrate(VibrationEffect.createOneShot(legacyDuration(feel), 90))
+        val device = vibrator?.takeIf { it.hasVibrator() }
+        if (device == null) {
+            Log.w(TAG, "perform $feel: no vibrator")
+            return
+        }
+        val played = runCatching {
+            when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> device.vibrate(
+                    composition(feel),
+                    VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH),
+                )
+
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> device.vibrate(composition(feel))
+
+                else -> device.vibrate(
+                    VibrationEffect.createOneShot(legacyDuration(feel), 160),
+                )
             }
+        }.onFailure { Log.w(TAG, "Haptic $feel failed", it) }.isSuccess
+        if (!played) {
+            runCatching {
+                device.vibrate(VibrationEffect.createOneShot(legacyDuration(feel), 160))
+            }.onFailure { Log.w(TAG, "Haptic fallback $feel failed", it) }
         }
     }
 
     override fun cascade(count: Int) {
         val device = vibrator?.takeIf { it.hasVibrator() } ?: return
-        runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                device.vibrate(cascadeComposition(count))
-            } else {
-                device.vibrate(VibrationEffect.createOneShot(legacyDuration(Feel.Tick), 70))
+        val played = runCatching {
+            when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> device.vibrate(
+                    cascadeComposition(count),
+                    VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH),
+                )
+
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
+                    device.vibrate(cascadeComposition(count))
+
+                else -> device.vibrate(
+                    VibrationEffect.createOneShot(legacyDuration(Feel.Tick), 70),
+                )
             }
+        }.onFailure { Log.w(TAG, "Haptic cascade failed", it) }.isSuccess
+        if (!played) {
+            runCatching {
+                device.vibrate(VibrationEffect.createOneShot(legacyDuration(Feel.Tick), 140))
+            }.onFailure { Log.w(TAG, "Haptic cascade fallback failed", it) }
         }
     }
 
@@ -101,51 +136,51 @@ class AndroidHapticSink(context: Context) : HapticSink {
         when (feel) {
             Feel.Tap -> composition.addPrimitive(
                 VibrationEffect.Composition.PRIMITIVE_CLICK,
-                0.55f,
+                1.0f,
             )
 
             Feel.Press -> composition.addPrimitive(
                 VibrationEffect.Composition.PRIMITIVE_TICK,
-                0.45f,
+                0.6f,
             )
 
             Feel.Tick -> composition.addPrimitive(
                 VibrationEffect.Composition.PRIMITIVE_TICK,
-                0.75f,
+                0.9f,
             )
 
             Feel.ToggleOn -> {
-                composition.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.8f)
-                composition.addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.5f, 40)
+                composition.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f)
+                composition.addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.7f, 40)
             }
 
             Feel.ToggleOff -> composition.addPrimitive(
                 VibrationEffect.Composition.PRIMITIVE_TICK,
-                0.65f,
+                0.8f,
             )
 
             Feel.Rise -> {
                 composition.addPrimitive(
                     VibrationEffect.Composition.PRIMITIVE_QUICK_RISE,
-                    0.55f,
+                    0.8f,
                 )
-                composition.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.7f, 10)
+                composition.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.9f, 10)
             }
 
             Feel.Fall -> composition.addPrimitive(
                 VibrationEffect.Composition.PRIMITIVE_QUICK_FALL,
-                0.5f,
+                0.7f,
             )
 
             Feel.Confirm -> {
-                composition.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.6f)
+                composition.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.9f)
                 composition.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f, 70)
             }
 
             Feel.Reject -> {
                 composition.addPrimitive(
                     VibrationEffect.Composition.PRIMITIVE_QUICK_FALL,
-                    0.7f,
+                    0.9f,
                 )
                 composition.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f, 30)
                 composition.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f, 60)
@@ -159,7 +194,7 @@ class AndroidHapticSink(context: Context) : HapticSink {
         val composition = VibrationEffect.startComposition()
         val steps = count.coerceAtMost(6)
         repeat(steps) { index ->
-            val scale = 0.35f + 0.4f * index / (steps - 1).coerceAtLeast(1)
+            val scale = 0.5f + 0.5f * index / (steps - 1).coerceAtLeast(1)
             composition.addPrimitive(
                 VibrationEffect.Composition.PRIMITIVE_TICK,
                 scale,
@@ -170,15 +205,19 @@ class AndroidHapticSink(context: Context) : HapticSink {
     }
 
     private fun legacyDuration(feel: Feel): Long = when (feel) {
-        Feel.Tap -> 10L
-        Feel.Press -> 8L
-        Feel.Tick -> 8L
-        Feel.ToggleOn -> 22L
-        Feel.ToggleOff -> 10L
-        Feel.Rise -> 18L
-        Feel.Fall -> 14L
-        Feel.Confirm -> 34L
-        Feel.Reject -> 40L
+        Feel.Tap -> 15L
+        Feel.Press -> 10L
+        Feel.Tick -> 10L
+        Feel.ToggleOn -> 25L
+        Feel.ToggleOff -> 12L
+        Feel.Rise -> 20L
+        Feel.Fall -> 16L
+        Feel.Confirm -> 40L
+        Feel.Reject -> 50L
+    }
+
+    private companion object {
+        const val TAG = "TalexHaptics"
     }
 }
 
