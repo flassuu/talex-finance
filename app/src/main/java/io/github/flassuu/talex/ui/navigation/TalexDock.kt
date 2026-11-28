@@ -26,6 +26,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -208,17 +209,19 @@ fun TalexFloatingDock(
                 animationSpec = spring(dampingRatio = 0.9f, stiffness = 260f),
             ),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalAlignment = Alignment.End,
-            ) {
+            BoxWithConstraints {
+                val menuMaxHeight = (maxHeight - 96.dp).coerceAtLeast(180.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.End,
+                ) {
                 AnimatedVisibility(visible = menuState.isOpen) {
                     Column(
                         modifier = Modifier
-                            .heightIn(max = 460.dp)
+                            .heightIn(max = menuMaxHeight)
                             .verticalScroll(rememberScrollState())
                             .padding(bottom = 8.dp),
                         horizontalAlignment = Alignment.End,
@@ -270,22 +273,19 @@ fun TalexFloatingDock(
                         haptics = haptics,
                         onNavigate = onNavigate,
                         onQuickAdd = onQuickAdd,
-                        modifier = Modifier.weight(4f),
-                    )
-                    Box(
                         modifier = Modifier.weight(1f),
-                        contentAlignment = Alignment.CenterEnd,
-                    ) {
-                        FabIsland(
-                            currentRoute = currentRoute,
-                            overflow = overflow,
-                            menuState = menuState,
-                            hazeState = hazeState,
-                            haptics = haptics,
-                            onNavigate = onNavigate,
-                        )
-                    }
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    FabIsland(
+                        currentRoute = currentRoute,
+                        overflow = overflow,
+                        menuState = menuState,
+                        hazeState = hazeState,
+                        haptics = haptics,
+                        onNavigate = onNavigate,
+                    )
                 }
+            }
             }
         }
     }
@@ -382,10 +382,9 @@ private fun RowScope.LeftPill(
         QuickAddButton(
             onClick = onQuickAdd,
             haptics = haptics,
-            modifier = Modifier.weight(1f),
         )
         Row(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1.2f),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
@@ -546,8 +545,8 @@ private fun FabIsland(
 
     Row(
         modifier = Modifier
-            .heightIn(min = 52.dp)
-            .widthIn(min = 52.dp)
+            .heightIn(min = 64.dp)
+            .widthIn(min = 64.dp)
             .animateContentSize()
             .clip(RoundedCornerShape(corner))
             .frostedGlass(
