@@ -270,17 +270,21 @@ fun TalexFloatingDock(
                         haptics = haptics,
                         onNavigate = onNavigate,
                         onQuickAdd = onQuickAdd,
+                        modifier = Modifier.weight(4f),
+                    )
+                    Box(
                         modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    FabIsland(
-                        currentRoute = currentRoute,
-                        overflow = overflow,
-                        menuState = menuState,
-                        hazeState = hazeState,
-                        haptics = haptics,
-                        onNavigate = onNavigate,
-                    )
+                        contentAlignment = Alignment.CenterEnd,
+                    ) {
+                        FabIsland(
+                            currentRoute = currentRoute,
+                            overflow = overflow,
+                            menuState = menuState,
+                            hazeState = hazeState,
+                            haptics = haptics,
+                            onNavigate = onNavigate,
+                        )
+                    }
                 }
             }
         }
@@ -346,7 +350,7 @@ private fun RowScope.LeftPill(
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Row(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(2f),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
@@ -375,7 +379,11 @@ private fun RowScope.LeftPill(
                     .onGloballyPositioned { bounds[1] = it.boundsInRoot() },
             )
         }
-        QuickAddButton(onClick = onQuickAdd, haptics = haptics)
+        QuickAddButton(
+            onClick = onQuickAdd,
+            haptics = haptics,
+            modifier = Modifier.weight(1f),
+        )
         Row(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
@@ -457,11 +465,12 @@ private fun DockSlot(
                 animationSpec = spring(dampingRatio = 0.72f, stiffness = 380f),
             ) + fadeOut(animationSpec = tween(110)),
         ) {
+            val label = stringResource(destination.labelRes)
             Text(
-                text = stringResource(destination.labelRes),
+                text = label,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
-                maxLines = 2,
+                maxLines = if (label.contains(' ')) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 4.dp),
             )
