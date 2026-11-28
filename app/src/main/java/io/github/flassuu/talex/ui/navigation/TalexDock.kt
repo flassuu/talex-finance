@@ -262,23 +262,30 @@ fun TalexFloatingDock(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     LeftPill(
-                        destinations = destinations,
+                        destinations = destinations.take(2),
                         activeIndex = activeIndex,
                         hazeState = hazeState,
                         haptics = haptics,
                         onNavigate = onNavigate,
-                        onQuickAdd = onQuickAdd,
+                        modifier = Modifier.weight(2f),
                     )
-                    FabIsland(
+                    QuickAddButton(
+                        onClick = onQuickAdd,
+                        haptics = haptics,
+                        modifier = Modifier.weight(1f),
+                    )
+                    RightIsland(
+                        accountDestination = destinations[2],
+                        accountActive = activeIndex == 2,
                         currentRoute = currentRoute,
                         overflow = overflow,
                         menuState = menuState,
                         hazeState = hazeState,
                         haptics = haptics,
                         onNavigate = onNavigate,
+                        modifier = Modifier.weight(2f),
                     )
                 }
             }
@@ -293,18 +300,16 @@ private fun RowScope.LeftPill(
     hazeState: HazeState,
     haptics: TalexHaptics?,
     onNavigate: (String) -> Unit,
-    onQuickAdd: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val bounds = remember { mutableStateListOf<Rect?>(null, null, null) }
+    val bounds = remember { mutableStateListOf<Rect?>(null, null) }
     var pillCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var dragIndex by remember { mutableStateOf<Int?>(null) }
     var stretch by remember { mutableStateOf(0f) }
-    val displayIndex = dragIndex ?: activeIndex
-    val active = displayIndex
+    val active = dragIndex ?: activeIndex
 
     Row(
-        modifier = Modifier
-            .weight(1f)
+        modifier = modifier
             .height(64.dp)
             .graphicsLayer { scaleX = 1f + stretch }
             .frostedGlass(hazeState = hazeState, shape = CircleShape)
@@ -345,64 +350,81 @@ private fun RowScope.LeftPill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
+        destinations.forEachIndexed { index, destination ->
             DockSlot(
-                destination = destinations[0],
-                selected = active == 0,
+                destination = destination,
+                selected = active == index,
                 onClick = {
                     haptics?.perform(Feel.Tap)
-                    onNavigate(destinations[0].route)
+                    onNavigate(destination.route)
                 },
-                modifier = Modifier.onGloballyPositioned { bounds[0] = it.boundsInRoot() },
-            )
-            DockSlot(
-                destination = destinations[1],
-                selected = active == 1,
-                onClick = {
-                    haptics?.perform(Feel.Tap)
-                    onNavigate(destinations[1].route)
-                },
-                modifier = Modifier.onGloballyPositioned { bounds[1] = it.boundsInRoot() },
-            )
-        }
-        QuickAddButton(onClick = onQuickAdd, haptics = haptics)
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            DockSlot(
-                destination = destinations[2],
-                selected = active == 2,
-                onClick = {
-                    haptics?.perform(Feel.Tap)
-                    onNavigate(destinations[2].route)
-                },
-                modifier = Modifier.onGloballyPositioned { bounds[2] = it.boundsInRoot() },
+                modifier = Modifier
+                    .weight(slotWeight(active == index))
+                    .onGloballyPositioned { bounds[index] = it.boundsInRoot() },
             )
         }
     }
 }
 
 @Composable
-private fun RowScope.DockSlot(
-    destination: NavDestination,
-    selected: Boolean,
-    onClick: () -> Unit,
+private fun RowScope.RightIsland(
+    accountDestination: NavDestination,
+    accountActive: Boolean,
+    currentRoute: String?,
+    overflow: List<DockDestination>,
+    menuState: FabMenuState,
+    hazeState: HazeState,
+    haptics: TalexHaptics?,
+    onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    Row(
+        modifier = modifier
+            .height(64.dp)
+            .frostedGlass(hazeState = hazeState, shape = CircleShape)
+            .padding(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        DockSlot(
+            destination = accountDestination,
+            selected = accountActive,
+            onClick = {
+                haptics?.perform(Feel.Tap)
+                onNavigate(accountDestination.route)
+            },
+            modifier = Modifier.weight(1f),
+        )
+        FabIsland(
+            currentRoute = currentRoute,
+            overflow = overflow,
+            menuState = menuState,
+            hazeState = hazeState,
+            haptics = haptics,
+            onNavigate = onNavigate,
+        )
+    }
+}
+
+@Composable
+private fun slotWeight(selected: Boolean): Float {
     val weight by animateFloatAsState(
         targetValue = if (selected) 3f else 1f,
         animationSpec = TalexMotion.SpatialDefault,
         label = "slotWeight",
     )
+    return weight
+}
+
+@Composable
+private fun DockSlot(
+    destination: NavDestination,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Row(
         modifier = modifier
-            .weight(weight)
             .height(52.dp)
             .clip(CircleShape)
             .then(
@@ -421,7 +443,7 @@ private fun RowScope.DockSlot(
                 },
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp),
+            .padding(horizontal = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -433,7 +455,7 @@ private fun RowScope.DockSlot(
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(16.dp),
         )
         AnimatedVisibility(
             visible = selected,
@@ -457,22 +479,28 @@ private fun RowScope.DockSlot(
 }
 
 @Composable
-private fun QuickAddButton(onClick: () -> Unit, haptics: TalexHaptics?) {
-    FilledIconButton(
-        onClick = {
-            haptics?.perform(Feel.Tap)
-            onClick()
-        },
-        modifier = Modifier.size(48.dp),
-        colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-        ),
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.Add,
-            contentDescription = stringResource(R.string.cd_add),
-        )
+private fun QuickAddButton(
+    onClick: () -> Unit,
+    haptics: TalexHaptics?,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        FilledIconButton(
+            onClick = {
+                haptics?.perform(Feel.Tap)
+                onClick()
+            },
+            modifier = Modifier.size(48.dp),
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Add,
+                contentDescription = stringResource(R.string.cd_add),
+            )
+        }
     }
 }
 
@@ -518,8 +546,8 @@ private fun FabIsland(
 
     Row(
         modifier = Modifier
-            .heightIn(min = 56.dp)
-            .widthIn(min = 56.dp)
+            .heightIn(min = 52.dp)
+            .widthIn(min = 52.dp)
             .animateContentSize()
             .clip(RoundedCornerShape(corner))
             .frostedGlass(
