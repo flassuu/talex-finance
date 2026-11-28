@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -31,9 +32,10 @@ fun Modifier.frostedGlass(
     shape: Shape,
     enabled: Boolean = LocalFrostedBlurEnabled.current,
     blurRadius: Dp = 20.dp,
+    tint: Color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
+    rimColor: Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
 ): Modifier {
-    val tint = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f)
-    val rim = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+    val rim = rimColor
     val clipped = clip(shape)
     return if (enabled) {
         clipped

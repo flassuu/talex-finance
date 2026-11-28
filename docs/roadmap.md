@@ -683,8 +683,8 @@ accessibility compliance, governed by the written specification in
 [ADR-0039](decisions/0039-expressive-design-system.md).
 
 **Status:** in progress (2026-11-28). 7.1 design tokens, theme engine, fonts,
-haptics and frosted blur are implemented; ADR-0039 is accepted and ADR-0040
-replaces its font choice. 7.2–7.7 remain.
+haptics and frosted blur, and 7.2 the two-island floating dock are implemented;
+ADR-0039 is accepted and ADR-0040 replaces its font choice. 7.3–7.7 remain.
 
 ### 7.1 Design tokens, theme engine, fonts and haptics (`ui/theme`, `ui/haptics`)
 
@@ -720,6 +720,11 @@ unlock); monetary styles render with tabular numerals (`tnum`); `TalexHaptics` a
 `AppearancePreferences` have unit tests.
 
 ### 7.2 Two-island floating dock and `=FABs` speed-dial (`ui/navigation`)
+
+**Status:** implemented (2026-11-28). The two-island frosted dock, the `=FABs`
+speed-dial with tap and hold-and-slide, drag-to-select and scroll auto-hide are
+in place; `FabMenuState` hit-testing has unit tests, and unit tests,
+`lintDebug` and the debug APK are green.
 
 - Replace the full-width flat bottom bar and `MoreSheet` with the two-island
   floating frosted dock (`[( #Page  #  (+)  # )]  [ = ]`):

@@ -1,52 +1,21 @@
 package io.github.flassuu.talex.ui.navigation
 
-import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.Label
-import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material.icons.outlined.SwapHoriz
-import androidx.compose.material.icons.outlined.TrendingDown
-import androidx.compose.material.icons.outlined.TrendingUp
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -57,6 +26,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.data.session.LockState
 import io.github.flassuu.talex.domain.usecase.RecurringGeneration
@@ -72,18 +43,17 @@ import io.github.flassuu.talex.feature.entries.TransactionsScreen
 import io.github.flassuu.talex.feature.goals.GoalDetailScreen
 import io.github.flassuu.talex.feature.goals.GoalsScreen
 import io.github.flassuu.talex.feature.overview.OverviewScreen
+import io.github.flassuu.talex.feature.rates.RatesScreen
 import io.github.flassuu.talex.feature.recurring.RecurringScreen
 import io.github.flassuu.talex.feature.reports.CategoryReportsScreen
-import io.github.flassuu.talex.feature.rates.RatesScreen
 import io.github.flassuu.talex.feature.settings.ChangeBaseCurrencyScreen
 import io.github.flassuu.talex.feature.settings.PrivacyViewModel
 import io.github.flassuu.talex.feature.settings.SettingsScreen
+import io.github.flassuu.talex.feature.setup.SetupScreen
 import io.github.flassuu.talex.feature.tags.TagsScreen
 import io.github.flassuu.talex.feature.transfers.TransferEditScreen
-import io.github.flassuu.talex.feature.setup.SetupScreen
 import io.github.flassuu.talex.feature.unlock.UnlockScreen
 import io.github.flassuu.talex.ui.component.LocalAmountsHidden
-import io.github.flassuu.talex.ui.component.NavDestination
 import io.github.flassuu.talex.ui.component.formatMoney
 
 @Composable
@@ -156,138 +126,130 @@ private fun MainShell(slots: List<String>) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
-    var showMore by remember { mutableStateOf(false) }
+    val hazeState = remember { HazeState() }
+    val dockScroll = rememberDockScrollState()
 
-    Scaffold(
-        bottomBar = {
-            TalexBottomBar(
-                currentRoute = currentRoute,
-                slots = slots,
-                onNavigate = navController::navigateTopLevel,
-                onQuickAdd = { navController.navigate(Routes.entryNew("EXPENSE")) },
-                onMore = { showMore = true },
-            )
-        },
-    ) { innerPadding ->
-        Column(modifier = Modifier.padding(innerPadding)) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(hazeState)
+                .nestedScroll(dockScroll.connection),
+        ) {
             NavHost(
                 navController = navController,
                 startDestination = Routes.OVERVIEW,
-                modifier = Modifier.weight(1f),
             ) {
-            composable(Routes.OVERVIEW) { OverviewScreen() }
-            composable(Routes.TRANSACTIONS) {
-                TransactionsScreen(
-                    onOpenEntry = { entryId ->
-                        navController.navigate(Routes.entryEdit(entryId))
-                    },
-                    onOpenTransfer = { transferId ->
-                        navController.navigate(Routes.transferEdit(transferId))
-                    },
-                )
-            }
-            composable(
-                route = Routes.ENTRY_NEW,
-                arguments = listOf(navArgument("type") { type = NavType.StringType }),
-            ) {
-                EntryEditScreen(onDone = { navController.popBackStack() })
-            }
-            composable(
-                route = Routes.ENTRY_EDIT,
-                arguments = listOf(navArgument("entryId") { type = NavType.StringType }),
-            ) {
-                EntryEditScreen(onDone = { navController.popBackStack() })
-            }
-            composable(Routes.TRANSFER_NEW) {
-                TransferEditScreen(onDone = { navController.popBackStack() })
-            }
-            composable(
-                route = Routes.TRANSFER_EDIT,
-                arguments = listOf(navArgument("transferId") { type = NavType.StringType }),
-            ) {
-                TransferEditScreen(onDone = { navController.popBackStack() })
-            }
-            composable(
-                route = Routes.TRANSACTIONS_FILTERED,
-                arguments = listOf(navArgument("categoryId") { type = NavType.StringType }),
-            ) {
-                TransactionsScreen(
-                    onOpenEntry = { entryId ->
-                        navController.navigate(Routes.entryEdit(entryId))
-                    },
-                    onOpenTransfer = { transferId ->
-                        navController.navigate(Routes.transferEdit(transferId))
-                    },
-                )
-            }
-            composable(Routes.CATEGORIES) {
-                CategoriesScreen(
-                    onViewTransactions = { categoryId ->
-                        navController.navigate(Routes.transactionsFiltered(categoryId))
-                    },
-                )
-            }
-            composable(Routes.RECURRING) { RecurringScreen() }
-            composable(Routes.ACCOUNTS) {
-                AccountsScreen(
-                    onOpenAccount = { accountId ->
-                        navController.navigate(Routes.accountDetail(accountId))
-                    },
-                )
-            }
-            composable(
-                route = Routes.ACCOUNT_DETAIL,
-                arguments = listOf(navArgument("accountId") { type = NavType.StringType }),
-            ) {
-                AccountDetailScreen(onBack = { navController.popBackStack() })
-            }
-            composable(Routes.BUDGETS) { BudgetsScreen() }
-            composable(Routes.GOALS) {
-                GoalsScreen(
-                    onOpenGoal = { goalId ->
-                        navController.navigate(Routes.goalDetail(goalId))
-                    },
-                )
-            }
-            composable(
-                route = Routes.GOAL_DETAIL,
-                arguments = listOf(navArgument("goalId") { type = NavType.StringType }),
-            ) {
-                GoalDetailScreen(onBack = { navController.popBackStack() })
-            }
-            composable(Routes.ASSETS) {
-                AssetsScreen(
-                    onOpenAccount = { accountId ->
-                        navController.navigate(Routes.accountDetail(accountId))
-                    },
-                )
-            }
-            composable(Routes.ANALYTICS) { AnalyticsScreen() }
-            composable(Routes.REPORTS) { CategoryReportsScreen() }
-            composable(Routes.SETTINGS) {
-                SettingsScreen(
-                    onOpenRates = { navController.navigate(Routes.RATES) },
-                    onOpenChangeBase = { navController.navigate(Routes.CHANGE_BASE_CURRENCY) },
-                )
-            }
-            composable(Routes.RATES) {
-                RatesScreen()
-            }
-            composable(Routes.CHANGE_BASE_CURRENCY) {
-                ChangeBaseCurrencyScreen(onBack = { navController.popBackStack() })
-            }
-            composable(Routes.TAGS) { TagsScreen() }
+                composable(Routes.OVERVIEW) { OverviewScreen() }
+                composable(Routes.TRANSACTIONS) {
+                    TransactionsScreen(
+                        onOpenEntry = { entryId ->
+                            navController.navigate(Routes.entryEdit(entryId))
+                        },
+                        onOpenTransfer = { transferId ->
+                            navController.navigate(Routes.transferEdit(transferId))
+                        },
+                    )
+                }
+                composable(
+                    route = Routes.ENTRY_NEW,
+                    arguments = listOf(navArgument("type") { type = NavType.StringType }),
+                ) {
+                    EntryEditScreen(onDone = { navController.popBackStack() })
+                }
+                composable(
+                    route = Routes.ENTRY_EDIT,
+                    arguments = listOf(navArgument("entryId") { type = NavType.StringType }),
+                ) {
+                    EntryEditScreen(onDone = { navController.popBackStack() })
+                }
+                composable(Routes.TRANSFER_NEW) {
+                    TransferEditScreen(onDone = { navController.popBackStack() })
+                }
+                composable(
+                    route = Routes.TRANSFER_EDIT,
+                    arguments = listOf(navArgument("transferId") { type = NavType.StringType }),
+                ) {
+                    TransferEditScreen(onDone = { navController.popBackStack() })
+                }
+                composable(
+                    route = Routes.TRANSACTIONS_FILTERED,
+                    arguments = listOf(navArgument("categoryId") { type = NavType.StringType }),
+                ) {
+                    TransactionsScreen(
+                        onOpenEntry = { entryId ->
+                            navController.navigate(Routes.entryEdit(entryId))
+                        },
+                        onOpenTransfer = { transferId ->
+                            navController.navigate(Routes.transferEdit(transferId))
+                        },
+                    )
+                }
+                composable(Routes.CATEGORIES) {
+                    CategoriesScreen(
+                        onViewTransactions = { categoryId ->
+                            navController.navigate(Routes.transactionsFiltered(categoryId))
+                        },
+                    )
+                }
+                composable(Routes.RECURRING) { RecurringScreen() }
+                composable(Routes.ACCOUNTS) {
+                    AccountsScreen(
+                        onOpenAccount = { accountId ->
+                            navController.navigate(Routes.accountDetail(accountId))
+                        },
+                    )
+                }
+                composable(
+                    route = Routes.ACCOUNT_DETAIL,
+                    arguments = listOf(navArgument("accountId") { type = NavType.StringType }),
+                ) {
+                    AccountDetailScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Routes.BUDGETS) { BudgetsScreen() }
+                composable(Routes.GOALS) {
+                    GoalsScreen(
+                        onOpenGoal = { goalId ->
+                            navController.navigate(Routes.goalDetail(goalId))
+                        },
+                    )
+                }
+                composable(
+                    route = Routes.GOAL_DETAIL,
+                    arguments = listOf(navArgument("goalId") { type = NavType.StringType }),
+                ) {
+                    GoalDetailScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Routes.ASSETS) {
+                    AssetsScreen(
+                        onOpenAccount = { accountId ->
+                            navController.navigate(Routes.accountDetail(accountId))
+                        },
+                    )
+                }
+                composable(Routes.ANALYTICS) { AnalyticsScreen() }
+                composable(Routes.REPORTS) { CategoryReportsScreen() }
+                composable(Routes.SETTINGS) {
+                    SettingsScreen(
+                        onOpenRates = { navController.navigate(Routes.RATES) },
+                        onOpenChangeBase = { navController.navigate(Routes.CHANGE_BASE_CURRENCY) },
+                    )
+                }
+                composable(Routes.RATES) { RatesScreen() }
+                composable(Routes.CHANGE_BASE_CURRENCY) {
+                    ChangeBaseCurrencyScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Routes.TAGS) { TagsScreen() }
             }
         }
-    }
-
-    if (showMore) {
-        MoreSheet(
-            onDismiss = { showMore = false },
-            onNavigate = { route ->
-                showMore = false
-                navController.navigateTopLevel(route)
-            },
+        TalexFloatingDock(
+            currentRoute = currentRoute,
+            slots = slots,
+            hazeState = hazeState,
+            dockScroll = dockScroll,
+            onNavigate = navController::navigateTopLevel,
+            onQuickAdd = { navController.navigate(Routes.entryNew("EXPENSE")) },
+            modifier = Modifier.fillMaxSize(),
         )
     }
 }
@@ -300,129 +262,3 @@ private fun NavHostController.navigateTopLevel(route: String) {
         popUpTo(graph.findStartDestination().id) { inclusive = false }
     }
 }
-
-@Composable
-private fun TalexBottomBar(
-    currentRoute: String?,
-    slots: List<String>,
-    onNavigate: (String) -> Unit,
-    onQuickAdd: () -> Unit,
-    onMore: () -> Unit,
-) {
-    val destinations = remember(slots) {
-        val configured = slots.mapNotNull { NavDestination.fromRoute(it) }
-        if (configured.size >= 3) configured.take(3) else NavDestination.defaults
-    }
-    Surface(tonalElevation = 3.dp) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .height(72.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            destinations.forEachIndexed { index, destination ->
-                if (index == 2) AddSlot(onClick = onQuickAdd)
-                BottomBarItem(
-                    selected = isDestinationSelected(destination, currentRoute),
-                    icon = destination.icon,
-                    labelRes = destination.labelRes,
-                    onClick = { onNavigate(destination.route) },
-                )
-            }
-            BottomBarItem(
-                selected = false,
-                icon = Icons.Outlined.MoreHoriz,
-                labelRes = R.string.more_title,
-                onClick = onMore,
-            )
-        }
-    }
-}
-
-private fun isDestinationSelected(destination: NavDestination, currentRoute: String?): Boolean =
-    currentRoute == destination.route ||
-        (destination == NavDestination.TRANSACTIONS &&
-            currentRoute?.startsWith(Routes.TRANSACTIONS) == true)
-
-@Composable
-private fun RowScope.BottomBarItem(
-    selected: Boolean,
-    icon: ImageVector,
-    @StringRes labelRes: Int,
-    onClick: () -> Unit,
-) {
-    val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    Column(
-        modifier = Modifier
-            .weight(1f)
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(imageVector = icon, contentDescription = stringResource(labelRes), tint = color)
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = stringResource(labelRes),
-            style = MaterialTheme.typography.labelSmall,
-            color = color,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun RowScope.AddSlot(onClick: () -> Unit) {
-    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-        FilledIconButton(
-            onClick = onClick,
-            modifier = Modifier.size(52.dp),
-            colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ),
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Add,
-                contentDescription = stringResource(R.string.cd_add),
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun MoreSheet(
-    onDismiss: () -> Unit,
-    onNavigate: (String) -> Unit,
-) {
-    val sheetState = rememberModalBottomSheetState()
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Text(
-            text = stringResource(R.string.more_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-        NavDestination.allowed.forEach { destination ->
-            MoreItem(destination.labelRes, destination.icon) {
-                onNavigate(destination.route)
-            }
-        }
-        MoreItem(R.string.reports_title, Icons.Outlined.BarChart) { onNavigate(Routes.REPORTS) }
-        MoreItem(R.string.tags_title, Icons.Outlined.Label) { onNavigate(Routes.TAGS) }
-        Spacer(Modifier.height(24.dp))
-    }
-}
-
-@Composable
-private fun MoreItem(@StringRes titleRes: Int, icon: ImageVector, onClick: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(stringResource(titleRes)) },
-        leadingContent = { Icon(imageVector = icon, contentDescription = null) },
-        modifier = Modifier.clickable(onClick = onClick),
-    )
-}
-
-
