@@ -7,6 +7,8 @@
         telemetry or third-party SDK.
     -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Semantic haptic feedback (ADR-0039). Normal permission, no runtime prompt. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
         android:name=".TalexApplication"

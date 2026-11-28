@@ -107,7 +107,7 @@ The user can choose the interface font family in **Settings ▸ Appearance ▸ F
 
 | Option | Bundled asset | Character |
 |---|---|---|
-| **Expressive (Default)** | `Google Sans Flex` (variable, OFL-1.1) | Rounded, expressive M3 headers with crisp geometric body text (Tomato / Traffic Light style). |
+| **Expressive (Default)** | `Outfit` (variable, OFL-1.1) | Rounded, expressive M3 headers with crisp geometric body text (Tomato / Traffic Light style). |
 | **Jakarta** | `Plus Jakarta Sans` (OFL-1.1) | Warm, modern editorial geometric sans (ClearPDF style). |
 | **Manrope** | `Manrope` (OFL-1.1) | Clean, high-legibility technical sans with open counters for numbers (Animite style). |
 | **System** | `FontFamily.SansSerif` | Platform default Roboto / system font. |
@@ -120,7 +120,7 @@ and OpenType features across the M3 Expressive type scale:
 | Role | M3 token | Size / Line | Weight & variation rules | Where used |
 |---|---|---|---|---|
 | **Hero Amount** | `displayMedium` / `displaySmall` | `45sp/52sp` or `36sp/44sp` | `Bold` (`700`), `fontFeatureSettings = "tnum"` (tabular numerals), tracking `0sp` | Overview Net Worth hero, Calculator main display, Account detail balance |
-| **Screen Title** | `headlineLarge` / `headlineMedium` | `32sp/40sp` or `28sp/36sp` | `ExtraBold` / `Black` (`800–900`, `width = 110f, ROND = 35f` on Flex) | Top-level screen titles (`Overview`, `Settings`, `Analytics`, `Appearance`) |
+| **Screen Title** | `headlineLarge` / `headlineMedium` | `32sp/40sp` or `28sp/36sp` | `ExtraBold` / `Black` (`800–900`); the expressive default font supplies the rounded character | Top-level screen titles (`Overview`, `Settings`, `Analytics`, `Appearance`) |
 | **Section Header** | `titleLarge` | `22sp/28sp` | `Bold` (`700`) | Group titles (`Today`, `Capital profile`, `General`, `Finance`) |
 | **Card Metric** | `headlineSmall` | `24sp/32sp` | `SemiBold` (`600`), `"tnum"` | Paired metric cards (`Works`, `Idle`, `Lost`, `Income`, `Expenses`) |
 | **Row Title & Amount** | `titleMedium` / `bodyLarge` | `16sp/24sp` | Title: `SemiBold` (`600`); Amount: `SemiBold` (`600`) + `"tnum"` | Transaction rows, account rows, budget/goal titles, settings item titles |

@@ -22,3 +22,17 @@ documentation (CC BY 4.0), Compose token values (Apache 2.0) and names that are
 Google trademarks. Attribution is kept in `m3-expressive/NOTICE.md`. The
 2,587 upstream reference images are excluded: they are Google-owned, about
 300 MB, and optional according to the upstream notice.
+
+## Runtime assets and libraries
+
+These ship inside the APK.
+
+| Asset | Source | License | Notices |
+|---|---|---|---|
+| `dev.chrisbanes.haze` `haze` 1.6.10 | [chrisbanes/haze](https://github.com/chrisbanes/haze) | Apache-2.0 | Maven POM / project license |
+| Outfit (variable) | [google/fonts `ofl/outfit`](https://github.com/google/fonts/tree/main/ofl/outfit) | OFL-1.1 | `licenses/fonts/OFL-Outfit.txt` |
+| Plus Jakarta Sans (variable) | [google/fonts `ofl/plusjakartasans`](https://github.com/google/fonts/tree/main/ofl/plusjakartasans) | OFL-1.1 | `licenses/fonts/OFL-PlusJakartaSans.txt` |
+| Manrope (variable) | [google/fonts `ofl/manrope`](https://github.com/google/fonts/tree/main/ofl/manrope) | OFL-1.1 | `licenses/fonts/OFL-Manrope.txt` |
+
+The fonts are bundled in `app/src/main/res/font/`. Do not replace them with
+proprietary families such as Google Sans (ADR-0040).

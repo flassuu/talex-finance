@@ -1,53 +1,73 @@
 package io.github.flassuu.talex.ui.theme
 
+import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-
-private val LightColors = lightColorScheme(
-    primary = Color(0xFF1F6F54),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFA8F2CF),
-    onPrimaryContainer = Color(0xFF002116),
-    secondary = Color(0xFF4D6357),
-    background = Color(0xFFFBFDF9),
-    surface = Color(0xFFFBFDF9),
-)
-
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFF8CD6B4),
-    onPrimary = Color(0xFF003825),
-    primaryContainer = Color(0xFF005138),
-    onPrimaryContainer = Color(0xFFA8F2CF),
-    secondary = Color(0xFFB4CCBC),
-    background = Color(0xFF191C1A),
-    surface = Color(0xFF191C1A),
-)
+import io.github.flassuu.talex.core.appearance.AppearanceState
+import io.github.flassuu.talex.core.appearance.ThemeMode
 
 /**
- * Material 3 theme with dynamic color where the platform supports it (D-040).
+ * The Material 3 Expressive theme. Theme mode, seed color, dynamic color,
+ * AMOLED, font family and frosted blur come from [appearance] and update the
+ * whole app immediately (ADR-0039).
  */
 @Composable
 fun TalexTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    appearance: AppearanceState = AppearanceState(),
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColors
-        else -> LightColors
+    val darkTheme = when (appearance.themeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
     }
-    MaterialTheme(colorScheme = colorScheme, content = content)
+    val context = LocalContext.current
+    val colorScheme = remember(
+        appearance.dynamicColor,
+        appearance.seedColor,
+        appearance.amoled,
+        darkTheme,
+        context,
+    ) {
+        talexColorScheme(
+            seed = Color(appearance.seedColor.argb),
+            darkTheme = darkTheme,
+            dynamicColor = appearance.dynamicColor,
+            amoled = appearance.amoled,
+            context = context,
+        )
+    }
+    val typography = remember(appearance.font) { talexTypography(appearance.font) }
+    CompositionLocalProvider(LocalFrostedBlurEnabled provides appearance.frostedBlur) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = typography,
+            shapes = TalexShapes,
+            content = content,
+        )
+    }
+}
+
+private fun talexColorScheme(
+    seed: Color,
+    darkTheme: Boolean,
+    dynamicColor: Boolean,
+    amoled: Boolean,
+    context: Context,
+): ColorScheme {
+    val scheme = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else {
+        if (darkTheme) talexDarkScheme(seed) else talexLightScheme(seed)
+    }
+    return if (darkTheme && amoled) scheme.pureBlack() else scheme
 }

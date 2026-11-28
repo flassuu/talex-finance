@@ -5,13 +5,19 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.flassuu.talex.core.locale.LanguagePreferences
 import io.github.flassuu.talex.core.locale.withAppLanguage
 import io.github.flassuu.talex.core.security.LockTimeout
+import io.github.flassuu.talex.data.preferences.AppearancePreferences
 import io.github.flassuu.talex.data.security.SecurityPreferences
 import io.github.flassuu.talex.data.session.AppSessionManager
+import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
+import io.github.flassuu.talex.ui.haptics.rememberTalexHaptics
 import io.github.flassuu.talex.ui.navigation.TalexApp
 import io.github.flassuu.talex.ui.theme.TalexTheme
 import javax.inject.Inject
@@ -21,6 +27,9 @@ class MainActivity : FragmentActivity() {
 
     @Inject
     lateinit var session: AppSessionManager
+
+    @Inject
+    lateinit var appearancePreferences: AppearancePreferences
 
     private var backgroundedAt = 0L
 
@@ -38,8 +47,12 @@ class MainActivity : FragmentActivity() {
         }
 
         setContent {
-            TalexTheme {
-                TalexApp()
+            val appearance by appearancePreferences.state.collectAsStateWithLifecycle()
+            val haptics = rememberTalexHaptics(appearance.haptics)
+            CompositionLocalProvider(LocalTalexHaptics provides haptics) {
+                TalexTheme(appearance = appearance) {
+                    TalexApp()
+                }
             }
         }
     }

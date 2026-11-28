@@ -113,7 +113,8 @@ These are established by the project brief and are binding until superseded.
 | [ADR-0036](0036-local-insights.md) | Local proactive insights (alerts and advice) | Accepted |
 | [ADR-0037](0037-scheduled-rate-refresh.md) | Scheduled and per-currency rate refresh | Accepted |
 | [ADR-0038](0038-refunds.md) | Refunds linked to an original expense | Accepted |
-| [ADR-0039](0039-expressive-design-system.md) | Expressive design system, frosted blur and floating dock | Accepted |
+| [ADR-0039](0039-expressive-design-system.md) | Expressive design system, frosted blur and floating dock | Accepted; font choice superseded by ADR-0040 |
+| [ADR-0040](0040-font-family-outfit.md) | Outfit replaces Google Sans Flex as the expressive font | Accepted |
 
 ## Open decisions
 

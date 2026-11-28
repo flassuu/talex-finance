@@ -682,12 +682,20 @@ accessibility compliance, governed by the written specification in
 [product/ux.md](product/ux.md) and
 [ADR-0039](decisions/0039-expressive-design-system.md).
 
-**Status:** planned; design specification and ADR-0039 accepted (2026-11-28).
+**Status:** in progress (2026-11-28). 7.1 design tokens, theme engine, fonts,
+haptics and frosted blur are implemented; ADR-0039 is accepted and ADR-0040
+replaces its font choice. 7.2–7.7 remain.
 
 ### 7.1 Design tokens, theme engine, fonts and haptics (`ui/theme`, `ui/haptics`)
 
+**Status:** implemented (2026-11-28). `AppearancePreferences`, the expanded
+`TalexTheme` (seed palettes, AMOLED, selectable Outfit / Jakarta / Manrope /
+System fonts with `tnum`), `TalexMotion`, `TalexHaptics` and
+`Modifier.frostedGlass` are in place; unit tests and `lintDebug` are green and
+the debug APK builds.
+
 - Add `dev.chrisbanes.haze` (Apache-2.0) to `gradle/libs.versions.toml` and bundle
-  the three open-source font families (`Google Sans Flex`, `Plus Jakarta Sans`,
+  the three open-source font families (`Outfit`, `Plus Jakarta Sans`,
   `Manrope`) in `app/src/main/res/font/` alongside `System Sans`.
 - Build `AppearancePreferences` (plaintext `SharedPreferences`, available before
   unlock): theme mode (`System / Light / Dark`), dynamic color toggle, custom seed

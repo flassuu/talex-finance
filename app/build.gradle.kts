@@ -115,6 +115,7 @@ dependencies {
     implementation(libs.net.zetetic.sqlcipher)
     implementation(libs.argon2kt)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.haze)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 

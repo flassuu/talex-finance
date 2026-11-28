@@ -1,6 +1,6 @@
 # ADR-0039 – Expressive design system, frosted blur and floating dock
 
-- **Status:** Accepted
+- **Status:** Accepted; font choice superseded by [ADR-0040](0040-font-family-outfit.md)
 - **Date:** 2026-11-28
 - **Deciders:** project owner
 - **Related questions:** –
