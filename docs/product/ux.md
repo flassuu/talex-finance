@@ -1,85 +1,531 @@
-# UX and Design
+# UX and Design Specification
 
-Read this when you are designing or changing screens, navigation, themes, the
-transaction entry flow or onboarding. This document owns the visual and
-interaction decisions; individual screens are specified in feature specs during
-implementation.
+Read this when you are designing, building, auditing or changing any screen,
+component, gesture, theme token, navigation shell or haptic interaction in Talex.
+This document owns the visual language, motion physics, haptic vocabulary,
+component patterns and screen-level design rules.
 
-**Status:** direction agreed. Details are fixed screen by screen as each phase
-is built.
+**Status:** established (D-039–D-043, [ADR-0034](../decisions/0034-configurable-bottom-bar.md),
+[ADR-0039](../decisions/0039-expressive-design-system.md)). Future post-release
+extensions (liquid-glass refraction and selectable motion presets) are marked
+**Later**.
 
-## Visual style
+---
 
-- Material 3 with dynamic color that follows the wallpaper, in light and dark
-  themes (D-040).
-- Material symbols for icons; keep decorative elements minimal.
-- Money amounts can be hidden with a toggle for privacy.
-- Motion is subtle and short; avoid long animations on core flows.
+## 1. Design Philosophy and Reference Lineage
 
-## Navigation
+Talex combines privacy-first financial clarity with a tactile, responsive
+**Material 3 Expressive** interface. Every expressive choice must guide attention
+to what matters on the screen; anything that does not improve hierarchy or tactile
+clarity is omitted.
 
-- A bottom navigation bar with a fixed layout:
-  - up to three user-chosen screen slots;
-  - a center **+** button for the quick-add transaction form (D-041);
-  - a trailing **…** button that opens an animated drop-up FAB menu with the
-    remaining screens and settings (D-039).
-- Default slots are Overview, Transactions and Accounts; the user can change
-  which screens occupy the slots.
+The design language synthesizes proven patterns from nine open-source reference
+applications and the owner's `idle-android` shell prototype:
 
-## Quick add
+| Reference | Adopted design principle |
+|---|---|
+| **Tomato** (`nsh07/Tomato`) | Expressive `Google Sans Flex` headings, segmented card grouping (`2dp` gap with `20dp` outer and `4dp` inner corners), structured Settings hub with an Appearance sub-screen, and paired high-contrast metric tiles. |
+| **Traffic Light** (`leekleak/traffic-light`) | Frosted blur chrome over scrolling content (`haze`), `1dp` rim borders, interactive Hero metrics that respond to press with spring physics and haptics, and connected `ButtonGroup` selectors. |
+| **ClearPDF / Artefact** (`Chethan616/Artefact`) | Physical press feedback (`0.97f` card sink, pill swell and liquid stretch along drag velocity), draggable active pill selection, and a semantic haptic engine built on Android `VibrationEffect.Composition` primitives. |
+| **Metrolist** (`MetrolistGroup/Metrolist`) | Floating bottom pill paired with a detached right-hand circular/squircle action island and smooth M3 Expressive state transitions. |
+| **Morphe Manager** (`MorpheApp/morphe-manager`) | Frosted dark/AMOLED glass aesthetic, crisp `1dp` translucent outlines, and progressive disclosure between simple daily views and deep configuration. |
+| **Idle** (`idle-android`) | Active-only label expansion in the bottom pill (`#Page` vs `#`), and the right-hand drop-up FAB speed-dial (`=FABs`) supporting both tap and hold-and-slide selection. |
+| **Animite** (`imashnake0/Animite`) | `Manrope` typography option, clean container transitions, and device-aware corner harmony. |
+| **Mihon & Dantotsu** | High-density list scannability, Pure Black (AMOLED) dark mode, fast filter chips, and clear empty states with recovery actions. |
+| **OpenNutriTracker** | Daily-entry focus with an unmistakable center quick-add trigger and at-a-glance dashboard progress bars. |
 
-- The center **+** opens the transaction form directly, defaulting to expense. A
-  type selector at the top switches between expense, income, split, refund and
-  transfer, keeping the entered amount.
-- Amount fields open a calculator sheet with digits, operators, parentheses,
-  percent and a movable cursor; drag its handle to expand it to a larger layout.
+---
 
-## Onboarding
+## 2. Color System and Frosted Blur
 
-- First run offers a choice: create a profile, or open a demo profile (D-042).
-- The create path is a wizard: master passphrase → base currency → accounts →
-  categories.
-- The demo profile seeds example data so the application is browsable
-  immediately; it is clearly marked and can be deleted.
+### 2.1 Theme modes and palettes
 
-## Overview
+Talex supports four orthogonal color axes, configured in **Settings ▸ Appearance**
+and persisted in plaintext `SharedPreferences` so the Setup and Unlock screens use
+the user's theme before the database is unlocked ([ADR-0039](../decisions/0039-expressive-design-system.md)):
 
-- The overview is the capital dashboard: cards with total capital, the
-  works / idle / lost split, income and expenses for the period, the net-worth
-  trend and the savings rate, with small inline charts (D-043).
+1. **Theme mode:** `System` (default), `Light`, `Dark`.
+2. **Color source:**
+   - **Dynamic color (Material You, Android 12+):** derives the tonal palette from
+     the device wallpaper (D-040).
+   - **Custom seed color:** when Dynamic color is off (or on Android 8–11), the
+     user picks from a curated row of tonal seed swatches:
+     - *Emerald (Talex default):* `#1F6F54`
+     - *Ocean:* `#1B6CA8`
+     - *Violet:* `#6750A4`
+     - *Rose:* `#B94668`
+     - *Amber:* `#B86B11`
+     - *Slate:* `#4A6267`
+3. **Pure Black (AMOLED) mode:** optional toggle active in Dark theme. Pins
+   `background` and `surface` to `#000000`, `surfaceContainerLowest` to `#050505`,
+   and steps `surfaceContainerLow` (`#0E110F`), `surfaceContainer` (`#151816`) and
+   `surfaceContainerHigh` (`#1E2220`) so segmented cards remain distinct without
+   elevated gray wash.
+4. **Semantic financial accents:**
+   - **Positive / Income / Works / Low risk:** `primary` and `primaryContainer`
+     (or harmonized emerald tone when the seed is warm/red so positive cash flow
+     never reads as an error).
+   - **Neutral / Idle / Transfer:** `secondary` and `secondaryContainer`.
+   - **Special emphasis / Goals / Medium risk:** `tertiary` and
+     `tertiaryContainer`.
+   - **Warning / Lost / Drain / Over-budget / High risk:** `error` and
+     `errorContainer`.
+   - Never communicate state by color alone: every financial delta or alert pairs
+     color with a sign (`+` / `−`), an icon, or a text label.
 
-## Screens
+### 2.2 Frosted matte blur (`Haze`)
 
-- Overview, Transactions, Accounts, Budgets, Goals, Assets and liabilities,
-  Analytics, Settings.
+Floating chrome uses real-time backdrop blur via `dev.chrisbanes.haze`
+([ADR-0039](../decisions/0039-expressive-design-system.md)):
 
-## Settings
+- **Where applied:**
+  1. The floating bottom navigation pill and the detached right-hand FAB island.
+  2. The drop-up FAB speed-dial item cards (`=FABs`).
+  3. Top app bars (`TalexTopBar`) once scrolling content passes underneath them.
+- **Visual recipe (`Modifier.frostedGlass`):**
+  - Backdrop blur radius: `20.dp`.
+  - Tonal tint overlay: `surfaceContainerHigh.copy(alpha = 0.72f)` in Dark/Light,
+    `surfaceContainer.copy(alpha = 0.78f)` in AMOLED mode.
+  - Rim border: `1.dp` stroke using `outlineVariant.copy(alpha = 0.45f)` (outer
+    container) and `primary.copy(alpha = 0.40f)` on the active navigation pill.
+- **Fallback and toggle:** when **Settings ▸ Appearance ▸ Frosted blur** is turned
+  off (or on devices where hardware blur is unavailable), `Modifier.frostedGlass`
+  falls back cleanly to an opaque tonal fill (`surfaceContainerHigh` with the same
+  `1.dp` `outlineVariant` rim).
+- **Later (post-release):** refractive liquid-glass shaders (lens distortion and
+  chromatic edge dispersion, as in ClearPDF) will layer on top of this `Haze`
+  pipeline as an optional preset.
 
-Settings are grouped into sections instead of one flat list; each row opens the
-owning screen. The full visual design is a Phase 7 task, but the section
-structure is fixed now and new settings follow it.
+---
 
-- **General**
-  - Appearance – theme (light / dark / system).
-  - Profile – demo profile: convert to a real profile or delete.
-  - Currency – base currency and the exchange-rate table.
-  - Security – master passphrase, lock timeout, biometric unlock.
-  - Privacy – hide-amounts toggle.
-  - Language – system / English / українська.
-  - Bottom bar – the three configurable slots.
-  - Backup & restore – encrypted snapshot and CSV import/export.
-- **Finance**
-  - Tags – rename and delete.
-  - Categories – create, edit and archive.
-- **About app**
-  - Version, license, privacy policy.
+## 3. Typography and Font System
 
-## Feature scope
+### 3.1 Selectable font families
 
-Decided for the product:
+The user can choose the interface font family in **Settings ▸ Appearance ▸ Font**
+([ADR-0039](../decisions/0039-expressive-design-system.md)):
 
-- In: savings rate on the overview, cash flow by month, asset value dynamics,
-  proactive alerts and advice (Phase 6), capital roles and risk (Phase 6),
-  full-history search, category reports, crypto portfolio (later), ROI
-  calculator (later).
-- Out: forecast and planned expenses, bank-specific CSV profiles.
+| Option | Bundled asset | Character |
+|---|---|---|
+| **Expressive (Default)** | `Google Sans Flex` (variable, OFL-1.1) | Rounded, expressive M3 headers with crisp geometric body text (Tomato / Traffic Light style). |
+| **Jakarta** | `Plus Jakarta Sans` (OFL-1.1) | Warm, modern editorial geometric sans (ClearPDF style). |
+| **Manrope** | `Manrope` (OFL-1.1) | Clean, high-legibility technical sans with open counters for numbers (Animite style). |
+| **System** | `FontFamily.SansSerif` | Platform default Roboto / system font. |
+
+### 3.2 Role-based typographic rules
+
+Regardless of which font family is active, Talex applies strict role-based weights
+and OpenType features across the M3 Expressive type scale:
+
+| Role | M3 token | Size / Line | Weight & variation rules | Where used |
+|---|---|---|---|---|
+| **Hero Amount** | `displayMedium` / `displaySmall` | `45sp/52sp` or `36sp/44sp` | `Bold` (`700`), `fontFeatureSettings = "tnum"` (tabular numerals), tracking `0sp` | Overview Net Worth hero, Calculator main display, Account detail balance |
+| **Screen Title** | `headlineLarge` / `headlineMedium` | `32sp/40sp` or `28sp/36sp` | `ExtraBold` / `Black` (`800–900`, `width = 110f, ROND = 35f` on Flex) | Top-level screen titles (`Overview`, `Settings`, `Analytics`, `Appearance`) |
+| **Section Header** | `titleLarge` | `22sp/28sp` | `Bold` (`700`) | Group titles (`Today`, `Capital profile`, `General`, `Finance`) |
+| **Card Metric** | `headlineSmall` | `24sp/32sp` | `SemiBold` (`600`), `"tnum"` | Paired metric cards (`Works`, `Idle`, `Lost`, `Income`, `Expenses`) |
+| **Row Title & Amount** | `titleMedium` / `bodyLarge` | `16sp/24sp` | Title: `SemiBold` (`600`); Amount: `SemiBold` (`600`) + `"tnum"` | Transaction rows, account rows, budget/goal titles, settings item titles |
+| **Supporting Text** | `bodyMedium` / `bodySmall` | `14sp/20sp` or `12sp/16sp` | `Regular` (`400`), color `onSurfaceVariant` | Subtitles, dates, category breadcrumbs, settings summaries |
+| **Active Pill & CTA** | `labelLarge` (Emphasized) | `14sp/20sp` | `Bold` (`700`), tracking `0.1sp` | Active bottom-dock label, primary buttons, segmented type selector |
+| **Badge & Caption** | `labelMedium` / `labelSmall` | `12sp/16sp` or `11sp/16sp` | `SemiBold` (`600`), `"tnum"` | Risk percentages (`80/20`), tag chips, chart axis labels |
+
+**Rule:** every monetary value, percentage, exchange rate, date counter and chart
+label **must** enable `"tnum"` so digits align vertically in lists and never
+jitter during animation or calculator input.
+
+---
+
+## 4. Shapes, Containment and Segmented Grouping
+
+### 4.1 Corner radius scale
+
+Talex uses the 10-step M3 Expressive shape scale:
+
+- **Extra small (`4.dp`):** inner corners of segmented list items (`SegmentedGap = 2.dp`).
+- **Small (`8.dp`):** compact tag badges and inline status pills.
+- **Medium (`12.dp`):** text fields, compact buttons, nested inner cards.
+- **Large (`16.dp`):** standalone compact cards, speed-dial items at rest.
+- **Large increased (`20.dp`):** outer corners of segmented card groups, standard
+  dashboard cards, metric tiles (Tomato style).
+- **Extra large (`28.dp`):** modal bottom sheets (`CalculatorSheet`, pickers),
+  dialogs, pressed/selected morph state of segmented items, Hero Net Worth card.
+- **Full (`CircleShape`):** floating navigation dock, active slot indicator pill,
+  center `(+)` quick-add button, filter chips, calculator keys, top-bar action
+  buttons.
+
+**Optical nesting rule:** whenever a container holds a padded inner container,
+`innerRadius = (outerRadius - padding).coerceAtLeast(4.dp)`. Never reuse the
+outer radius on a child.
+
+### 4.2 Segmented Card Grouping (`TalexSegmentedGroup`)
+
+Inspired by Tomato's `SegmentedListItem` pattern, related rows (in Settings,
+account groups, category breakdowns, insight lists and date-grouped transactions)
+are contained in **segmented stacks** with a `2.dp` vertical gap
+(`Arrangement.spacedBy(2.dp)`) instead of full-bleed dividers:
+
+- **Single item (`count == 1`):** `RoundedCornerShape(20.dp)`
+- **Top item (`index == 0`):** `RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 4.dp, bottomEnd = 4.dp)`
+- **Middle item (`0 < index < count - 1`):** `RoundedCornerShape(4.dp)`
+- **Bottom item (`index == count - 1`):** `RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 20.dp, bottomEnd = 20.dp)`
+- **Interactive shape morphing:** while a segmented item is pressed, hovered or
+  selected, its corner radius animates via a fast spatial spring toward
+  `RoundedCornerShape(24.dp)`.
+
+---
+
+## 5. Motion Physics and "Jelly" Responsiveness
+
+### 5.1 Spatial vs. Effects springs
+
+All motion in Talex is driven by springs (`TalexMotion`), never by fixed-duration
+linear keyframes. We enforce the M3 Expressive split:
+
+| Token | Damping | Stiffness | Purpose |
+|---|---|---|---|
+| `TalexMotion.SpatialDefault` | `0.72f` | `380f` | Expanding/collapsing the active nav pill label, sheet snapping, card layout bounds, Hero press expansion. |
+| `TalexMotion.SpatialFast` | `0.62f` | `680f` | Icon rotation/pop on tab switch, button/chip shape morphing, FAB `90°` close rotation, speed-dial hover zoom. |
+| `TalexMotion.SpatialSlow` | `0.78f` | `220f` | Dock hide/reveal on scroll, screen-level shared transitions. |
+| `TalexMotion.PressIn` | `1.0f` | `1600f` | Immediate finger-down sink (`0.97f` on cards, `0.92f` on keys). |
+| `TalexMotion.PressOut` | `0.58f` | `420f` | Elastic release bounce back to `1.0f` on floating controls and pills. |
+| `TalexMotion.EffectsDefault` | `1.0f` | `1200f` | Color crossfades, surface tint transitions, alpha fades. **Never overshoots.** |
+
+### 5.2 Tactile press and liquid stretch
+
+1. **Flat surfaces and cards (`Modifier.tactilePressable`):** on finger down,
+   scales to `0.97f` with `PressIn`; holds for at least `80ms` so quick taps are
+   always visible; returns to `1.0f` without ringing when a sheet or navigation
+   opens above it.
+2. **Floating dock indicator & FAB (`LiquidStretch`):** when the user drags the
+   active pill across the bottom dock or drags the calculator sheet handle, the
+   element tracks the finger `1:1` during the track phase (`snapTo`) and applies a
+   subtle velocity-proportional squash-and-stretch (`scaleX` / `scaleY` within
+   `0.92f..1.08f`), settling via `SpatialFast` on release.
+3. **Reduced motion compliance:** if the system animator duration scale is `0f`
+   (Accessibility *Remove animations*), all spatial springs automatically clamp
+   their damping ratio to `1.0f` (no bounce, no wobble) while preserving 1:1
+   gesture tracking.
+4. **Later (post-release):** user-selectable physics presets (`Calm`, `Balanced`,
+   `Bouncy`, `Jelly`) in **Settings ▸ Appearance**. Phase 7 ships the tuned
+   **Balanced Expressive** profile as the single default.
+
+---
+
+## 6. Semantic Haptic Vocabulary (`TalexHaptics`)
+
+Every meaningful state change produces distinct tactile feedback through
+`TalexHaptics` ([ADR-0039](../decisions/0039-expressive-design-system.md)), built on
+Android `VibrationEffect.Composition` primitives (API 30+) with `View` haptic
+fallbacks on API 26–29 and a `35ms` debounce window so gestures never buzz
+continuously. Controlled by **Settings ▸ Appearance ▸ Haptic feedback**.
+
+| Feel | Primitive composition (API 30+) | Fallback | When triggered |
+|---|---|---|---|
+| `Tap` | `PRIMITIVE_CLICK` (`0.55f`) | `VIRTUAL_KEY` | Calculator keys, standard buttons, opening a card or row. |
+| `Tick` | `PRIMITIVE_TICK` (`0.75f`) | `CLOCK_TICK` | Sliding across dock slots, hovering speed-dial items, moving calculator caret, changing period chips. |
+| `Press` | `PRIMITIVE_TICK` (`0.45f`) | `LONG_PRESS` | Finger-down on the Overview Hero chart, entering dock drag mode or FAB hold-and-slide mode. |
+| `ToggleOn` | `CLICK (0.8f)` + `40ms` + `TICK (0.5f)` | `TOGGLE_ON` / `CONTEXT_CLICK` | Enabling a switch, selecting an entry-type pill (`Expense`, `Income`, `Split`, `Refund`, `Transfer`). |
+| `ToggleOff` | `PRIMITIVE_TICK` (`0.65f`) | `TOGGLE_OFF` / `CLOCK_TICK` | Disabling a switch, collapsing an expanded section. |
+| `Rise` | `QUICK_RISE (0.55f)` + `10ms` + `CLICK (0.7f)` | `GESTURE_START` | Opening the `=FABs` speed-dial menu, expanding `CalculatorSheet` to large mode. |
+| `Fall` | `PRIMITIVE_QUICK_FALL` (`0.5f`) | `GESTURE_END` | Closing the `=FABs` speed-dial menu, collapsing or dismissing `CalculatorSheet`. |
+| `Cascade(n)` | `n` staggered `PRIMITIVE_TICK`s (`28ms` gap, rising `0.35f..0.75f`) | `CLOCK_TICK` | The `=FABs` speed-dial items fanning upward on tap. |
+| `Confirm` | `CLICK (0.6f)` + `70ms` + `CLICK (1.0f)` | `CONFIRM` | Saving a transaction/transfer, unlocking the vault, completing backup/restore, releasing on a speed-dial item. |
+| `Reject` | `QUICK_FALL (0.7f)` + `30ms` + `CLICK` + `60ms` + `CLICK` | `REJECT` | Wrong master passphrase, invalid calculator expression, form validation error. |
+
+---
+
+## 7. Navigation Architecture: The Two-Island Floating Dock
+
+The navigation shell (D-039, [ADR-0034](../decisions/0034-configurable-bottom-bar.md),
+[ADR-0039](../decisions/0039-expressive-design-system.md)) sits above the system
+navigation bar (`navigationBarsPadding() + 12.dp` bottom margin, `16.dp` horizontal
+margin) and consists of **two floating frosted-glass islands** separated by a
+`10.dp` gap:
+
+```text
+  ╭──────────────────────────────────────────╮   ╭───────╮
+  │  ( ⌂ Overview )    ⇄     ( + )     ⧖     │   │   =   │
+  ╰──────────────────────────────────────────╯   ╰───────╯
+       Slot 1        Slot 2  Quick   Slot 3       FAB Menu
+      (Active)     (Inactive) Add  (Inactive)    (Overflow)
+```
+
+### 7.1 Left Island: Main Pill Dock `[( #Page  #  (+)  # )]`
+
+- **Container:** `64.dp` height, `CircleShape`, `Modifier.frostedGlass(...)`,
+  internal padding `6.dp`.
+- **Three configurable destination slots (`Slot 1`, `Slot 2`, `Slot 3`):**
+  - Default slots: `Overview`, `Transactions`, `Accounts` (configurable in
+    **Settings ▸ Navigation**).
+  - **Active slot (`#Page`):** displays **filled/emphasized icon (`22.dp`) +
+    single-line text label (`labelLarge` Bold)** inside a `52.dp`-tall pill
+    indicator (`primaryContainer.copy(alpha = 0.85f)` with a `1.dp`
+    `primary.copy(alpha = 0.45f)` border, or high-contrast `primary` fill in
+    vibrant mode).
+  - **Inactive slots (`#`):** display **icon only (`22.dp`, `onSurfaceVariant`)**
+    in a `48.dp+` touch target with no text label.
+  - **Switching animation:** when a slot becomes active, its label expands
+    horizontally (`expandHorizontally(SpatialDefault) + fadeIn(EffectsDefault)`)
+    while the previous slot's label collapses, and the newly active icon plays a
+    subtle spring pop/rotation (`SpatialFast`).
+- **Interactive Drag-to-Select (ClearPDF / Telegram gesture):**
+  - Long-pressing or dragging horizontally anywhere across the slots enters
+    **pill-drag mode** (`Feel.Press`).
+  - The active pill highlight follows the finger horizontally with `LiquidStretch`
+    and snaps smoothly across `Slot 1`, `Slot 2`, and `Slot 3` (skipping over the
+    center `+` action), firing `Feel.Tick` each time the hovered slot changes and
+    committing navigation on release.
+- **Center Quick-Add button `(+)`:**
+  - Sits between `Slot 2` and `Slot 3`.
+  - `48.dp × 48.dp` circular button (`CircleShape`), high-contrast `primary`
+    container with `onPrimary` `+` icon (`24.dp`).
+  - Tapping plays `Feel.Tap`, scales with `PressOut`, and opens `EntryEditScreen`
+    defaulting to `EXPENSE` (D-041).
+
+### 7.2 Right Island: Detached Overflow FAB & Speed-Dial `[ = ]`
+
+- **Container:** `56.dp × 56.dp` (or expanding pill when an overflow route is
+  active and compact mode is off), shape `RoundedCornerShape(20.dp)` morphing to
+  `CircleShape` when open, `Modifier.frostedGlass(...)` tinted with
+  `secondaryContainer` / `primaryContainer`.
+- **Icon state:**
+  - When the current screen is one of the 3 main pill slots: shows the menu/grid
+    icon (`Icons.Rounded.Menu` / `Apps`).
+  - When the current screen is an overflow destination (for example `Budgets`,
+    `Goals`, `Assets`, `Analytics`, `Settings`): shows that active destination's
+    icon with an active tonal border so the user always knows where they are.
+  - When open: rotates `90°` via `SpatialFast` into `Icons.Rounded.Close` (`×`)
+    and shifts container color to `primary` (`onPrimary` icon).
+- **Drop-up Speed-Dial Menu (`=FABs`):**
+  - Lists all main destinations not currently assigned to the 3 pill slots, plus
+    `Category Reports` and `Tags` (and `Settings` if not in a slot).
+  - **Entrance choreography:** items fan upward from the `[ = ]` button (`40ms`
+    bottom-to-top stagger, `SpatialFast` overshoot on scale and Y-translation,
+    `EffectsDefault` on alpha) accompanied by `Haptics.cascade(items.size)` and a
+    translucent tap-to-dismiss scrim.
+  - **Each item card:** frosted-glass pill (`RoundedCornerShape(18.dp)`, morphing
+    to `26.dp` when hovered), icon on the left, label on the right (`titleSmall`
+    SemiBold), minimum height `48.dp`.
+  - **Dual interaction mode (fixing the `idle-android` beta issues):**
+    1. *Tap mode:* a quick tap (`< 120ms`, movement `< touchSlop`) toggles the
+       speed-dial open (`Feel.Rise` + cascade) or closed (`Feel.Fall`). While
+       open, tapping any item navigates to it (`Feel.Confirm`) and tapping the
+       scrim closes it.
+    2. *Hold-and-slide gesture mode:* holding the finger down (`>= 120ms`) or
+       dragging upward past `touchSlop` immediately enters **drag-picker mode**.
+       As the finger slides up over the speed-dial items (using root-coordinate
+       hit-testing with generous horizontal tolerance so the thumb does not slip
+       off), the hovered item scales up (`1.06f` on `SpatialFast`), morphs its
+       corners to `26.dp`, highlights in `secondaryContainer`, and fires
+       `Feel.Tick`. Lifting the finger over an item immediately navigates to it
+       (`Feel.Confirm`); lifting outside closes the menu (`Feel.Fall`).
+
+### 7.3 Auto-hide on scroll
+
+- Top-level scrollable screens connect a `NestedScrollConnection` to the floating
+  dock.
+- **Scrolling down (`delta < -threshold`):** the dock (both islands) animates
+  downward out of view (`slideOutVertically { it + margin } + scaleOut(0.88f) +
+  fadeOut()`).
+- **Scrolling up (`delta > threshold`) or reaching the top of the list:** the dock
+  springs back into place (`SpatialSlow`).
+- Opening the `=FABs` menu locks the dock visible until the menu closes.
+
+---
+
+## 8. Screen Specifications and Hero Moments
+
+### 8.1 Overview (Capital Dashboard – Hero Moment #1)
+
+The Overview screen replaces the uniform stack of identical cards with a clear
+visual hierarchy (D-043):
+
+1. **Top bar:** expressive `Overview` title (`headlineLarge` ExtraBold) on the
+   left; quick-action icon buttons on the right:
+   - **Hide/Show amounts** (`Visibility` / `VisibilityOff`, `Feel.ToggleOn/Off`);
+   - **Search history** shortcut (jumps directly to full-history search).
+2. **Proactive Alerts Banner (when active):** a high-contrast segmented alert
+   container (`errorContainer` / `tertiaryContainer`) at the top with a leading
+   signal icon and concise actionable text.
+3. **Hero Card – Net Worth & 30-Day Interactive Sparkline:**
+   - Large container (`RoundedCornerShape(28.dp)`, `surfaceContainerLow` with a
+     subtle tonal gradient and `1.dp` `outlineVariant` border).
+   - Displays the `Net worth` label, the primary balance in `displayMedium` Bold
+     (`tnum`), and the 30-day delta pill (`+X.X%` or amount change) with a
+     `Savings rate` badge.
+   - **Interactive sparkline (Traffic Light pattern):** the 30-day net-worth trend
+     is drawn across the bottom of the Hero card with a smooth cubic path and
+     gradient fill. Pressing and holding or scrubbing across the Hero card
+     (`Feel.Press` on down, `Feel.Tick` as the scrubbed day changes) scales the
+     main number slightly and reveals the exact date and net-worth value at the
+     finger position.
+4. **Capital Split – `Works / Idle / Lost` Trio:**
+   - Below the Hero card: a 2+1 or 3-tile high-contrast grid (inspired by Tomato's
+     paired `Focus / Break` tiles):
+     - **Works** (`primaryContainer` / `onPrimaryContainer`): investment +
+       valuation assets.
+     - **Idle** (`secondaryContainer` / `onSecondaryContainer`): checking, savings,
+       cash.
+     - **Lost** (`surfaceContainerHigh` with `error` accent when `> 0`): recurring
+       subscriptions + unnecessary category spending.
+   - Each tile shows a concise title, the amount in `headlineSmall` SemiBold
+     (`tnum`), and a percentage share bar.
+5. **Capital Profile – Role & Risk (80/20) Segmented Stack:**
+   - Two segmented cards (`2.dp` gap):
+     - **By Role (`Income / Neutral / Drain`)**: horizontal stacked distribution
+       bar + 3 compact rows.
+     - **By Risk (`Low / Medium / High`)**: horizontal stacked bar with an explicit
+       `80/20` marker line and a pill badge showing the current risky share (for
+       example `Risky share: 18%`). If the risky-allocation alert is active, it
+       highlights directly inside this card.
+6. **Monthly Cash Flow & Top Categories:**
+   - Paired `Income` and `Expenses` summary pills for the current month.
+   - Segmented list of the top 5 expense categories with inline horizontal progress
+     bars and percentage of monthly spending.
+7. **Local Advice Section:**
+   - Segmented rows with tonal icon badges (`positive`, `neutral`, `warning`) for
+     the three local advice generators.
+
+### 8.2 Quick Add, Entry Form and Calculator Sheet (Hero Moment #2)
+
+Daily transaction entry is optimized for one-handed speed and tactile pleasure:
+
+1. **Connected Type Selector (`EntryTypeBar`):**
+   - At the top of `EntryEditScreen`: a horizontal M3 Expressive connected
+     segmented button bar (`Expense`, `Income`, `Split`, `Transfer`, `Refund`).
+   - Switching type plays `Feel.ToggleOn`, morphs the selected segment from
+     `CornerSmall (8.dp)` to `CornerFull (CircleShape)` on `SpatialFast`, and
+     preserves the entered amount.
+2. **Hero Amount Trigger:**
+   - Instead of a tiny outlined text box, the amount field at the top of the entry
+     form is a prominent **Amount Card** (`displaySmall` Bold `tnum` with currency
+     badge) that opens `CalculatorSheet` on tap.
+3. **Expressive Pickers (replacing raw `OutlinedButton + DropdownMenu`):**
+   - **Account selector** (and `From -> To` accounts on Transfer): horizontal
+     scrollable pill chips or a clean bottom-sheet picker showing account icon,
+     name, currency and current balance.
+   - **Category selector:** grouped filter chips or a fast bottom-sheet grid with
+     parent/child visual hierarchy.
+   - **Date & Tags:** compact tonal capsules (`Today`, `Yesterday`, or calendar
+     picker; inline tag chips with `+ Tag`).
+4. **Spring-driven `CalculatorSheet`:**
+   - Frosted/tonal bottom sheet (`RoundedCornerShape(topStart = 28.dp, topEnd =
+     28.dp)`).
+   - **1:1 Drag & Velocity Release:** dragging the top handle tracks `1:1`
+     (`snapTo`) between Compact mode (`52.dp` key height), Expanded mode (square
+     keys), and Dismiss. Releasing the handle hands off to `SpatialDefault` seeded
+     with the finger's release velocity (`initialVelocity`) and fires `Feel.Rise`
+     or `Feel.Fall`.
+   - **Keys:** pill/circle keys with `PressIn`/`PressOut` scale (`0.92f`),
+     `Feel.Tap` on every digit/operator, `Feel.Tick` on caret tap, `Feel.Confirm`
+     on `✓` commit, and `Feel.Reject` + horizontal shake spring if an invalid
+     expression cannot be reduced.
+
+### 8.3 Unlock and Onboarding Wizard (Hero Moment #3)
+
+- **Unlock screen:** centered brand mark / lock emblem, large expressive welcome
+  title, passphrase field with reveal toggle, primary unlock pill, and an
+  expressive biometric trigger button. Successful unlock plays `Feel.Confirm`; a
+  wrong passphrase plays `Feel.Reject` and shakes the input horizontally with a
+  damped spring.Respects full system bar and IME insets on API 26–35+.
+- **Onboarding wizard:** 4-step progressive card flow (`Passphrase -> Base
+  Currency -> First Account -> Starter Categories`) with an animated segmented
+  progress pill at the top and a prominent "Explore Demo Profile" card on step 0
+  (D-042).
+
+### 8.4 Transactions, Accounts, Budgets, Goals, Assets and Analytics
+
+- **Transactions (`EntriesScreen`):**
+  - Expandable/frosted search and filter bar in the top app bar (search query +
+    category/account/type filter chips).
+  - Transactions are grouped by calendar date into **segmented card stacks**
+    (`2.dp` gap between entries of the same day, `16.dp` between days) with a
+    sticky or bold date header and daily net total.
+  - Each row shows a tonal category/type icon tile (`40.dp`), description +
+    category/account subtitle, tags, and right-aligned signed amount (`tnum`,
+    emerald/primary for income, `onSurface` for expense, muted badge for transfer
+    and refund).
+- **Accounts & Assets (`AccountsScreen`, `AssetsScreen`, `AccountDetailScreen`):**
+  - Grouped by role/type into segmented stacks with group subtotals.
+  - `AccountDetailScreen` features a large balance header, valuation history or
+    transaction list, and clean action pills for `Adjust balance`, `Add valuation`,
+    `Role & Risk` and `Archive`.
+- **Budgets & Goals (`BudgetsScreen`, `GoalsScreen`, `GoalDetailScreen`):**
+  - Shared expressive `PeriodSelector` pill bar (`< Month Year >`).
+  - Rounded thick progress bars (`12.dp` height, `CircleShape` track and indicator
+    with `4.dp` gap) that animate fill width via `SpatialDefault`. Over-budget
+    bars shift to `error` with an explicit `+X over` badge.
+- **Analytics & Category Reports (`AnalyticsScreen`, `CategoryReportsScreen`,
+  `RecurringScreen`):**
+  - Shared `PeriodSelector` (`Month / Year / Custom`).
+  - Each chart lives in a `20.dp` tonal container with a bold metric headline
+    (`displaySmall` `tnum`, Tomato Stats style) above the Canvas chart, a legend
+    with `"tnum"` values, and accessible TalkBack summaries.
+
+### 8.5 Settings and Appearance (Tomato Architecture)
+
+Settings is a clean two-level navigation tree instead of a single crowded scroll
+view:
+
+1. **Main Settings Hub (`SettingsScreen`):**
+   - Large expressive title `Settings`.
+   - If the active profile is the **Demo profile**, a highlighted top card offers
+     one-tap `Convert to real profile` or `Delete demo profile`.
+   - Three segmented groups (`2.dp` intra-group gap, `14.dp` inter-group spacing):
+     - **Group 1 – Experience & Finance:**
+       - **Appearance** (*Theme, Dynamic color, Pure black, Blur, Font, Haptics*) -> opens `AppearanceSettingsScreen`.
+       - **Navigation** (*Bottom dock slots*) -> opens `NavigationSettingsScreen` (or modal sheet).
+       - **Currency & Rates** (*Base currency, Exchange rates, Auto-refresh*) -> opens `RatesScreen` / `ChangeBaseCurrencyScreen`.
+       - **Categories** (*Create, edit, unnecessary flag, archive*) -> opens `CategoriesScreen`.
+       - **Tags** (*Rename and delete tags*) -> opens `TagsScreen`.
+     - **Group 2 – Protection & Insights:**
+       - **Security & Privacy** (*Master passphrase, Biometric unlock, Auto-lock timeout, Hide amounts*) -> opens `SecuritySettingsScreen`.
+       - **Alerts & Insights** (*Proactive signals and thresholds*) -> opens `InsightsSettingsScreen`.
+       - **Backup & Portability** (*Encrypted `.talex` snapshot, Restore, CSV import/export*) -> opens `BackupSettingsScreen`.
+     - **Group 3 – System:**
+       - **Language** (*System, English, Українська*).
+       - **About Talex** (*Version, GPL-3.0 license, Offline privacy guarantee*).
+2. **Appearance Screen (`AppearanceSettingsScreen`):**
+   - `LargeFlexibleTopAppBar` with title `Appearance`, subtitle `Settings`, and a
+     tonal circular back button (`FilledTonalIconButton`).
+   - Segmented stack containing:
+     - **Theme:** 3-segment connected pill picker (`System`, `Light`, `Dark`).
+     - **Dynamic color:** switch row (*Adapt theme colors from your wallpaper*).
+     - **Color scheme:** horizontal row of seed color swatches (with a `Dynamic`
+       pill first when supported, followed by the 6 curated tonal seeds).
+     - **Black theme (AMOLED):** switch row (*Use a pure black dark theme*).
+     - **Font family:** 4-option connected pill/chip selector (`Expressive`,
+       `Jakarta`, `Manrope`, `System`).
+     - **Frosted blur:** switch row (*Blur content behind floating bars*).
+     - **Haptic feedback:** switch row (*Tactile vibration on gestures and keys*).
+
+---
+
+## 9. Accessibility and Adaptive Layout Requirements
+
+Accessibility is a release requirement (Phase 7.2):
+
+1. **Touch targets:** every interactive control has a minimum hit target of
+   `48.dp × 48.dp` (`Modifier.minimumInteractiveComponentSize()`).
+2. **Contrast:** all text and essential icons meet WCAG AA (`4.5:1` for small
+   text, `3:1` for large text and active UI boundaries) across Light, Dark and
+   Pure Black (AMOLED) themes.
+3. **TalkBack and Amount Privacy (`LocalAmountsHidden`):**
+   - When `amountsHidden` is active, `formatMoney` masks the visual string
+     (`•••••`) **and** replaces the accessibility `contentDescription` with a
+     localized `"Amount hidden"` label so TalkBack never speaks hidden balances
+     aloud.
+   - Canvas charts (Overview sparkline, Analytics bar/line/donut charts) expose a
+     concise `semantics { contentDescription = ... }` summary of the period and
+     range (or `"Chart hidden"` when amounts are masked).
+   - The two-island dock and `=FABs` speed-dial expose explicit `Role.Tab` /
+     `Role.Button` semantics and an `onClick` accessibility action so screen-reader
+     users can open and activate every overflow destination without drag gestures.
+4. **Font scaling and edge-to-edge:**
+   - Every screen respects system font scaling up to `200%` without clipping sums
+     or button labels (using `maxLines` with `TextAutoSize` on Hero amounts or
+     responsive wrapping on rows).
+   - Edge-to-edge system bar insets (`statusBars`, `navigationBars`, `ime`,
+     `displayCutout`) are respected on all screens, including `SetupScreen` and
+     `UnlockScreen` on Android 15+ (API 35+).
+   - Scrollable lists add bottom content padding (`104.dp`) so the last item is
+     never obscured by the floating dock.

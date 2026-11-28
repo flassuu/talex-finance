@@ -46,6 +46,7 @@ the [decision log](decisions/README.md); unresolved choices live in
 | Subscriptions view | Recurring overview: total monthly cost, next due, status | 6 |
 | Category reports | Drill-down of one category over time and a ranking across categories | 6 |
 | Quick add | Inline calculator in the amount field | 6 |
+| Expressive design system | Frosted blur (`Haze`), two-island floating dock with drag-to-select and `=FABs` speed-dial, semantic haptics, segmented cards, selectable fonts and AMOLED theme (ADR-0039) | 7 |
 | CSV format | Transactions and categories; one row per split line, linked transfer pairs, stable id or content-hash dedup (ADR-0027) | 4 |
 | Backup | Single-file encrypted snapshot container (ADR-0028) | 4 |
 | Portability | Encrypted snapshot backup, CSV import/export, migration (D-032) | 4 |
@@ -674,43 +675,166 @@ CSV profiles, German localization.
 
 ## Phase 7 – Design and accessibility
 
-**Goal:** one coherent look, a usable app for everyone, and a written design
-spec that keeps screens consistent.
+**Goal:** transform Talex into a cohesive, tactile Material 3 Expressive
+application with frosted matte blur, a two-island floating navigation dock,
+spring-driven gestures, semantic haptics, segmented card containment, and full
+accessibility compliance, governed by the written specification in
+[product/ux.md](product/ux.md) and
+[ADR-0039](decisions/0039-expressive-design-system.md).
 
-**Status:** planned.
+**Status:** planned; design specification and ADR-0039 accepted (2026-11-28).
 
-### 7.1 Design system and visual pass
+### 7.1 Design tokens, theme engine, fonts and haptics (`ui/theme`, `ui/haptics`)
 
-- Consolidate color, typography, spacing and shape tokens; every screen uses
-  them, not ad-hoc values.
-- Consistent empty states with a call to action, and consistent cards, list rows
-  and form layouts across all screens.
-- Polish motion and spacing on the overview, entry form and onboarding.
+- Add `dev.chrisbanes.haze` (Apache-2.0) to `gradle/libs.versions.toml` and bundle
+  the three open-source font families (`Google Sans Flex`, `Plus Jakarta Sans`,
+  `Manrope`) in `app/src/main/res/font/` alongside `System Sans`.
+- Build `AppearancePreferences` (plaintext `SharedPreferences`, available before
+  unlock): theme mode (`System / Light / Dark`), dynamic color toggle, custom seed
+  color swatches (`Emerald`, `Ocean`, `Violet`, `Rose`, `Amber`, `Slate`), Pure
+  Black (`AMOLED`) toggle, font family choice, frosted blur toggle and haptic
+  feedback toggle.
+- Expand `TalexTheme` with role-based typography (`tnum` enforced on all monetary
+  and numeric styles, heavy display/headline weights for top bars and section
+  headers), the 10-step M3 Expressive shape tokens, and `Modifier.frostedGlass`
+  backed by `Haze` with an opaque tonal fallback when blur is off.
+- Implement `TalexMotion` (spatial vs. effects springs, `Modifier.tactilePressable`
+  card sink, `LiquidStretch` velocity squash-and-stretch, and automatic `Calm`
+  damping clamp when system animations are disabled).
+- Implement `TalexHaptics` (`Feel`: `Tap`, `Press`, `Tick`, `ToggleOn`,
+  `ToggleOff`, `Confirm`, `Reject`, `Rise`, `Fall`, `Cascade`) using Android
+  `VibrationEffect.Composition` primitives (API 30+) with `View` fallbacks and
+  debounce throttling.
 
-**Done when:** a token change propagates everywhere; the main screens share the
-same card, list and empty-state patterns; no screen mixes ad-hoc colors.
+**Done when:** changing theme, dynamic/seed color, AMOLED mode, font family, blur
+or haptics in preferences updates the entire app immediately (including before
+unlock); monetary styles render with tabular numerals (`tnum`); `TalexHaptics` and
+`AppearancePreferences` have unit tests.
 
-### 7.2 Accessibility
+### 7.2 Two-island floating dock and `=FABs` speed-dial (`ui/navigation`)
 
-- Touch targets at least 48dp, contrast meets WCAG AA, TalkBack reads every
-  screen in order, and the app respects font scaling without clipping.
-- Semantic labels on charts and money amounts; the hide-amounts toggle also
-  hides values from TalkBack where it makes sense.
+- Replace the full-width flat bottom bar and `MoreSheet` with the two-island
+  floating frosted dock (`[( #Page  #  (+)  # )]  [ = ]`):
+  - **Left pill island:** three configurable slots around the circular contrast
+    `(+)` button; only the active slot expands its text label (`#Page`) with
+    `SpatialDefault` and an icon micro-animation while inactive slots show only
+    their icon (`#`).
+  - **Interactive pill drag-to-select:** holding and dragging horizontally across
+    the pill slides and stretches (`LiquidStretch`) the active indicator across
+    the three slots with `Feel.Tick` feedback and navigates on release.
+  - **Right `[ = ]` FAB island and drop-up `=FABs` speed-dial:** shows the active
+    overflow destination icon when on an overflow route; rotates `90°` to `×` when
+    opened; fans frosted item cards upward with staggered spring entrance and
+    `Haptics.cascade`; supports both tap-to-open and single-gesture
+    hold-and-slide selection with magnetic hover zoom (`SpatialFast`) and
+    `Feel.Tick` / `Feel.Confirm`.
+  - **Scroll auto-hide:** connect a `NestedScrollConnection` so the floating dock
+    slides and scales down on downward scroll and springs back on upward scroll.
 
-**Done when:** the main flows pass a TalkBack run-through; font scaling to the
-largest size does not clip key labels; contrast passes a check.
+**Done when:** the floating dock renders with frosted blur over scrolling content;
+only the active slot shows its label; horizontal drag switches slots smoothly;
+both tap and hold-and-slide work reliably on `[ = ]` with unit tests for
+`FabMenuState` hit-testing; scrolling down hides the dock and scrolling up
+restores it.
 
-### 7.3 Design spec
+### 7.3 Core primitives and Settings / Appearance restructuring (`feature/settings`, `ui/component`)
 
-- A design document owns the tokens, component patterns, states and navigation
-  conventions, so future screens follow it.
+- Build reusable M3 Expressive primitives in `ui/component/`:
+  - `TalexSegmentedGroup` / `SegmentedListItem` (`2.dp` gap, `20.dp` outer corners,
+    `4.dp` inner corners, spring corner morph on press/selection).
+  - `TalexTopBar` and `TalexLargeTopBar` with frosted blur on scroll, expressive
+    title typography, subtitle support and circular `FilledTonalIconButton` back
+    navigation.
+  - `MetricTile` (high-contrast paired containers) and `EmptyStateCard` (icon,
+    title, explanation and primary CTA pill).
+- Restructure `SettingsScreen` into a clean Tomato-style hub of segmented navigation
+  rows (`Appearance`, `Navigation`, `Currency & Rates`, `Categories`, `Tags`,
+  `Security & Privacy`, `Alerts & Insights`, `Backup & Portability`, `Language`,
+  `About`) and dedicated sub-screens, including the new `AppearanceSettingsScreen`.
 
-**Done when:** the spec documents the tokens and patterns; new screens reference
-it instead of re-deciding layout.
+**Done when:** `SettingsScreen` has no flat clutter or raw dropdowns; every
+sub-screen uses `TalexLargeTopBar` and `TalexSegmentedGroup`; all appearance
+controls work end-to-end.
+
+### 7.4 Hero Moment #1 – Overview capital dashboard redesign (`feature/overview`)
+
+- Redesign `OverviewScreen` around the new visual hierarchy:
+  - Interactive **Net Worth Hero Card** (`28.dp` shape) with `displayMedium` Bold
+    `tnum` balance, 30-day delta & savings-rate pills, and an interactive 30-day
+    sparkline that supports press-and-scrub inspection with `Feel.Press` and
+    `Feel.Tick`.
+  - High-contrast **`Works / Idle / Lost` Trio Tiles** (`primaryContainer`,
+    `secondaryContainer`, `surfaceContainerHigh` / `error` accent) with share bars.
+  - Segmented **Capital Profile stack** (`By Role` and `By Risk` with stacked
+    distribution bars and the `80/20` risky-share indicator).
+  - Paired **Monthly Cash Flow (`Income / Expenses`)** tiles, segmented **Top 5
+    Categories** with progress bars, and tonal **Advice** rows.
+
+**Done when:** Overview visually distinguishes the Hero Net Worth card, the three
+capital buckets, the role/risk distribution and monthly cash flow; pressing/scrubbing
+the Hero sparkline inspects historical points with haptics.
+
+### 7.5 Hero Moment #2 – Quick Add, Entry Form and Spring Calculator (`feature/entries`, `ui/component/Calculator.kt`)
+
+- Upgrade `EntryEditScreen` and `TransferEditScreen`:
+  - Connected expressive `EntryTypeBar` (`Expense`, `Income`, `Split`, `Transfer`,
+    `Refund`) with shape morphing (`8.dp -> CircleShape`) and `Feel.ToggleOn`.
+  - Prominent Hero Amount trigger card with currency badge.
+  - Replace all `OutlinedButton + DropdownMenu` pickers (account, destination
+    account, category, refund target, date) with frosted/tonal bottom-sheet
+    pickers and horizontal filter chip strips.
+- Upgrade `CalculatorSheet`:
+  - Replace fixed `tween(220)` animations with velocity-seeded `SpatialDefault`
+    springs (`initialVelocity` from drag release) while keeping `1:1` (`snapTo`)
+    tracking during drag.
+  - Add tactile press scaling (`0.92f`) and semantic haptics (`Feel.Tap` on keys,
+    `Feel.Tick` on caret move, `Feel.Rise`/`Fall` on snap, `Feel.Confirm` on
+    commit, `Feel.Reject` + shake spring on error).
+
+**Done when:** creating or editing any transaction type uses zero legacy dropdown
+buttons; the calculator sheet tracks 1:1 and settles with a velocity-aware spring
+and haptics.
+
+### 7.6 Secondary screens visual pass and Hero Moment #3 (`feature/*`)
+
+- **Setup & Unlock (`SetupScreen`, `UnlockScreen`):** expressive welcome layout,
+  segmented wizard progress indicator, `Feel.Confirm` on unlock, `Feel.Reject` +
+  horizontal shake spring on wrong passphrase, and full edge-to-edge safe-area /
+  IME padding on API 26–35+.
+- **Transactions (`EntriesScreen`):** frosted search/filter header, date-grouped
+  segmented transaction stacks (`2.dp` intra-day gap) with daily net headers and
+  tonal category icon tiles.
+- **Accounts, Assets, Budgets, Goals, Analytics, Reports, Recurring:** apply
+  `TalexSegmentedGroup`, expressive `PeriodSelector` pills, animated `12.dp`
+  rounded progress bars, Tomato-style chart summary headers (`displaySmall`
+  `tnum`), and bottom list padding (`104.dp`) for the floating dock.
+
+**Done when:** every screen in the app shares the same segmented containment,
+typography, frosted top bar, empty states and floating-dock clearance.
+
+### 7.7 Accessibility and self-audit (`material-design-3-ui`)
+
+- Enforce `>= 48.dp` touch targets across all custom controls (dock slots, FAB
+  speed-dial, period selector, chips).
+- Wire `LocalAmountsHidden` into semantics so hidden money amounts and charts
+  never leak financial values to TalkBack (`"Amount hidden"` / `"Chart hidden"`).
+- Add descriptive `contentDescription` summaries to all Canvas charts (Overview
+  sparkline and Analytics charts) and full `Role.Tab` / `Role.Button` accessibility
+  actions to the floating dock and `=FABs` menu.
+- Verify `200%` font scaling without clipping and run the 8-category
+  `material-design-3-ui` self-audit across all screens.
+
+**Done when:** TalkBack navigates every screen and the `=FABs` speed-dial in
+logical order without leaking masked amounts; `200%` font scale does not clip
+amounts; unit tests, `lintDebug` and physical-device instrumentation tests pass.
+
+**Decisions:** D-039–D-043, ADR-0034, ADR-0039.
 
 **Blockers:** none.
 
-**Not in scope:** new features beyond the Phase 6 surface; store listing assets.
+**Not in scope:** new ledger or analytics domain features beyond Phase 6;
+post-release refractive liquid-glass shaders; post-release custom motion preset
+sliders; store listing graphics.
 
 ## Phase 8 – Release hardening
 
@@ -754,7 +878,9 @@ and web or desktop clients.
 7. **Phase 6 adds** the insight layer (alerts, advice), capital roles and risk,
    search, subscriptions, category reports, the calculator sheet, the refund type
    and the inline transfer form.
-8. **Phase 7 refines** the design system and accessibility.
+8. **Phase 7 rebuilds** the expressive design system: frosted blur chrome, the
+   two-island floating dock, segmented containment, selectable fonts and themes,
+   semantic haptics, spring gestures and accessibility.
 9. **Phase 8 hardens** security, performance and release.
 
 Do not start a phase before its blockers are closed. If a decision changes after
