@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -187,6 +188,7 @@ fun MetricTile(
     share: Float? = null,
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    valueStyle: TextStyle = MaterialTheme.typography.headlineSmall,
 ) {
     Column(
         modifier = modifier
@@ -201,7 +203,7 @@ fun MetricTile(
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.headlineSmall,
+            style = valueStyle,
             color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

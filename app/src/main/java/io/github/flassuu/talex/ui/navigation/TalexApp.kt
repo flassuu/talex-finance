@@ -148,7 +148,11 @@ private fun MainShell(slots: List<String>) {
                 navController = navController,
                 startDestination = Routes.OVERVIEW,
             ) {
-                composable(Routes.OVERVIEW) { OverviewScreen() }
+                composable(Routes.OVERVIEW) {
+                    OverviewScreen(
+                        onOpenSearch = { navController.navigate(Routes.TRANSACTIONS) },
+                    )
+                }
                 composable(Routes.TRANSACTIONS) {
                     TransactionsScreen(
                         onOpenEntry = { entryId ->

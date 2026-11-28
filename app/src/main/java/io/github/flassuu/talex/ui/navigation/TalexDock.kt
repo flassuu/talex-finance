@@ -113,13 +113,18 @@ class DockScrollState {
 
     val connection = object : NestedScrollConnection {
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-            if (source != NestedScrollSource.UserInput) return Offset.Zero
-            if (available.y < 0f) {
-                accumulated += available.y
-                if (accumulated < -HIDE_THRESHOLD) visible = false
-            } else if (available.y > 0f) {
-                accumulated += available.y
-                if (accumulated > SHOW_THRESHOLD) visible = true
+            when {
+                available.y < 0f -> {
+                    // A direction change restarts the gesture so a short upward
+                    // flick always brings the dock back.
+                    accumulated = (accumulated + available.y).coerceAtMost(0f)
+                    if (accumulated < -HIDE_THRESHOLD) visible = false
+                }
+
+                available.y > 0f -> {
+                    accumulated = (accumulated + available.y).coerceAtLeast(0f)
+                    if (accumulated > SHOW_THRESHOLD) visible = true
+                }
             }
             return Offset.Zero
         }

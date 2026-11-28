@@ -683,9 +683,10 @@ accessibility compliance, governed by the written specification in
 [ADR-0039](decisions/0039-expressive-design-system.md).
 
 **Status:** in progress (2026-11-28). 7.1 design tokens, theme engine, fonts,
-haptics and frosted blur, 7.2 the two-island floating dock, and 7.3 the shared
-primitives plus the Settings / Appearance restructuring are implemented;
-ADR-0039 is accepted and ADR-0040 replaces its font choice. 7.4–7.7 remain.
+haptics and frosted blur, 7.2 the two-island floating dock, 7.3 the shared
+primitives plus the Settings / Appearance restructuring, and 7.4 the Overview
+capital dashboard are implemented; ADR-0039 is accepted and ADR-0040 replaces
+its font choice. 7.5–7.7 remain.
 
 ### 7.1 Design tokens, theme engine, fonts and haptics (`ui/theme`, `ui/haptics`)
 
@@ -777,6 +778,11 @@ sub-screen uses `TalexLargeTopBar` and `TalexSegmentedGroup`; all appearance
 controls work end-to-end.
 
 ### 7.4 Hero Moment #1 – Overview capital dashboard redesign (`feature/overview`)
+
+**Status:** implemented (2026-11-28). The Overview now has the interactive Net
+Worth hero with a scrubable 30-day sparkline, the Works / Idle / Lost trio, the
+segmented role/risk profile with the 80/20 marker, paired cash-flow tiles, top
+spending categories and tonal advice.
 
 - Redesign `OverviewScreen` around the new visual hierarchy:
   - Interactive **Net Worth Hero Card** (`28.dp` shape) with `displayMedium` Bold

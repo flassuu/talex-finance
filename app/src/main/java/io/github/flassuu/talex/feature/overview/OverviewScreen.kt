@@ -73,6 +73,38 @@ import java.time.LocalDate
 import java.util.Locale
 import javax.inject.Inject
 import kotlin.math.roundToLong
+import kotlin.math.abs
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.TrendingUp
+import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.style.TextOverflow
+import io.github.flassuu.talex.domain.insights.AdviceTone
+import io.github.flassuu.talex.ui.component.MetricTile
+import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
+import io.github.flassuu.talex.ui.component.segmentShape
+import io.github.flassuu.talex.ui.haptics.Feel
+import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
+import io.github.flassuu.talex.ui.haptics.TalexHaptics
+import kotlin.math.roundToInt
 
 @HiltViewModel
 class OverviewViewModel @Inject constructor(
@@ -323,13 +355,21 @@ private fun riskOf(account: Account): RiskTier = when {
 fun OverviewScreen(
     viewModel: OverviewViewModel = hiltViewModel(),
     privacy: PrivacyViewModel = hiltViewModel(),
+    onOpenSearch: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val amountsHidden by privacy.hidden.collectAsStateWithLifecycle()
+    val haptics = LocalTalexHaptics.current
 
     TalexScreen(
         title = stringResource(R.string.overview_title),
         actions = {
+            IconButton(onClick = onOpenSearch) {
+                Icon(
+                    imageVector = Icons.Outlined.Search,
+                    contentDescription = stringResource(R.string.cd_search_history),
+                )
+            }
             IconButton(onClick = privacy::toggle) {
                 Icon(
                     imageVector = if (amountsHidden) Icons.Outlined.VisibilityOff
@@ -345,198 +385,649 @@ fun OverviewScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (state.alerts.isNotEmpty()) {
-                item {
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = stringResource(R.string.alerts_title),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            state.alerts.forEach { alert ->
-                                Text(
-                                    text = alertText(alert),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.padding(vertical = 2.dp),
-                                )
-                            }
-                        }
+                item { AlertsBanner(state.alerts) }
+            }
+            item {
+                NetWorthHero(
+                    netWorth = state.netWorth,
+                    trend = state.trend,
+                    savingsRate = state.savingsRate,
+                    haptics = haptics,
+                )
+            }
+            item { CapitalTrio(state) }
+            item {
+                CapitalProfile(
+                    roles = state.roleTotals,
+                    risks = state.riskTotals,
+                    riskyShare = state.riskyShare,
+                )
+            }
+            item { MonthlyCashFlow(income = state.monthIncome, expenses = state.monthExpenses) }
+            item {
+                TopCategories(
+                    categories = state.topCategories,
+                    monthExpenses = state.monthExpenses,
+                )
+            }
+            item { AdviceList(state.advice) }
+        }
+    }
+}
+
+@Composable
+private fun AlertsBanner(alerts: List<Alert>) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.errorContainer)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Outlined.Warning,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.alerts_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+            )
+        }
+        alerts.forEach { alert ->
+            Text(
+                text = alertText(alert),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+            )
+        }
+    }
+}
+
+@Composable
+private fun NetWorthHero(
+    netWorth: Money,
+    trend: List<Long>,
+    savingsRate: Double?,
+    haptics: TalexHaptics?,
+) {
+    val today = remember { LocalDate.now() }
+    var selected by remember(trend) { mutableStateOf<Int?>(null) }
+    val delta = if (trend.size > 1) trend.last() - trend.first() else 0L
+    val deltaPercent = if (trend.size > 1 && trend.first() != 0L) {
+        delta.toDouble() / trend.first()
+    } else {
+        null
+    }
+    val deltaColor = when {
+        delta > 0 -> MaterialTheme.colorScheme.primary
+        delta < 0 -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    // A percentage off a near-zero base is noise; show the amount change instead.
+    val shownPercent = deltaPercent?.takeIf { abs(it) <= 1.0 }
+    val shownValue = selected?.let { trend.getOrNull(it) } ?: netWorth.amountMinor
+    val shownDate = selected?.let { today.minusDays((trend.size - 1 - it).toLong()) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                        MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                ),
+            )
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(28.dp))
+            .padding(20.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.net_worth),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = formatMoney(Money(shownValue, netWorth.currency)),
+            style = MaterialTheme.typography.displayMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(top = 6.dp),
+        ) {
+            DeltaPill(
+                delta = delta,
+                percent = shownPercent,
+                currency = netWorth.currency,
+                color = deltaColor,
+            )
+            savingsRate?.let { SavingsRatePill(it) }
+        }
+        if (trend.size > 1) {
+            Sparkline(
+                values = trend,
+                selected = selected,
+                onPress = { haptics?.perform(Feel.Press) },
+                onSelect = { index ->
+                    if (index != selected) {
+                        haptics?.perform(Feel.Tick)
+                        selected = index
                     }
+                },
+                onRelease = { selected = null },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(104.dp)
+                    .padding(top = 12.dp),
+            )
+            Text(
+                text = shownDate?.let { date ->
+                    "$date · " + formatMoney(Money(shownValue, netWorth.currency))
+                } ?: stringResource(R.string.overview_trend_30d),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DeltaPill(
+    delta: Long,
+    percent: Double?,
+    currency: CurrencyCode,
+    color: Color,
+) {
+    val text = if (percent != null) {
+        String.format(Locale.getDefault(), "%+.1f%%", percent * 100)
+    } else {
+        (if (delta >= 0) "+" else "") + formatMoney(Money(delta, currency))
+    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = color,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(color.copy(alpha = 0.14f))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
+}
+
+@Composable
+private fun SavingsRatePill(rate: Double) {
+    Text(
+        text = stringResource(R.string.savings_rate) + " " + formatPercent(rate),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
+}
+
+@Composable
+private fun Sparkline(
+    values: List<Long>,
+    selected: Int?,
+    onPress: () -> Unit,
+    onSelect: (Int) -> Unit,
+    onRelease: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val lineColor = MaterialTheme.colorScheme.primary
+    val fillColor = lineColor.copy(alpha = 0.18f)
+    val markerColor = MaterialTheme.colorScheme.onSurface
+
+    Canvas(
+        modifier = modifier.pointerInput(values) {
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                onPress()
+                onSelect(indexAt(down.position.x, size.width, values.size))
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) {
+                        onRelease()
+                        break
+                    }
+                    onSelect(indexAt(change.position.x, size.width, values.size))
+                    change.consume()
                 }
             }
-            item {
-                MetricCard(
-                    label = stringResource(R.string.net_worth),
-                    money = state.netWorth,
-                    hint = stringResource(R.string.net_worth_hint),
+        },
+    ) {
+        if (values.size < 2) return@Canvas
+        val min = values.minOrNull() ?: 0L
+        val max = values.maxOrNull() ?: 0L
+        val range = (max - min).coerceAtLeast(1L)
+        val topPadding = 8.dp.toPx()
+        val usableHeight = (size.height - topPadding).coerceAtLeast(1f)
+        fun x(index: Int): Float = size.width * index / (values.size - 1).toFloat()
+        fun y(value: Long): Float =
+            topPadding + (1f - (value - min).toFloat() / range) * usableHeight
+
+        val points = values.mapIndexed { index, value -> Offset(x(index), y(value)) }
+        val line = Path().apply {
+            moveTo(points.first().x, points.first().y)
+            for (i in 1 until points.size) {
+                val previous = points[i - 1]
+                val current = points[i]
+                val midX = (previous.x + current.x) / 2f
+                cubicTo(midX, previous.y, midX, current.y, current.x, current.y)
+            }
+        }
+        val fill = Path().apply {
+            moveTo(points.first().x, size.height)
+            lineTo(points.first().x, points.first().y)
+            for (i in 1 until points.size) {
+                val previous = points[i - 1]
+                val current = points[i]
+                val midX = (previous.x + current.x) / 2f
+                cubicTo(midX, previous.y, midX, current.y, current.x, current.y)
+            }
+            lineTo(points.last().x, size.height)
+            close()
+        }
+        drawPath(fill, brush = Brush.verticalGradient(listOf(fillColor, Color.Transparent)))
+        drawPath(line, color = lineColor, style = Stroke(width = 3.dp.toPx()))
+
+        selected?.let { index ->
+            val point = points[index.coerceIn(0, points.lastIndex)]
+            drawLine(
+                color = markerColor.copy(alpha = 0.35f),
+                start = Offset(point.x, 0f),
+                end = Offset(point.x, size.height),
+                strokeWidth = 1.dp.toPx(),
+            )
+            drawCircle(color = markerColor, radius = 4.dp.toPx(), center = point)
+        }
+    }
+}
+
+private fun indexAt(x: Float, width: Int, count: Int): Int {
+    if (width <= 0 || count <= 1) return 0
+    return ((x / width) * (count - 1)).roundToInt().coerceIn(0, count - 1)
+}
+
+@Composable
+private fun CapitalTrio(state: OverviewViewModel.UiState) {
+    val total = (state.works.amountMinor + state.idle.amountMinor + state.lost.amountMinor)
+        .coerceAtLeast(1L)
+    val worksShare = state.works.amountMinor.coerceAtLeast(0L).toFloat() / total.toFloat()
+    val idleShare = state.idle.amountMinor.coerceAtLeast(0L).toFloat() / total.toFloat()
+    val lostShare = state.lost.amountMinor.coerceAtLeast(0L).toFloat() / total.toFloat()
+    val lostAccent = state.lost.amountMinor > 0L
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MetricTile(
+                title = stringResource(R.string.capital_works),
+                value = formatMoney(state.works),
+                hint = stringResource(R.string.capital_works_hint),
+                share = worksShare,
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                valueStyle = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f),
+            )
+            MetricTile(
+                title = stringResource(R.string.capital_idle),
+                value = formatMoney(state.idle),
+                hint = stringResource(R.string.capital_idle_hint),
+                share = idleShare,
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                valueStyle = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        MetricTile(
+            title = stringResource(R.string.capital_lost),
+            value = formatMoney(state.lost),
+            hint = stringResource(R.string.capital_lost_hint),
+            share = lostShare,
+            containerColor = if (lostAccent) {
+                MaterialTheme.colorScheme.errorContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            },
+            contentColor = if (lostAccent) {
+                MaterialTheme.colorScheme.onErrorContainer
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+        )
+    }
+}
+
+private data class ProfileSegment(
+    val label: String,
+    val amount: Long,
+    val money: Money,
+    val color: Color,
+)
+
+@Composable
+private fun CapitalProfile(
+    roles: List<Pair<CapitalRole, Money>>,
+    risks: List<Pair<RiskTier, Money>>,
+    riskyShare: Double?,
+) {
+    val roleSegments = roles.map { (role, money) ->
+        ProfileSegment(capitalRoleLabel(role), money.amountMinor, money, roleColor(role))
+    }
+    val riskSegments = risks.map { (risk, money) ->
+        ProfileSegment(riskTierLabel(risk), money.amountMinor, money, riskColor(risk))
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        ProfileCard(
+            title = stringResource(R.string.capital_by_role),
+            segments = roleSegments,
+            shape = segmentShape(0, 2),
+        )
+        ProfileCard(
+            title = stringResource(R.string.capital_by_risk),
+            segments = riskSegments,
+            shape = segmentShape(1, 2),
+            marker = 0.8f,
+            badge = riskyShare?.let { stringResource(R.string.risky_share, formatPercent(it)) },
+        )
+    }
+}
+
+@Composable
+private fun roleColor(role: CapitalRole): Color = when (role) {
+    CapitalRole.INCOME -> MaterialTheme.colorScheme.primary
+    CapitalRole.NEUTRAL -> MaterialTheme.colorScheme.secondary
+    CapitalRole.DRAIN -> MaterialTheme.colorScheme.error
+}
+
+@Composable
+private fun riskColor(risk: RiskTier): Color = when (risk) {
+    RiskTier.LOW -> MaterialTheme.colorScheme.primary
+    RiskTier.MEDIUM -> MaterialTheme.colorScheme.tertiary
+    RiskTier.HIGH -> MaterialTheme.colorScheme.error
+}
+
+@Composable
+private fun ProfileCard(
+    title: String,
+    segments: List<ProfileSegment>,
+    shape: androidx.compose.ui.graphics.Shape,
+    marker: Float? = null,
+    badge: String? = null,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            if (badge != null) {
+                Text(
+                    text = badge,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            item {
-                MetricCard(
-                    label = stringResource(R.string.capital_works),
-                    money = state.works,
-                    hint = stringResource(R.string.capital_works_hint),
+        }
+        StackedBar(segments = segments, marker = marker)
+        segments.forEach { segment ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = segment.label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = formatMoney(segment.money),
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
-            item {
-                MetricCard(
-                    label = stringResource(R.string.capital_idle),
-                    money = state.idle,
-                    hint = stringResource(R.string.capital_idle_hint),
+        }
+    }
+}
+
+@Composable
+private fun StackedBar(segments: List<ProfileSegment>, marker: Float?) {
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val markerColor = MaterialTheme.colorScheme.onSurface
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(12.dp)
+            .clip(CircleShape),
+    ) {
+        drawRect(color = trackColor)
+        val total = segments.sumOf { it.amount.coerceAtLeast(0L) }.coerceAtLeast(1L)
+        var start = 0f
+        segments.forEach { segment ->
+            val width = size.width * (segment.amount.coerceAtLeast(0L).toFloat() / total.toFloat())
+            if (width > 0f) {
+                drawRect(
+                    color = segment.color,
+                    topLeft = Offset(start, 0f),
+                    size = androidx.compose.ui.geometry.Size(width, size.height),
                 )
             }
-            item {
-                MetricCard(
-                    label = stringResource(R.string.capital_lost),
-                    money = state.lost,
-                    hint = stringResource(R.string.capital_lost_hint),
-                )
-            }
-            item {
-                BreakdownCard(
-                    title = stringResource(R.string.capital_by_role),
-                    rows = state.roleTotals.map { (role, money) ->
-                        capitalRoleLabel(role) to money
-                    },
-                    hint = stringResource(R.string.capital_profile_hint),
-                )
-            }
-            item {
-                BreakdownCard(
-                    title = stringResource(R.string.capital_by_risk),
-                    rows = state.riskTotals.map { (risk, money) ->
-                        riskTierLabel(risk) to money
-                    },
-                    hint = state.riskyShare?.let {
-                        stringResource(
-                            R.string.risky_share,
-                            String.format(Locale.getDefault(), "%.0f%%", it * 100),
-                        )
-                    } ?: stringResource(R.string.risky_share_none),
-                )
-            }
-            item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = stringResource(R.string.advice_title),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        if (state.advice.isEmpty()) {
-                            Text(
-                                text = stringResource(R.string.advice_good),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        } else {
-                            state.advice.forEach { advice ->
-                                Text(
-                                    text = adviceText(advice),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = when (advice.tone) {
-                                        io.github.flassuu.talex.domain.insights.AdviceTone.POSITIVE ->
-                                            MaterialTheme.colorScheme.primary
-                                        io.github.flassuu.talex.domain.insights.AdviceTone.WARNING ->
-                                            MaterialTheme.colorScheme.error
-                                        io.github.flassuu.talex.domain.insights.AdviceTone.NEUTRAL ->
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    modifier = Modifier.padding(vertical = 2.dp),
-                                )
-                            }
-                        }
+            start += width
+        }
+        if (marker != null) {
+            val x = size.width * marker
+            drawLine(
+                color = markerColor,
+                start = Offset(x, 0f),
+                end = Offset(x, size.height),
+                strokeWidth = 2.dp.toPx(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MonthlyCashFlow(income: Money, expenses: Money) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        MetricTile(
+            title = stringResource(R.string.month_income),
+            value = formatMoney(income),
+            hint = stringResource(R.string.this_month),
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            valueStyle = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.weight(1f),
+        )
+        MetricTile(
+            title = stringResource(R.string.month_expenses),
+            value = formatMoney(expenses),
+            hint = stringResource(R.string.this_month),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            valueStyle = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun TopCategories(
+    categories: List<OverviewViewModel.CategoryTotal>,
+    monthExpenses: Money,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.top_categories),
+            style = MaterialTheme.typography.titleLarge,
+        )
+        if (categories.isEmpty()) {
+            Text(
+                text = stringResource(R.string.top_categories_empty),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            TalexSegmentedGroup {
+                categories.forEachIndexed { index, total ->
+                    val share = if (monthExpenses.amountMinor > 0) {
+                        total.amount.amountMinor.toFloat() / monthExpenses.amountMinor.toFloat()
+                    } else {
+                        null
                     }
-                }
-            }
-            item {
-                MetricCard(
-                    label = stringResource(R.string.month_income),
-                    money = state.monthIncome,
-                    hint = stringResource(R.string.this_month),
-                )
-            }
-            item {
-                MetricCard(
-                    label = stringResource(R.string.month_expenses),
-                    money = state.monthExpenses,
-                    hint = stringResource(R.string.this_month),
-                )
-            }
-            item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = stringResource(R.string.savings_rate),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = state.savingsRate?.let { formatPercent(it) }
-                                ?: stringResource(R.string.savings_rate_none),
-                            style = MaterialTheme.typography.headlineSmall,
-                        )
-                    }
-                }
-            }
-            item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = stringResource(R.string.cash_trend),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        if (state.trend.any { it != 0L } && state.trend.size > 1) {
-                            Sparkline(
-                                values = state.trend,
-                                modifier = Modifier.fillMaxWidth().height(80.dp),
-                            )
-                        } else {
-                            Text(
-                                text = stringResource(R.string.cash_trend_empty),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-            item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = stringResource(R.string.top_categories),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        if (state.topCategories.isEmpty()) {
-                            Text(
-                                text = stringResource(R.string.top_categories_empty),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        } else {
-                            state.topCategories.forEach { total ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                ) {
-                                    Text(
-                                        text = categoryDisplayName(total.category),
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Text(text = formatMoney(total.amount))
-                                }
-                            }
-                        }
-                    }
+                    CategoryRow(
+                        total = total,
+                        share = share,
+                        index = index,
+                        count = categories.size,
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CategoryRow(
+    total: OverviewViewModel.CategoryTotal,
+    share: Float?,
+    index: Int,
+    count: Int,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(segmentShape(index, count))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = categoryDisplayName(total.category),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = formatMoney(total.amount),
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+        if (share != null) {
+            LinearProgressIndicator(
+                progress = { share.coerceIn(0f, 1f) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(CircleShape),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AdviceList(advice: List<Advice>) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.advice_title),
+            style = MaterialTheme.typography.titleLarge,
+        )
+        if (advice.isEmpty()) {
+            TalexSegmentedGroup {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(segmentShape(0, 1))
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .padding(16.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.advice_good),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        } else {
+            TalexSegmentedGroup {
+                advice.forEachIndexed { index, item ->
+                    AdviceRow(advice = item, index = index, count = advice.size)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdviceRow(advice: Advice, index: Int, count: Int) {
+    val background: Color
+    val foreground: Color
+    val icon: androidx.compose.ui.graphics.vector.ImageVector
+    when (advice.tone) {
+        AdviceTone.POSITIVE -> {
+            background = MaterialTheme.colorScheme.primaryContainer
+            foreground = MaterialTheme.colorScheme.onPrimaryContainer
+            icon = Icons.Outlined.TrendingUp
+        }
+
+        AdviceTone.WARNING -> {
+            background = MaterialTheme.colorScheme.errorContainer
+            foreground = MaterialTheme.colorScheme.onErrorContainer
+            icon = Icons.Outlined.Warning
+        }
+
+        AdviceTone.NEUTRAL -> {
+            background = MaterialTheme.colorScheme.surfaceContainer
+            foreground = MaterialTheme.colorScheme.onSurface
+            icon = Icons.Outlined.Info
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(segmentShape(index, count))
+            .background(background)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = foreground,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = adviceText(advice),
+            style = MaterialTheme.typography.bodyMedium,
+            color = foreground,
+        )
     }
 }
 
@@ -567,63 +1058,6 @@ private fun adviceText(advice: Advice): String = when (advice.kind) {
         R.string.advice_savings_rate,
         String.format(Locale.getDefault(), "%.1f", advice.points),
     )
-}
-
-@Composable
-private fun BreakdownCard(title: String, rows: List<Pair<String, Money>>, hint: String) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(text = title, style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
-            rows.forEach { (label, money) ->
-                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                    Text(text = label, modifier = Modifier.weight(1f))
-                    Text(text = formatMoney(money))
-                }
-            }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = hint,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun MetricCard(label: String, money: Money, hint: String) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(text = label, style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(4.dp))
-            Text(text = formatMoney(money), style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = hint,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun Sparkline(values: List<Long>, modifier: Modifier) {
-    val min = values.minOrNull() ?: 0L
-    val max = values.maxOrNull() ?: 0L
-    val range = (max - min).coerceAtLeast(1L)
-    val color = MaterialTheme.colorScheme.primary
-    Canvas(modifier = modifier) {
-        val stepX = size.width / (values.size - 1)
-        val path = Path()
-        values.forEachIndexed { index, value ->
-            val x = index * stepX
-            val y = size.height - ((value - min).toFloat() / range) * size.height
-            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        drawPath(path, color = color, style = Stroke(width = 4f))
-    }
 }
 
 private fun formatPercent(value: Double): String =
