@@ -264,28 +264,22 @@ fun TalexFloatingDock(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     LeftPill(
-                        destinations = destinations.take(2),
+                        destinations = destinations,
                         activeIndex = activeIndex,
                         hazeState = hazeState,
                         haptics = haptics,
                         onNavigate = onNavigate,
-                        modifier = Modifier.weight(2f),
-                    )
-                    QuickAddButton(
-                        onClick = onQuickAdd,
-                        haptics = haptics,
+                        onQuickAdd = onQuickAdd,
                         modifier = Modifier.weight(1f),
                     )
-                    RightIsland(
-                        accountDestination = destinations[2],
-                        accountActive = activeIndex == 2,
+                    Spacer(Modifier.width(10.dp))
+                    FabIsland(
                         currentRoute = currentRoute,
                         overflow = overflow,
                         menuState = menuState,
                         hazeState = hazeState,
                         haptics = haptics,
                         onNavigate = onNavigate,
-                        modifier = Modifier.weight(2f),
                     )
                 }
             }
@@ -300,9 +294,10 @@ private fun RowScope.LeftPill(
     hazeState: HazeState,
     haptics: TalexHaptics?,
     onNavigate: (String) -> Unit,
+    onQuickAdd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val bounds = remember { mutableStateListOf<Rect?>(null, null) }
+    val bounds = remember { mutableStateListOf<Rect?>(null, null, null) }
     var pillCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var dragIndex by remember { mutableStateOf<Int?>(null) }
     var stretch by remember { mutableStateOf(0f) }
@@ -350,59 +345,55 @@ private fun RowScope.LeftPill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        destinations.forEachIndexed { index, destination ->
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
             DockSlot(
-                destination = destination,
-                selected = active == index,
+                destination = destinations[0],
+                selected = active == 0,
                 onClick = {
                     haptics?.perform(Feel.Tap)
-                    onNavigate(destination.route)
+                    onNavigate(destinations[0].route)
                 },
                 modifier = Modifier
-                    .weight(slotWeight(active == index))
-                    .onGloballyPositioned { bounds[index] = it.boundsInRoot() },
+                    .weight(slotWeight(active == 0))
+                    .widthIn(min = 44.dp)
+                    .onGloballyPositioned { bounds[0] = it.boundsInRoot() },
+            )
+            DockSlot(
+                destination = destinations[1],
+                selected = active == 1,
+                onClick = {
+                    haptics?.perform(Feel.Tap)
+                    onNavigate(destinations[1].route)
+                },
+                modifier = Modifier
+                    .weight(slotWeight(active == 1))
+                    .widthIn(min = 44.dp)
+                    .onGloballyPositioned { bounds[1] = it.boundsInRoot() },
             )
         }
-    }
-}
-
-@Composable
-private fun RowScope.RightIsland(
-    accountDestination: NavDestination,
-    accountActive: Boolean,
-    currentRoute: String?,
-    overflow: List<DockDestination>,
-    menuState: FabMenuState,
-    hazeState: HazeState,
-    haptics: TalexHaptics?,
-    onNavigate: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .height(64.dp)
-            .frostedGlass(hazeState = hazeState, shape = CircleShape)
-            .padding(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        DockSlot(
-            destination = accountDestination,
-            selected = accountActive,
-            onClick = {
-                haptics?.perform(Feel.Tap)
-                onNavigate(accountDestination.route)
-            },
+        QuickAddButton(onClick = onQuickAdd, haptics = haptics)
+        Row(
             modifier = Modifier.weight(1f),
-        )
-        FabIsland(
-            currentRoute = currentRoute,
-            overflow = overflow,
-            menuState = menuState,
-            hazeState = hazeState,
-            haptics = haptics,
-            onNavigate = onNavigate,
-        )
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            DockSlot(
+                destination = destinations[2],
+                selected = active == 2,
+                onClick = {
+                    haptics?.perform(Feel.Tap)
+                    onNavigate(destinations[2].route)
+                },
+                modifier = Modifier
+                    .weight(slotWeight(active == 2))
+                    .widthIn(min = 44.dp)
+                    .onGloballyPositioned { bounds[2] = it.boundsInRoot() },
+            )
+        }
     }
 }
 
@@ -470,7 +461,7 @@ private fun DockSlot(
                 text = stringResource(destination.labelRes),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 4.dp),
             )
