@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!--
+        Phase 7 ships the new UX strings in English first; the Ukrainian
+        values-uk pass is deferred (D-026). Keep the check visible as a warning
+        instead of failing the build on every new string.
+    -->
+    <issue id="MissingTranslation" severity="warning" />
+</lint>

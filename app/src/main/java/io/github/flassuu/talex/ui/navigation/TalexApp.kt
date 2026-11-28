@@ -46,8 +46,16 @@ import io.github.flassuu.talex.feature.overview.OverviewScreen
 import io.github.flassuu.talex.feature.rates.RatesScreen
 import io.github.flassuu.talex.feature.recurring.RecurringScreen
 import io.github.flassuu.talex.feature.reports.CategoryReportsScreen
+import io.github.flassuu.talex.feature.settings.AboutScreen
+import io.github.flassuu.talex.feature.settings.AppearanceSettingsScreen
+import io.github.flassuu.talex.feature.settings.BackupSettingsScreen
 import io.github.flassuu.talex.feature.settings.ChangeBaseCurrencyScreen
+import io.github.flassuu.talex.feature.settings.CurrencySettingsScreen
+import io.github.flassuu.talex.feature.settings.InsightsSettingsScreen
+import io.github.flassuu.talex.feature.settings.LanguageSettingsScreen
+import io.github.flassuu.talex.feature.settings.NavigationSettingsScreen
 import io.github.flassuu.talex.feature.settings.PrivacyViewModel
+import io.github.flassuu.talex.feature.settings.SecuritySettingsScreen
 import io.github.flassuu.talex.feature.settings.SettingsScreen
 import io.github.flassuu.talex.feature.setup.SetupScreen
 import io.github.flassuu.talex.feature.tags.TagsScreen
@@ -231,9 +239,45 @@ private fun MainShell(slots: List<String>) {
                 composable(Routes.REPORTS) { CategoryReportsScreen() }
                 composable(Routes.SETTINGS) {
                     SettingsScreen(
+                        onOpenAppearance = { navController.navigate(Routes.APPEARANCE) },
+                        onOpenNavigation = { navController.navigate(Routes.NAVIGATION) },
+                        onOpenCurrency = { navController.navigate(Routes.CURRENCY) },
+                        onOpenCategories = { navController.navigate(Routes.CATEGORIES) },
+                        onOpenTags = { navController.navigate(Routes.TAGS) },
+                        onOpenSecurity = { navController.navigate(Routes.SECURITY) },
+                        onOpenInsights = { navController.navigate(Routes.INSIGHTS) },
+                        onOpenBackup = { navController.navigate(Routes.BACKUP) },
+                        onOpenLanguage = { navController.navigate(Routes.LANGUAGE) },
+                        onOpenAbout = { navController.navigate(Routes.ABOUT) },
+                    )
+                }
+                composable(Routes.APPEARANCE) {
+                    AppearanceSettingsScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Routes.NAVIGATION) {
+                    NavigationSettingsScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Routes.CURRENCY) {
+                    CurrencySettingsScreen(
+                        onBack = { navController.popBackStack() },
                         onOpenRates = { navController.navigate(Routes.RATES) },
                         onOpenChangeBase = { navController.navigate(Routes.CHANGE_BASE_CURRENCY) },
                     )
+                }
+                composable(Routes.SECURITY) {
+                    SecuritySettingsScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Routes.INSIGHTS) {
+                    InsightsSettingsScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Routes.BACKUP) {
+                    BackupSettingsScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Routes.LANGUAGE) {
+                    LanguageSettingsScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Routes.ABOUT) {
+                    AboutScreen(onBack = { navController.popBackStack() })
                 }
                 composable(Routes.RATES) { RatesScreen() }
                 composable(Routes.CHANGE_BASE_CURRENCY) {

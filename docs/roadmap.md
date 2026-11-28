@@ -683,8 +683,9 @@ accessibility compliance, governed by the written specification in
 [ADR-0039](decisions/0039-expressive-design-system.md).
 
 **Status:** in progress (2026-11-28). 7.1 design tokens, theme engine, fonts,
-haptics and frosted blur, and 7.2 the two-island floating dock are implemented;
-ADR-0039 is accepted and ADR-0040 replaces its font choice. 7.3–7.7 remain.
+haptics and frosted blur, 7.2 the two-island floating dock, and 7.3 the shared
+primitives plus the Settings / Appearance restructuring are implemented;
+ADR-0039 is accepted and ADR-0040 replaces its font choice. 7.4–7.7 remain.
 
 ### 7.1 Design tokens, theme engine, fonts and haptics (`ui/theme`, `ui/haptics`)
 
@@ -751,6 +752,12 @@ both tap and hold-and-slide work reliably on `[ = ]` with unit tests for
 restores it.
 
 ### 7.3 Core primitives and Settings / Appearance restructuring (`feature/settings`, `ui/component`)
+
+**Status:** implemented (2026-11-28). The Settings hub and its Appearance,
+Navigation, Currency, Security, Insights, Backup, Language and About
+sub-screens are in place; the shared primitives are `TalexSegmentedGroup`,
+`SegmentedListItem`, `TalexSegmentedPicker`, `MetricTile` and `EmptyStateCard`.
+Unit tests, `lintDebug` and the debug APK are green.
 
 - Build reusable M3 Expressive primitives in `ui/component/`:
   - `TalexSegmentedGroup` / `SegmentedListItem` (`2.dp` gap, `20.dp` outer corners,

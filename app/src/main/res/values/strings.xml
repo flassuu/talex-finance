@@ -543,6 +543,43 @@
     <string name="settings_demo_delete_confirm">Delete the demo database and return to first-run setup? Example data is lost.</string>
     <string name="demo_converted">Demo profile converted. Unlock with your new passphrase.</string>
 
+    <!-- Phase 7 settings hub and appearance -->
+    <string name="settings_group_experience">Experience &amp; Finance</string>
+    <string name="settings_group_protection">Protection &amp; Insights</string>
+    <string name="settings_group_system">System</string>
+    <string name="settings_appearance_title">Appearance</string>
+    <string name="settings_appearance_hint">Theme, color, font, blur and haptics</string>
+    <string name="settings_navigation_title">Navigation</string>
+    <string name="settings_navigation_hint">Choose the three dock slots</string>
+    <string name="settings_currency_title">Currency &amp; Rates</string>
+    <string name="settings_currency_hint">Base currency and exchange rates</string>
+    <string name="settings_categories_hint">Create, edit and archive categories</string>
+    <string name="settings_tags_hint">Rename and delete tags</string>
+    <string name="settings_security_group_hint">Passphrase, biometrics, auto-lock and hidden amounts</string>
+    <string name="settings_about_title">About Talex</string>
+    <string name="settings_about_hint">Version, license and privacy</string>
+    <string name="settings_appearance_subtitle">Settings</string>
+    <string name="settings_navigation_pick">Choose a destination</string>
+    <string name="appearance_theme">Theme</string>
+    <string name="appearance_theme_system">System</string>
+    <string name="appearance_theme_light">Light</string>
+    <string name="appearance_theme_dark">Dark</string>
+    <string name="appearance_dynamic_color">Dynamic color</string>
+    <string name="appearance_dynamic_color_hint">Adapt theme colors from your wallpaper</string>
+    <string name="appearance_color_scheme">Color scheme</string>
+    <string name="appearance_color_scheme_hint">Applied when dynamic color is off</string>
+    <string name="appearance_amoled">Black theme (AMOLED)</string>
+    <string name="appearance_amoled_hint">Use a pure black dark theme</string>
+    <string name="appearance_font">Font family</string>
+    <string name="appearance_font_expressive">Expressive</string>
+    <string name="appearance_font_jakarta">Jakarta</string>
+    <string name="appearance_font_manrope">Manrope</string>
+    <string name="appearance_font_system">System</string>
+    <string name="appearance_blur">Frosted blur</string>
+    <string name="appearance_blur_hint">Blur content behind floating bars</string>
+    <string name="appearance_haptics">Haptic feedback</string>
+    <string name="appearance_haptics_hint">Tactile vibration on gestures and keys</string>
+
     <!-- Accessibility -->
     <string name="cd_add">Add</string>
     <string name="cd_more">More</string>

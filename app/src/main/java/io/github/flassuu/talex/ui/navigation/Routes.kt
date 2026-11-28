@@ -20,6 +20,14 @@ object Routes {
     const val ASSETS = RouteKeys.ASSETS
     const val ANALYTICS = RouteKeys.ANALYTICS
     const val SETTINGS = RouteKeys.SETTINGS
+    const val APPEARANCE = "appearance"
+    const val NAVIGATION = "navigation"
+    const val CURRENCY = "currency"
+    const val SECURITY = "security"
+    const val INSIGHTS = "insights"
+    const val BACKUP = "backup"
+    const val LANGUAGE = "language"
+    const val ABOUT = "about"
     const val RATES = "rates"
     const val CHANGE_BASE_CURRENCY = "change_base_currency"
     const val TAGS = "tags"
