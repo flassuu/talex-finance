@@ -49,6 +49,7 @@ import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.domain.model.RateRefreshSchedule
 import io.github.flassuu.talex.domain.money.formatRate
 import io.github.flassuu.talex.ui.component.CurrencySelector
+import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.errorMessage
 
@@ -92,7 +93,7 @@ fun RatesScreen(viewModel: RatesViewModel = hiltViewModel()) {
             }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = dockContentPadding(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item {

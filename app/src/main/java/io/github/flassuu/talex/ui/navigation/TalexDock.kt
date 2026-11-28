@@ -3,6 +3,7 @@ package io.github.flassuu.talex.ui.navigation
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -37,6 +38,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,7 +67,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -179,7 +180,6 @@ fun TalexFloatingDock(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .background(Color.Black.copy(alpha = 0.32f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -223,11 +223,15 @@ fun TalexFloatingDock(
                         horizontalAlignment = Alignment.End,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        overflow.forEachIndexed { index, destination ->
+                        overflow.asReversed().forEachIndexed { visualIndex, destination ->
+                            val overflowIndex = overflow.lastIndex - visualIndex
                             AnimatedVisibility(
                                 visible = menuState.isOpen,
                                 enter = fadeIn(
-                                    animationSpec = tween(140, delayMillis = index * 40),
+                                    animationSpec = tween(
+                                        durationMillis = 140,
+                                        delayMillis = overflowIndex * 40,
+                                    ),
                                 ) + slideInVertically(
                                     initialOffsetY = { it / 2 },
                                     animationSpec = spring(dampingRatio = 0.62f, stiffness = 680f),
@@ -241,7 +245,7 @@ fun TalexFloatingDock(
                             ) {
                                 DockMenuItem(
                                     destination = destination,
-                                    hovered = menuState.hoveredIndex == index,
+                                    hovered = menuState.hoveredIndex == overflowIndex,
                                     hazeState = hazeState,
                                     onClick = {
                                         menuState.closeMenu()
@@ -251,6 +255,7 @@ fun TalexFloatingDock(
                                 )
                             }
                         }
+                        Spacer(Modifier.height(8.dp))
                     }
                 }
                 Row(
@@ -334,19 +339,39 @@ private fun RowScope.LeftPill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        destinations.forEachIndexed { index, destination ->
-            if (index == 2) {
-                QuickAddButton(onClick = onQuickAdd, haptics = haptics)
-            }
-            DockSlot(
-                destination = destination,
-                selected = displayIndex == index,
-                onClick = { onNavigate(destination.route) },
-                modifier = Modifier.onGloballyPositioned { coordinates ->
-                    bounds[index] = coordinates.boundsInParent()
-                },
-            )
-        }
+        val active = displayIndex
+        val leftBalance by animateFloatAsState(
+            targetValue = if (active == 2) 0.8f else 0.0001f,
+            animationSpec = TalexMotion.SpatialDefault,
+            label = "leftBalance",
+        )
+        val rightBalance by animateFloatAsState(
+            targetValue = if (active == 0 || active == 1) 1.8f else 1f,
+            animationSpec = TalexMotion.SpatialDefault,
+            label = "rightBalance",
+        )
+
+        DockSlot(
+            destination = destinations[0],
+            selected = active == 0,
+            onClick = { onNavigate(destinations[0].route) },
+            modifier = Modifier.onGloballyPositioned { bounds[0] = it.boundsInParent() },
+        )
+        DockSlot(
+            destination = destinations[1],
+            selected = active == 1,
+            onClick = { onNavigate(destinations[1].route) },
+            modifier = Modifier.onGloballyPositioned { bounds[1] = it.boundsInParent() },
+        )
+        Spacer(Modifier.weight(leftBalance.coerceAtLeast(0.0001f)))
+        QuickAddButton(onClick = onQuickAdd, haptics = haptics)
+        DockSlot(
+            destination = destinations[2],
+            selected = active == 2,
+            onClick = { onNavigate(destinations[2].route) },
+            modifier = Modifier.onGloballyPositioned { bounds[2] = it.boundsInParent() },
+        )
+        Spacer(Modifier.weight(rightBalance.coerceAtLeast(0.0001f)))
     }
 }
 
@@ -449,6 +474,7 @@ private fun FabIsland(
 ) {
     val activeOverflow = overflow.firstOrNull { it.route == currentRoute }
     val baseIcon = activeOverflow?.icon ?: Icons.Rounded.Apps
+    val showLabel = !menuState.isOpen && activeOverflow != null
     val corner by animateDpAsState(
         targetValue = if (menuState.isOpen) 28.dp else 20.dp,
         animationSpec = spring(dampingRatio = 0.62f, stiffness = 680f),
@@ -477,9 +503,11 @@ private fun FabIsland(
         }
     }
 
-    Box(
+    Row(
         modifier = Modifier
-            .size(56.dp)
+            .heightIn(min = 56.dp)
+            .widthIn(min = 56.dp)
+            .animateContentSize()
             .clip(RoundedCornerShape(corner))
             .frostedGlass(
                 hazeState = hazeState,
@@ -546,8 +574,10 @@ private fun FabIsland(
                         }
                     }
                 }
-            },
-        contentAlignment = Alignment.Center,
+            }
+            .padding(horizontal = if (showLabel) 16.dp else 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
         Box(modifier = Modifier.rotate(rotation), contentAlignment = Alignment.Center) {
             AnimatedContent(
@@ -560,11 +590,20 @@ private fun FabIsland(
             ) { open ->
                 Icon(
                     imageVector = if (open) Icons.Rounded.Close else baseIcon,
-                    contentDescription = stringResource(R.string.cd_more),
+                    contentDescription = stringResource(activeOverflow?.labelRes ?: R.string.cd_more),
                     tint = iconTint,
                     modifier = Modifier.size(24.dp),
                 )
             }
+        }
+        AnimatedVisibility(visible = showLabel) {
+            Text(
+                text = activeOverflow?.let { stringResource(it.labelRes) }.orEmpty(),
+                style = MaterialTheme.typography.titleSmall,
+                color = iconTint,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 8.dp),
+            )
         }
     }
 }

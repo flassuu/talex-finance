@@ -64,6 +64,7 @@ import io.github.flassuu.talex.domain.repository.RateRepository
 import io.github.flassuu.talex.domain.repository.SettingsRepository
 import io.github.flassuu.talex.domain.repository.ValuationRepository
 import io.github.flassuu.talex.ui.component.TalexScreen
+import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.accountTypeLabel
 import io.github.flassuu.talex.ui.component.errorMessage
 import io.github.flassuu.talex.ui.component.formatMoney
@@ -199,7 +200,7 @@ fun AssetsScreen(
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = dockContentPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {

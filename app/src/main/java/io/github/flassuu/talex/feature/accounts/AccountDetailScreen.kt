@@ -66,6 +66,7 @@ import io.github.flassuu.talex.domain.repository.ValuationRepository
 import io.github.flassuu.talex.domain.usecase.UpdateAccountInput
 import io.github.flassuu.talex.domain.usecase.UpdateAccountUseCase
 import io.github.flassuu.talex.ui.component.AccountTypeSelector
+import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.accountTypeLabel
 import io.github.flassuu.talex.ui.component.capitalRoleLabel
@@ -372,7 +373,7 @@ fun AccountDetailScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = dockContentPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {

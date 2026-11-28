@@ -33,6 +33,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.ui.component.CurrencySelector
+import io.github.flassuu.talex.ui.component.DockClearance
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.categoryDisplayName
 import io.github.flassuu.talex.ui.component.errorMessage
@@ -72,7 +73,7 @@ fun ChangeBaseCurrencyScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + DockClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (state.busy) {

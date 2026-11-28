@@ -60,6 +60,7 @@ import io.github.flassuu.talex.domain.repository.TransferRepository
 import io.github.flassuu.talex.domain.usecase.SaveTransferInput
 import io.github.flassuu.talex.domain.usecase.SaveTransferUseCase
 import io.github.flassuu.talex.ui.component.AmountField
+import io.github.flassuu.talex.ui.component.DockClearance
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.errorMessage
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -372,7 +373,7 @@ fun TransferEditScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + DockClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SelectorField(

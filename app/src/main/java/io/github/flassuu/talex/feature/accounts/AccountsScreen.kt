@@ -61,6 +61,7 @@ import io.github.flassuu.talex.domain.repository.SettingsRepository
 import io.github.flassuu.talex.domain.usecase.CreateAccountInput
 import io.github.flassuu.talex.domain.usecase.CreateAccountUseCase
 import io.github.flassuu.talex.ui.component.TalexScreen
+import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.accountTypeLabel
 import io.github.flassuu.talex.ui.component.errorMessage
 import io.github.flassuu.talex.ui.component.formatMoney
@@ -228,7 +229,7 @@ fun AccountsScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = dockContentPadding(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(visibleAccounts, key = { it.id }) { account ->

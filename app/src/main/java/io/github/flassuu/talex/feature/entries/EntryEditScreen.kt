@@ -80,6 +80,7 @@ import io.github.flassuu.talex.domain.usecase.SaveEntryUseCase
 import io.github.flassuu.talex.domain.usecase.SaveTransferInput
 import io.github.flassuu.talex.domain.usecase.SaveTransferUseCase
 import io.github.flassuu.talex.ui.component.AmountField
+import io.github.flassuu.talex.ui.component.DockClearance
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.categoryDisplayName
 import io.github.flassuu.talex.ui.component.entryTypeLabel
@@ -612,7 +613,7 @@ fun EntryEditScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + DockClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(

@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.core.result.AppError
@@ -35,6 +36,20 @@ import io.github.flassuu.talex.domain.model.RiskTier
 
 /** Space reserved at the bottom of scrollable content for the floating dock. */
 val DockClearance = 104.dp
+
+/**
+ * Standard padding for a scrollable screen inside the dock shell. The extra
+ * bottom space lets the last row scroll above the floating dock.
+ */
+fun dockContentPadding(
+    horizontal: Dp = 16.dp,
+    vertical: Dp = 16.dp,
+): PaddingValues = PaddingValues(
+    start = horizontal,
+    top = vertical,
+    end = horizontal,
+    bottom = vertical + DockClearance,
+)
 
 @Composable
 fun TalexScreen(
@@ -61,7 +76,7 @@ fun TalexScreen(
                 start = inner.calculateLeftPadding(direction),
                 top = inner.calculateTopPadding(),
                 end = inner.calculateRightPadding(direction),
-                bottom = inner.calculateBottomPadding() + DockClearance,
+                bottom = inner.calculateBottomPadding(),
             ),
         )
     }

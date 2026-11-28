@@ -57,6 +57,7 @@ import io.github.flassuu.talex.domain.model.GoalContribution
 import io.github.flassuu.talex.domain.model.GoalContributionInput
 import io.github.flassuu.talex.domain.repository.GoalRepository
 import io.github.flassuu.talex.ui.component.TalexScreen
+import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.errorMessage
 import io.github.flassuu.talex.ui.component.formatMoney
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -181,7 +182,7 @@ fun GoalDetailScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = dockContentPadding(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item { GoalSummary(goal) }

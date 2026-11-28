@@ -63,6 +63,7 @@ import io.github.flassuu.talex.feature.settings.PrivacyViewModel
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.capitalRoleLabel
 import io.github.flassuu.talex.ui.component.categoryDisplayName
+import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.formatMoney
 import io.github.flassuu.talex.ui.component.riskTierLabel
 import kotlinx.coroutines.flow.SharingStarted
@@ -384,7 +385,7 @@ fun OverviewScreen(
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = dockContentPadding(),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (state.alerts.isNotEmpty()) {

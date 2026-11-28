@@ -36,6 +36,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.ui.component.TalexScreen
+import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.errorMessage
 
 @Composable
@@ -76,7 +77,7 @@ fun TagsScreen(viewModel: TagsViewModel = hiltViewModel()) {
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding).fillMaxWidth(),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = dockContentPadding(),
             ) {
                 items(state.tags, key = { it.id }) { tag ->
                     ListItem(

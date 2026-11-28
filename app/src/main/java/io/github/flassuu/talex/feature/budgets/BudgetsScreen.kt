@@ -62,6 +62,7 @@ import io.github.flassuu.talex.domain.repository.RateRepository
 import io.github.flassuu.talex.domain.repository.SettingsRepository
 import io.github.flassuu.talex.feature.analytics.AnalyticsPeriod
 import io.github.flassuu.talex.ui.component.PeriodSelector
+import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.categoryDisplayName
 import io.github.flassuu.talex.ui.component.errorMessage
@@ -259,7 +260,7 @@ fun BudgetsScreen(viewModel: BudgetsViewModel = hiltViewModel()) {
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = dockContentPadding(),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     items(state.statuses, key = { it.budget.id }) { status ->

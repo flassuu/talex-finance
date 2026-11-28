@@ -50,6 +50,7 @@ import io.github.flassuu.talex.domain.usecase.CreateCategoryInput
 import io.github.flassuu.talex.domain.usecase.CreateCategoryUseCase
 import io.github.flassuu.talex.domain.usecase.RenameCategoryUseCase
 import io.github.flassuu.talex.ui.component.TalexScreen
+import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.categoryDisplayName
 import io.github.flassuu.talex.ui.component.errorMessage
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -210,7 +211,7 @@ fun CategoriesScreen(
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = dockContentPadding(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {

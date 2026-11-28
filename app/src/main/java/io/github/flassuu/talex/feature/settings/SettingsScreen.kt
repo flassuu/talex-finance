@@ -60,6 +60,7 @@ import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.security.LockTimeout
 import io.github.flassuu.talex.domain.repository.ImportReport
 import io.github.flassuu.talex.ui.component.SegmentedListItem
+import io.github.flassuu.talex.ui.component.DockClearance
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
 import io.github.flassuu.talex.ui.component.errorMessage
@@ -103,7 +104,7 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + DockClearance),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (state.busy) {

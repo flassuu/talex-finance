@@ -47,6 +47,7 @@ import io.github.flassuu.talex.domain.repository.SettingsRepository
 import io.github.flassuu.talex.feature.analytics.AnalyticsPeriod
 import io.github.flassuu.talex.feature.analytics.convertAtDate
 import io.github.flassuu.talex.ui.component.PeriodSelector
+import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.categoryDisplayName
 import io.github.flassuu.talex.ui.component.formatMoney
@@ -280,7 +281,7 @@ fun CategoryReportsScreen(viewModel: CategoryReportsViewModel = hiltViewModel())
             if (detail != null) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = dockContentPadding(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     item {
@@ -330,7 +331,7 @@ fun CategoryReportsScreen(viewModel: CategoryReportsViewModel = hiltViewModel())
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = dockContentPadding(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (state.ranking.isEmpty()) {

@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.ui.component.CategoryShareBar
+import io.github.flassuu.talex.ui.component.DockClearance
 import io.github.flassuu.talex.ui.component.GroupedBarChart
 import io.github.flassuu.talex.ui.component.LineChart
 import io.github.flassuu.talex.ui.component.PeriodSelector
@@ -50,7 +51,7 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + DockClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             PeriodSelector(period = state.period, onPeriodChange = viewModel::setPeriod)
