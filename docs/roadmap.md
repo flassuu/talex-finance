@@ -682,8 +682,9 @@ accessibility compliance, governed by the written specification in
 [product/ux.md](product/ux.md) and
 [ADR-0039](decisions/0039-expressive-design-system.md).
 
-**Status:** in progress (2026-11-28). 7.1 design tokens, theme engine, fonts,
-haptics and frosted blur, 7.2 the two-island floating dock, 7.3 the shared
+**Status:** in progress (2026-11-29). 7.1 design tokens, theme engine, fonts,
+haptics and frosted blur, 7.2 the two-island floating dock (final five-block
+layout with a screen-centred `+` and shared pill/FAB width), 7.3 the shared
 primitives plus the Settings / Appearance restructuring, 7.4 the Overview
 capital dashboard, and 7.5 the entry form and spring calculator are implemented;
 ADR-0039 is accepted and ADR-0040 replaces its font choice. 7.6–7.7 remain.
@@ -723,10 +724,14 @@ unlock); monetary styles render with tabular numerals (`tnum`); `TalexHaptics` a
 
 ### 7.2 Two-island floating dock and `=FABs` speed-dial (`ui/navigation`)
 
-**Status:** implemented (2026-11-28). The two-island frosted dock, the `=FABs`
-speed-dial with tap and hold-and-slide, drag-to-select and scroll auto-hide are
-in place; `FabMenuState` hit-testing has unit tests, and unit tests,
-`lintDebug` and the debug APK are green.
+**Status:** implemented (2026-11-28; refined 2026-11-29). The two-island frosted
+dock now uses five equal blocks — the two left slots, the screen-centred `+`,
+the third slot, and the FAB — with the pill and FAB sharing the width (the FAB
+expands into an icon + label pill and the pill compresses). The `=FABs` speed-dial
+supports tap and hold-and-slide, drag-to-select, scroll auto-hide and caps itself
+to the space above the dock so every item stays on screen; `FabMenuState`
+hit-testing has unit tests, and unit tests, `lintDebug` and the debug APK are
+green.
 
 - Replace the full-width flat bottom bar and `MoreSheet` with the two-island
   floating frosted dock (`[( #Page  #  (+)  # )]  [ = ]`):

@@ -6,6 +6,23 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Material 3 Expressive theme foundation: theme mode, dynamic color, six seed palettes, AMOLED, Outfit / Jakarta / Manrope / System fonts with tabular numerals, frosted blur, spring motion and semantic haptics.
+- A floating dock with a screen-centred quick-add button, configurable slots, drag-to-select and a shared-width overflow FAB with a drop-up speed-dial (tap or hold-and-slide).
+- `TalexTopBar` / `TalexLargeTopBar` and the segmented Settings hub with dedicated Appearance, Navigation, Currency, Security, Insights, Backup, Language and About screens.
+- The Overview capital dashboard: interactive Net Worth hero with a scrubable 30-day sparkline, Works / Idle / Lost tiles, role/risk profile with the 80/20 marker, cash-flow tiles, top categories and advice.
+- The entry form and spring calculator: connected type bar, Hero Amount card, tonal bottom-sheet pickers, velocity-seeded calculator springs and haptic key feedback.
+
+### Changed
+
+- Long dock labels wrap only at word boundaries; a single word that does not fit is ellipsized.
+- The calculator settles with springs and shakes on invalid input.
+
+### Fixed
+
+- The dock no longer leaves a background plate when it hides, the overflow menu keeps every item on screen, and the FAB matches the pill height.
+
 ## [0.6.2] - 2026-11-26
 
 ### Added

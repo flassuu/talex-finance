@@ -238,86 +238,78 @@ continuously. Controlled by **Settings ▸ Appearance ▸ Haptic feedback**.
 The navigation shell (D-039, [ADR-0034](../decisions/0034-configurable-bottom-bar.md),
 [ADR-0039](../decisions/0039-expressive-design-system.md)) sits above the system
 navigation bar (`navigationBarsPadding() + 12.dp` bottom margin, `16.dp` horizontal
-margin) and consists of **two floating frosted-glass islands** separated by a
-`10.dp` gap:
+margin). It is one shared dock made of a frosted pill and a detached FAB island,
+laid out as **five equal blocks** so the quick-add button is pinned to the screen
+centre and the pill and FAB share the available width:
 
 ```text
-  ╭──────────────────────────────────────────╮   ╭───────╮
-  │  ( ⌂ Overview )    ⇄     ( + )     ⧖     │   │   =   │
-  ╰──────────────────────────────────────────╯   ╰───────╯
-       Slot 1        Slot 2  Quick   Slot 3       FAB Menu
-      (Active)     (Inactive) Add  (Inactive)    (Overflow)
+  ╭───────────────────────────────────────────╮   ╭───────╮
+  │ (⌂ Overview)   ⇄        (+)     ▣ Accounts │   │   =   │
+  ╰───────────────────────────────────────────╯   ╰───────╯
+     Block 1      Block 2  Block 3   Block 4        Block 5
+     Group 1 (two slots)     +       Group 3 (slot)   FAB
 ```
 
 ### 7.1 Left Island: Main Pill Dock `[( #Page  #  (+)  # )]`
 
 - **Container:** `64.dp` height, `CircleShape`, `Modifier.frostedGlass(...)`,
   internal padding `6.dp`.
-- **Three configurable destination slots (`Slot 1`, `Slot 2`, `Slot 3`):**
+- **Three configurable destination slots around the centred `+`:**
   - Default slots: `Overview`, `Transactions`, `Accounts` (configurable in
     **Settings ▸ Navigation**).
-  - **Active slot (`#Page`):** displays **filled/emphasized icon (`22.dp`) +
-    single-line text label (`labelLarge` Bold)** inside a `52.dp`-tall pill
-    indicator (`primaryContainer.copy(alpha = 0.85f)` with a `1.dp`
-    `primary.copy(alpha = 0.45f)` border, or high-contrast `primary` fill in
-    vibrant mode).
-  - **Inactive slots (`#`):** display **icon only (`22.dp`, `onSurfaceVariant`)**
-    in a `48.dp+` touch target with no text label.
-  - **Switching animation:** when a slot becomes active, its label expands
-    horizontally (`expandHorizontally(SpatialDefault) + fadeIn(EffectsDefault)`)
-    while the previous slot's label collapses, and the newly active icon plays a
-    subtle spring pop/rotation (`SpatialFast`).
-- **Interactive Drag-to-Select (ClearPDF / Telegram gesture):**
-  - Long-pressing or dragging horizontally anywhere across the slots enters
-    **pill-drag mode** (`Feel.Press`).
-  - The active pill highlight follows the finger horizontally with `LiquidStretch`
-    and snaps smoothly across `Slot 1`, `Slot 2`, and `Slot 3` (skipping over the
-    center `+` action), firing `Feel.Tick` each time the hovered slot changes and
-    committing navigation on release.
+  - The pill takes the remaining width after the FAB; the slots share it, and the
+    collapsed slots keep a minimum `44.dp` hit zone instead of being squeezed to
+    the edge.
+  - **Active slot (`#Page`):** icon (`16.dp`) + label (`labelMedium`) inside a
+    `52.dp`-tall pill indicator (`primaryContainer.copy(alpha = 0.85f)` with a
+    `1.dp` `primary.copy(alpha = 0.45f)` border). The label wraps to two lines
+    only at word boundaries; a single word that does not fit is ellipsized
+    (`…`) instead of breaking mid-word.
+  - **Inactive slots (`#`):** icon only (`16.dp`, `onSurfaceVariant`).
+  - **Switching animation:** the active label expands horizontally
+    (`expandHorizontally(SpatialDefault) + fadeIn(EffectsDefault)`) while the
+    previous label collapses; the active icon plays a subtle spring pop
+    (`SpatialFast`).
 - **Center Quick-Add button `(+)`:**
-  - Sits between `Slot 2` and `Slot 3`.
-  - `48.dp × 48.dp` circular button (`CircleShape`), high-contrast `primary`
-    container with `onPrimary` `+` icon (`24.dp`).
-  - Tapping plays `Feel.Tap`, scales with `PressOut`, and opens `EntryEditScreen`
-    defaulting to `EXPENSE` (D-041).
+  - Pinned to the **screen centre** (block 3 of five), not a tab.
+  - `48.dp × 48.dp` circular button (`CircleShape`), `primary` container with an
+    `onPrimary` `+` icon.
+  - Tapping plays `Feel.Tap` and opens `EntryEditScreen` defaulting to `EXPENSE`
+    (D-041).
+- **Interactive Drag-to-Select:** long-pressing or dragging horizontally across the
+  slots enters pill-drag mode (`Feel.Press`); the active highlight follows the
+  finger (`LiquidStretch`), fires `Feel.Tick` when the hovered slot changes, and
+  navigates on release.
 
 ### 7.2 Right Island: Detached Overflow FAB & Speed-Dial `[ = ]`
 
-- **Container:** `56.dp × 56.dp` (or expanding pill when an overflow route is
-  active and compact mode is off), shape `RoundedCornerShape(20.dp)` morphing to
-  `CircleShape` when open, `Modifier.frostedGlass(...)` tinted with
-  `secondaryContainer` / `primaryContainer`.
+- **Container:** `64.dp` tall — the same height as the pill — and at least `64.dp`
+  wide, shape `RoundedCornerShape(20.dp)` morphing to `CircleShape` when open,
+  `Modifier.frostedGlass(...)` tinted with `secondaryContainer` /
+  `primaryContainer`.
+- **Width is shared with the pill.** The FAB wraps its content; the pill takes the
+  remaining width. When the FAB needs room for its active label it grows and the
+  pill compresses (the gap between them stays `4.dp`); when a slot label needs
+  room the pill takes it back. The two never clip each other.
 - **Icon state:**
-  - When the current screen is one of the 3 main pill slots: shows the menu/grid
-    icon (`Icons.Rounded.Menu` / `Apps`).
-  - When the current screen is an overflow destination (for example `Budgets`,
-    `Goals`, `Assets`, `Analytics`, `Settings`): shows that active destination's
-    icon with an active tonal border so the user always knows where they are.
-  - When open: rotates `90°` via `SpatialFast` into `Icons.Rounded.Close` (`×`)
-    and shifts container color to `primary` (`onPrimary` icon).
+  - On one of the three pill slots: grid icon (`Icons.Rounded.Apps`).
+  - On an overflow destination (`Budgets`, `Goals`, `Assets`, `Analytics`,
+    `Settings`, …): the destination icon **and its label** in an expanding pill, so
+    the current section is readable.
+  - When open: rotates `90°` into `Close` (`×`) and shifts to `primary`.
 - **Drop-up Speed-Dial Menu (`=FABs`):**
-  - Lists all main destinations not currently assigned to the 3 pill slots, plus
-    `Category Reports` and `Tags` (and `Settings` if not in a slot).
-  - **Entrance choreography:** items fan upward from the `[ = ]` button (`40ms`
-    bottom-to-top stagger, `SpatialFast` overshoot on scale and Y-translation,
-    `EffectsDefault` on alpha) accompanied by `Haptics.cascade(items.size)` and a
-    translucent tap-to-dismiss scrim.
-  - **Each item card:** frosted-glass pill (`RoundedCornerShape(18.dp)`, morphing
-    to `26.dp` when hovered), icon on the left, label on the right (`titleSmall`
-    SemiBold), minimum height `48.dp`.
-  - **Dual interaction mode (fixing the `idle-android` beta issues):**
-    1. *Tap mode:* a quick tap (`< 120ms`, movement `< touchSlop`) toggles the
-       speed-dial open (`Feel.Rise` + cascade) or closed (`Feel.Fall`). While
-       open, tapping any item navigates to it (`Feel.Confirm`) and tapping the
-       scrim closes it.
-    2. *Hold-and-slide gesture mode:* holding the finger down (`>= 120ms`) or
-       dragging upward past `touchSlop` immediately enters **drag-picker mode**.
-       As the finger slides up over the speed-dial items (using root-coordinate
-       hit-testing with generous horizontal tolerance so the thumb does not slip
-       off), the hovered item scales up (`1.06f` on `SpatialFast`), morphs its
-       corners to `26.dp`, highlights in `secondaryContainer`, and fires
-       `Feel.Tick`. Lifting the finger over an item immediately navigates to it
-       (`Feel.Confirm`); lifting outside closes the menu (`Feel.Fall`).
+  - Lists every main destination not assigned to the pill, plus `Category Reports`
+    and `Tags`.
+  - **Height:** the menu is capped to the space above the dock
+    (`BoxWithConstraints`), so all items stay on screen; the first item (closest to
+    the FAB) sits at the bottom and the fan grows upward (`40ms` bottom-to-top
+    stagger, `Haptics.cascade`). There is no dimming scrim; a transparent layer
+    closes the menu on an outside tap.
+  - **Each item:** frosted pill (`18.dp` corners, `26.dp` when hovered), icon +
+    label (`titleSmall`), minimum height `48.dp`.
+  - **Dual interaction:** tap toggles/selects; hold-and-slide enters drag-picker
+    mode with root-coordinate hit-testing, magnetic hover (`1.06f`), `Feel.Tick`
+    on hover and `Feel.Confirm` on release.
 
 ### 7.3 Auto-hide on scroll
 
