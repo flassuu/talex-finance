@@ -37,6 +37,23 @@ JDK 21 is required: Gradle 8.14 does not run on the newer system JDK.
 Agent command: `/publish` starts the GitHub publishing flow described in
 `docs/publishing.md`.
 
+## UI skills
+
+Three project-local skills live under `.opencode/skills/`. Use them as
+references, not as authority.
+
+| Skill | Load when |
+|---|---|
+| `material-design-3-ui` | Designing or reviewing a screen or flow: component selection by behavior, states and recovery, adaptive layout, accessibility, anti-pattern audit. |
+| `m3-expressive` | You need exact M3 values (type scale, shape steps, spring tokens, component geometry, color roles) or are choosing a component variant. |
+| `gestures` | A drag, swipe, fling, sheet or hold interaction feels laggy, jumps on release, or cannot be caught mid-animation. |
+
+Precedence: `docs/product/ux.md` wins over the skills; the skills win over
+guessing. Prefer stable Compose APIs and verify current Material availability
+before naming an expressive API. The `gestures` skill is web-oriented: use its
+model, not its code, and see its `COMPOSE.md`. Licensing and local overrides:
+`.opencode/THIRD-PARTY-NOTICES.md` and each skill's `PROVENANCE.md`.
+
 ## Layout
 
 ```text
@@ -101,10 +118,10 @@ docs/                  Source of truth for product and technical documentation
 
 | Read | Path (relative to `$HOME`) |
 |---|---|
-| Intent | `Documents/Obsidian/kernel.v02/06 - Projects/102_TALEX/Description.md` |
-| Ideas | `Documents/Obsidian/kernel.v02/06 - Projects/102_TALEX/Ideas.md` |
-| Work log | `Documents/Obsidian/kernel.v02/06 - Projects/102_TALEX/Sessions.md` |
-| Repository facts | `Documents/Obsidian/kernel.v02/06 - Projects/102_TALEX/Repo.md` |
+| Intent | `Documents/Obsidian/kernel.v02/06 - Projects/101_TALEX/Description.md` |
+| Ideas | `Documents/Obsidian/kernel.v02/06 - Projects/101_TALEX/Ideas.md` |
+| Work log | `Documents/Obsidian/kernel.v02/06 - Projects/101_TALEX/Sessions.md` |
+| Repository facts | `Documents/Obsidian/kernel.v02/06 - Projects/101_TALEX/Repo.md` |
 
 - At session start, read `Description.md` and the two most recent entries of
   `Sessions.md` (the top two).

@@ -7,7 +7,7 @@ Read this before updating it or when the skill refers to a web API.
 - Commit: `64eb3deb9a5fbfa041faf783e0bc3fd635872e9c`
 - Vendored: 2026-11-28
 - License: MIT. See `LICENSE`.
-- Installed: `SKILL.md`
+- Installed: `SKILL.md`, `COMPOSE.md` (local Compose mapping)
 - Not installed: the rest of the collection, including `pick-ui-library`, which
   `SKILL.md` mentions. That sibling covers web libraries and does not apply to
   Compose.
