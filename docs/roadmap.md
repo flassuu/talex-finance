@@ -684,9 +684,9 @@ accessibility compliance, governed by the written specification in
 
 **Status:** in progress (2026-11-28). 7.1 design tokens, theme engine, fonts,
 haptics and frosted blur, 7.2 the two-island floating dock, 7.3 the shared
-primitives plus the Settings / Appearance restructuring, and 7.4 the Overview
-capital dashboard are implemented; ADR-0039 is accepted and ADR-0040 replaces
-its font choice. 7.5–7.7 remain.
+primitives plus the Settings / Appearance restructuring, 7.4 the Overview
+capital dashboard, and 7.5 the entry form and spring calculator are implemented;
+ADR-0039 is accepted and ADR-0040 replaces its font choice. 7.6–7.7 remain.
 
 ### 7.1 Design tokens, theme engine, fonts and haptics (`ui/theme`, `ui/haptics`)
 
@@ -801,6 +801,10 @@ capital buckets, the role/risk distribution and monthly cash flow; pressing/scru
 the Hero sparkline inspects historical points with haptics.
 
 ### 7.5 Hero Moment #2 – Quick Add, Entry Form and Spring Calculator (`feature/entries`, `ui/component/Calculator.kt`)
+
+**Status:** implemented (2026-11-28). The connected `EntryTypeBar`, the Hero
+Amount card, tonal bottom-sheet pickers and the velocity-seeded, haptic
+calculator are in place; unit tests, `lintDebug` and the debug APK are green.
 
 - Upgrade `EntryEditScreen` and `TransferEditScreen`:
   - Connected expressive `EntryTypeBar` (`Expense`, `Income`, `Split`, `Transfer`,

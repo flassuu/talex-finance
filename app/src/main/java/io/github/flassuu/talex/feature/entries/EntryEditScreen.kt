@@ -80,6 +80,11 @@ import io.github.flassuu.talex.domain.usecase.SaveEntryUseCase
 import io.github.flassuu.talex.domain.usecase.SaveTransferInput
 import io.github.flassuu.talex.domain.usecase.SaveTransferUseCase
 import io.github.flassuu.talex.ui.component.AmountField
+import io.github.flassuu.talex.ui.component.EntryTypeBar
+import io.github.flassuu.talex.ui.component.EntryTypeOption
+import io.github.flassuu.talex.ui.component.HeroAmountCard
+import io.github.flassuu.talex.ui.component.TalexPickerField
+import io.github.flassuu.talex.ui.component.TalexPickerSheet
 import io.github.flassuu.talex.ui.component.DockClearance
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.categoryDisplayName
@@ -616,38 +621,42 @@ fun EntryEditScreen(
                 .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + DockClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilterChip(
-                    selected = form.type == EntryType.EXPENSE && !form.split,
-                    onClick = { viewModel.onTypeChange(EntryType.EXPENSE) },
-                    label = { Text(stringResource(R.string.entry_type_expense)) },
-                )
-                FilterChip(
-                    selected = form.type == EntryType.INCOME && !form.split,
-                    onClick = { viewModel.onTypeChange(EntryType.INCOME) },
-                    label = { Text(stringResource(R.string.entry_type_income)) },
-                )
-                FilterChip(
-                    selected = form.split,
-                    onClick = { viewModel.onSplitChange(!form.split) },
-                    label = { Text(stringResource(R.string.split_label)) },
-                )
-                FilterChip(
-                    selected = form.type == EntryType.REFUND,
-                    onClick = { viewModel.onTypeChange(EntryType.REFUND) },
-                    label = { Text(stringResource(R.string.entry_type_refund)) },
-                )
-                if (!state.editing) {
-                    FilterChip(
-                        selected = form.type == EntryType.TRANSFER,
-                        onClick = { viewModel.onTypeChange(EntryType.TRANSFER) },
-                        label = { Text(stringResource(R.string.entry_type_transfer)) },
+            EntryTypeBar(
+                options = buildList {
+                    add(
+                        EntryTypeOption(
+                            labelRes = R.string.entry_type_expense,
+                            selected = form.type == EntryType.EXPENSE && !form.split,
+                        ) { viewModel.onTypeChange(EntryType.EXPENSE) },
                     )
-                }
-            }
+                    add(
+                        EntryTypeOption(
+                            labelRes = R.string.entry_type_income,
+                            selected = form.type == EntryType.INCOME && !form.split,
+                        ) { viewModel.onTypeChange(EntryType.INCOME) },
+                    )
+                    add(
+                        EntryTypeOption(
+                            labelRes = R.string.split_label,
+                            selected = form.split,
+                        ) { viewModel.onSplitChange(!form.split) },
+                    )
+                    add(
+                        EntryTypeOption(
+                            labelRes = R.string.entry_type_refund,
+                            selected = form.type == EntryType.REFUND,
+                        ) { viewModel.onTypeChange(EntryType.REFUND) },
+                    )
+                    if (!state.editing) {
+                        add(
+                            EntryTypeOption(
+                                labelRes = R.string.entry_type_transfer,
+                                selected = form.type == EntryType.TRANSFER,
+                            ) { viewModel.onTypeChange(EntryType.TRANSFER) },
+                        )
+                    }
+                },
+            )
 
             if (form.split) {
                 val currency = selectedAccount?.currency ?: CurrencyCode.EUR
@@ -661,13 +670,14 @@ fun EntryEditScreen(
                     style = MaterialTheme.typography.titleMedium,
                 )
             } else {
-                AmountField(
+                HeroAmountCard(
                     value = form.amount,
-                    onValueChange = viewModel::onAmountChange,
+                    currency = selectedAccount?.currency ?: CurrencyCode.EUR,
                     label = stringResource(
                         if (form.type == EntryType.TRANSFER) R.string.transfer_source_amount_label
                         else R.string.entry_amount_label,
                     ),
+                    onValueChange = viewModel::onAmountChange,
                     isError = form.error == AppError.AMOUNT_INVALID,
                 )
             }
@@ -724,20 +734,16 @@ fun EntryEditScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                OutlinedButton(
+                                TalexPickerField(
+                                    label = stringResource(R.string.entry_category_label),
+                                    value = lineCategory?.let { categoryDisplayName(it) }
+                                        ?: stringResource(R.string.category_none),
                                     onClick = {
                                         linePickerIndex = index
                                         showCategoryPicker = true
                                     },
                                     modifier = Modifier.weight(1f),
-                                ) {
-                                    Text(
-                                        text = lineCategory?.let { categoryDisplayName(it) }
-                                            ?: stringResource(R.string.category_none),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
+                                )
                                 IconButton(onClick = { viewModel.removeLine(index) }) {
                                     Icon(
                                         imageVector = Icons.Outlined.Close,
@@ -870,58 +876,32 @@ fun EntryEditScreen(
     }
 
     if (showAccountPicker) {
-        AlertDialog(
-            onDismissRequest = { showAccountPicker = false },
-            title = { Text(stringResource(R.string.entry_account_label)) },
-            text = {
-                Column {
-                    state.accounts.forEach { account ->
-                        OptionRow(
-                            text = account.name + " (" + account.currency.value + ")",
-                            selected = account.id == form.accountId,
-                            enabled = !account.archived,
-                            onClick = {
-                                viewModel.onAccountChange(account.id)
-                                showAccountPicker = false
-                            },
-                        )
-                    }
-                }
+        TalexPickerSheet(
+            title = stringResource(R.string.entry_account_label),
+            items = state.accounts,
+            isSelected = { it.id == form.accountId },
+            label = { it.name + " (" + it.currency.value + ")" },
+            isEnabled = { !it.archived },
+            onSelect = {
+                viewModel.onAccountChange(it.id)
+                showAccountPicker = false
             },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showAccountPicker = false }) {
-                    Text(stringResource(R.string.cancel_action))
-                }
-            },
+            onDismiss = { showAccountPicker = false },
         )
     }
 
     if (showDestinationPicker) {
-        AlertDialog(
-            onDismissRequest = { showDestinationPicker = false },
-            title = { Text(stringResource(R.string.transfer_destination_account_label)) },
-            text = {
-                Column {
-                    state.accounts.filter { it.id != form.accountId }.forEach { account ->
-                        OptionRow(
-                            text = account.name + " (" + account.currency.value + ")",
-                            selected = account.id == form.destinationAccountId,
-                            enabled = !account.archived,
-                            onClick = {
-                                viewModel.onDestinationAccountChange(account.id)
-                                showDestinationPicker = false
-                            },
-                        )
-                    }
-                }
+        TalexPickerSheet(
+            title = stringResource(R.string.transfer_destination_account_label),
+            items = state.accounts.filter { it.id != form.accountId },
+            isSelected = { it.id == form.destinationAccountId },
+            label = { it.name + " (" + it.currency.value + ")" },
+            isEnabled = { !it.archived },
+            onSelect = {
+                viewModel.onDestinationAccountChange(it.id)
+                showDestinationPicker = false
             },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showDestinationPicker = false }) {
-                    Text(stringResource(R.string.cancel_action))
-                }
-            },
+            onDismiss = { showDestinationPicker = false },
         )
     }
 
@@ -983,44 +963,20 @@ fun EntryEditScreen(
     }
 
     if (showRefundPicker) {
-        AlertDialog(
-            onDismissRequest = { showRefundPicker = false },
-            title = { Text(stringResource(R.string.refund_for_label)) },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .heightIn(max = 420.dp)
-                        .verticalScroll(rememberScrollState()),
-                ) {
-                    if (state.refundCandidates.isEmpty()) {
-                        Text(stringResource(R.string.refund_for_empty))
-                    } else {
-                        state.refundCandidates.forEach { candidate ->
-                            TextButton(
-                                onClick = {
-                                    viewModel.selectRefundOriginal(candidate)
-                                    showRefundPicker = false
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(
-                                    text = candidate.description.ifBlank {
-                                        candidate.date.toString()
-                                    } + " · " + formatMoney(candidate.amount) + " · " +
-                                        candidate.date.toString(),
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
-                        }
-                    }
-                }
+        TalexPickerSheet(
+            title = stringResource(R.string.refund_for_label),
+            items = state.refundCandidates,
+            isSelected = { it.id == form.refundedEntryId },
+            label = { candidate ->
+                candidate.description.ifBlank { candidate.date.toString() } + " · " +
+                    formatMoney(candidate.amount) + " · " + candidate.date.toString()
             },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showRefundPicker = false }) {
-                    Text(stringResource(R.string.cancel_action))
-                }
+            emptyText = stringResource(R.string.refund_for_empty),
+            onSelect = {
+                viewModel.selectRefundOriginal(it)
+                showRefundPicker = false
             },
+            onDismiss = { showRefundPicker = false },
         )
     }
 
@@ -1091,13 +1047,7 @@ fun EntryEditScreen(
 
 @Composable
 private fun SelectorField(label: String, value: String, onClick: () -> Unit) {
-    Column {
-        Text(text = label, style = MaterialTheme.typography.labelLarge)
-        Spacer(Modifier.height(4.dp))
-        OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-            Text(text = value, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
+    TalexPickerField(label = label, value = value, onClick = onClick)
 }
 
 @Composable
@@ -1134,32 +1084,21 @@ private fun CategoryPickerDialog(
     onDismiss: () -> Unit,
 ) {
     val flattened = flattenCategories(categories.filter { it.kind == kind })
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.entry_category_label)) },
-        text = {
-            Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                OptionRow(
-                    text = stringResource(R.string.category_none),
-                    selected = selectedId == null,
-                    onClick = { onSelect(null) },
-                )
-                flattened.forEach { (category, depth) ->
-                    OptionRow(
-                        text = (if (depth > 0) "– " else "") + categoryDisplayName(category),
-                        selected = category.id == selectedId,
-                        enabled = !category.archived,
-                        onClick = { onSelect(category.id) },
-                    )
-                }
+    val items = listOf<Pair<Category?, Int>>(null to 0) + flattened
+    TalexPickerSheet(
+        title = stringResource(R.string.entry_category_label),
+        items = items,
+        isSelected = { (category, _) -> category?.id == selectedId },
+        label = { (category, depth) ->
+            if (category == null) {
+                stringResource(R.string.category_none)
+            } else {
+                (if (depth > 0) "– " else "") + categoryDisplayName(category)
             }
         },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel_action))
-            }
-        },
+        isEnabled = { (category, _) -> category == null || !category.archived },
+        onSelect = { (category, _) -> onSelect(category?.id) },
+        onDismiss = onDismiss,
     )
 }
 

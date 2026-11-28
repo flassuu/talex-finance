@@ -10,7 +10,9 @@ import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -40,6 +42,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
@@ -61,6 +64,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
@@ -81,6 +85,9 @@ import androidx.core.view.WindowCompat
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.domain.money.AmountCalculator
 import io.github.flassuu.talex.domain.money.Calculation
+import io.github.flassuu.talex.ui.haptics.Feel
+import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
+import io.github.flassuu.talex.ui.motion.tactilePressable
 import java.math.BigDecimal
 import kotlin.math.roundToInt
 import kotlinx.coroutines.coroutineScope
@@ -148,6 +155,26 @@ fun CalculatorSheet(
     var expression by remember { mutableStateOf(initialExpression) }
     var caret by remember { mutableStateOf(initialExpression.length) }
     var failed by remember { mutableStateOf(false) }
+    val haptics = LocalTalexHaptics.current
+    val shake = remember { Animatable(0f) }
+
+    LaunchedEffect(failed) {
+        if (failed) {
+            shake.snapTo(0f)
+            shake.animateTo(
+                targetValue = 1f,
+                animationSpec = keyframes {
+                    durationMillis = 240
+                    0f at 0
+                    -1f at 40
+                    1f at 80
+                    -0.6f at 120
+                    0.6f at 160
+                    0f at 240
+                },
+            )
+        }
+    }
 
     val calculation = AmountCalculator.analyze(expression)
     val result = (calculation as? Calculation.Value)?.value
@@ -155,6 +182,7 @@ fun CalculatorSheet(
 
     fun press(block: () -> Unit) {
         failed = false
+        haptics?.perform(Feel.Tap)
         block()
     }
 
@@ -179,10 +207,14 @@ fun CalculatorSheet(
         insert(if (open > close) ")" else "(")
     }
 
-    fun confirmOrEvaluate() = press {
+    fun confirmOrEvaluate() {
+        failed = false
         if (isComplete) {
             val value = if (expression.isBlank()) BigDecimal.ZERO else result
-            value?.let { onResult(it.stripTrailingZeros().toPlainString()) }
+            value?.let {
+                haptics?.perform(Feel.Confirm)
+                onResult(it.stripTrailingZeros().toPlainString())
+            }
         } else {
             val value = when (calculation) {
                 is Calculation.Value -> calculation.value
@@ -194,6 +226,7 @@ fun CalculatorSheet(
                 caret = expression.length
             } else {
                 failed = true
+                haptics?.perform(Feel.Reject)
             }
         }
     }
@@ -236,34 +269,48 @@ fun CalculatorSheet(
             val offsetAnimator = remember { Animatable(10_000f) }
             val alphaAnimator = remember { Animatable(0f) }
 
-            suspend fun animateKeyTo(target: Dp) {
+            suspend fun animateKeyTo(target: Dp, velocity: Float = 0f) {
                 keyAnimator.snapTo(keyHeight)
-                keyAnimator.animateTo(target, tween(220, easing = FastOutSlowInEasing)) {
+                keyAnimator.animateTo(
+                    targetValue = target,
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 380f),
+                    initialVelocity = with(density) { velocity.toDp() },
+                ) {
                     keyHeight = value
                 }
             }
 
-            suspend fun animateOffsetTo(target: Float) {
+            suspend fun animateOffsetTo(target: Float, velocity: Float = 0f) {
                 offsetAnimator.snapTo(panelOffset)
-                offsetAnimator.animateTo(target, tween(220, easing = FastOutSlowInEasing)) {
+                offsetAnimator.animateTo(
+                    targetValue = target,
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 380f),
+                    initialVelocity = velocity,
+                ) {
                     panelOffset = value
                 }
             }
 
             suspend fun animateAlphaTo(target: Float) {
                 alphaAnimator.snapTo(contentAlpha)
-                alphaAnimator.animateTo(target, tween(200, easing = FastOutSlowInEasing)) {
+                alphaAnimator.animateTo(
+                    targetValue = target,
+                    animationSpec = spring(dampingRatio = 1f, stiffness = 1200f),
+                ) {
                     contentAlpha = value
                 }
             }
 
-            fun close() {
+            fun close(velocity: Float = 0f) {
                 scope.launch {
                     coroutineScope {
-                        launch { animateKeyTo(0.dp) }
+                        launch { animateKeyTo(0.dp, velocity) }
                         launch { animateAlphaTo(0f) }
                         launch {
-                            animateOffsetTo(panelHeightPx + with(density) { 80.dp.toPx() })
+                            animateOffsetTo(
+                                panelHeightPx + with(density) { 80.dp.toPx() },
+                                velocity,
+                            )
                         }
                     }
                     onDismiss()
@@ -348,6 +395,7 @@ fun CalculatorSheet(
                                 onDragStarted = {
                                     totalDragPx = 0f
                                     startKey = keyHeight
+                                    haptics?.perform(Feel.Press)
                                 },
                                 onDragStopped = { velocity ->
                                     val fling = with(density) { FLING_VELOCITY_DP.dp.toPx() }
@@ -355,16 +403,40 @@ fun CalculatorSheet(
                                     when {
                                         // A quick flick is decisive regardless of the
                                         // small distance the finger travelled.
-                                        velocity < -fling -> animateKeyTo(expandedKey)
-                                        velocity > fling ->
-                                            if (keyHeight <= compactKey + 1.dp) close()
-                                            else animateKeyTo(compactKey)
+                                        velocity < -fling -> {
+                                            haptics?.perform(Feel.Rise)
+                                            animateKeyTo(expandedKey, velocity)
+                                        }
+
+                                        velocity > fling -> {
+                                            haptics?.perform(Feel.Fall)
+                                            if (keyHeight <= compactKey + 1.dp) {
+                                                close(velocity)
+                                            } else {
+                                                animateKeyTo(compactKey, velocity)
+                                            }
+                                        }
+
                                         // Slow release: settle by position.
-                                        keyHeight < compactKey * 0.5f -> close()
-                                        panelOffset > closeThreshold -> close()
-                                        keyHeight < (compactKey + expandedKey) / 2 ->
-                                            animateKeyTo(compactKey)
-                                        else -> animateKeyTo(expandedKey)
+                                        keyHeight < compactKey * 0.5f -> {
+                                            haptics?.perform(Feel.Fall)
+                                            close(velocity)
+                                        }
+
+                                        panelOffset > closeThreshold -> {
+                                            haptics?.perform(Feel.Fall)
+                                            close(velocity)
+                                        }
+
+                                        keyHeight < (compactKey + expandedKey) / 2 -> {
+                                            haptics?.perform(Feel.Fall)
+                                            animateKeyTo(compactKey, velocity)
+                                        }
+
+                                        else -> {
+                                            haptics?.perform(Feel.Rise)
+                                            animateKeyTo(expandedKey, velocity)
+                                        }
                                     }
                                 },
                             ),
@@ -384,6 +456,7 @@ fun CalculatorSheet(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .offset(x = (shake.value * 12).dp)
                             .padding(horizontal = horizontalPadding),
                         horizontalAlignment = Alignment.End,
                     ) {
@@ -396,7 +469,10 @@ fun CalculatorSheet(
                                 expression = text,
                                 caret = caret.coerceIn(0, text.length),
                                 fontSize = displayFont,
-                                onTap = { caret = it },
+                                onTap = {
+                                    caret = it
+                                    haptics?.perform(Feel.Tick)
+                                },
                             )
                         }
                         AnimatedContent(
@@ -539,11 +615,16 @@ private fun RowScope.ConfirmKey(
 ) {
     val density = LocalDensity.current
     val fontSize = with(density) { (height * 0.38f).toSp() }
-    Button(
-        onClick = onClick,
-        modifier = Modifier.width(width).height(height),
-        shape = RoundedCornerShape(percent = 50),
-        contentPadding = PaddingValues(0.dp),
+    val primary = MaterialTheme.colorScheme.primary
+    val onPrimary = MaterialTheme.colorScheme.onPrimary
+    Box(
+        modifier = Modifier
+            .width(width)
+            .height(height)
+            .clip(CircleShape)
+            .background(primary)
+            .tactilePressable(pressedScale = 0.92f, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
         AnimatedContent(
             targetState = isComplete,
@@ -551,9 +632,13 @@ private fun RowScope.ConfirmKey(
             label = "confirm",
         ) { complete ->
             if (complete) {
-                Icon(imageVector = Icons.Filled.Check, contentDescription = null)
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = onPrimary,
+                )
             } else {
-                Text(text = "=", fontSize = fontSize)
+                Text(text = "=", fontSize = fontSize, color = onPrimary)
             }
         }
     }
@@ -567,24 +652,28 @@ private fun RowScope.CalcKey(
     accent: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(percent = 50)
     val density = LocalDensity.current
     val fontSize = with(density) { (height * 0.38f).toSp() }
-    val text: @Composable () -> Unit = { Text(text = label, fontSize = fontSize) }
-    if (accent) {
-        Button(
-            onClick = onClick,
-            modifier = Modifier.width(width).height(height),
-            shape = shape,
-            contentPadding = PaddingValues(0.dp),
-        ) { text() }
+    val background = if (accent) {
+        MaterialTheme.colorScheme.primary
     } else {
-        FilledTonalButton(
-            onClick = onClick,
-            modifier = Modifier.width(width).height(height),
-            shape = shape,
-            contentPadding = PaddingValues(0.dp),
-        ) { text() }
+        MaterialTheme.colorScheme.secondaryContainer
+    }
+    val foreground = if (accent) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    }
+    Box(
+        modifier = Modifier
+            .width(width)
+            .height(height)
+            .clip(CircleShape)
+            .background(background)
+            .tactilePressable(pressedScale = 0.92f, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text = label, fontSize = fontSize, color = foreground)
     }
 }
 

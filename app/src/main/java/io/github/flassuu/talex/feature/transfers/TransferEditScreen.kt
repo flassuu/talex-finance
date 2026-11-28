@@ -61,6 +61,9 @@ import io.github.flassuu.talex.domain.usecase.SaveTransferInput
 import io.github.flassuu.talex.domain.usecase.SaveTransferUseCase
 import io.github.flassuu.talex.ui.component.AmountField
 import io.github.flassuu.talex.ui.component.DockClearance
+import io.github.flassuu.talex.ui.component.HeroAmountCard
+import io.github.flassuu.talex.ui.component.TalexPickerField
+import io.github.flassuu.talex.ui.component.TalexPickerSheet
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.errorMessage
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -382,10 +385,11 @@ fun TransferEditScreen(
                     ?: stringResource(R.string.transfer_source_account_label),
                 onClick = { showSourcePicker = true },
             )
-            AmountField(
+            HeroAmountCard(
                 value = form.sourceAmount,
-                onValueChange = viewModel::onSourceAmountChange,
+                currency = sourceAccount?.currency ?: CurrencyCode.EUR,
                 label = stringResource(R.string.transfer_source_amount_label),
+                onValueChange = viewModel::onSourceAmountChange,
                 isError = form.error == AppError.AMOUNT_INVALID,
             )
             SelectorField(
@@ -540,13 +544,7 @@ fun TransferEditScreen(
 
 @Composable
 private fun SelectorField(label: String, value: String, onClick: () -> Unit) {
-    Column {
-        Text(text = label, style = MaterialTheme.typography.labelLarge)
-        Spacer(Modifier.height(4.dp))
-        OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-            Text(text = value, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
+    TalexPickerField(label = label, value = value, onClick = onClick)
 }
 
 @Composable
@@ -556,35 +554,12 @@ private fun AccountPickerDialog(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.entry_account_label)) },
-        text = {
-            Column {
-                accounts.forEach { account ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelect(account.id) }
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = account.name + " (" + account.currency.value + ")",
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (account.id == selectedId) {
-                            Icon(imageVector = Icons.Outlined.Check, contentDescription = null)
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel_action))
-            }
-        },
+    TalexPickerSheet(
+        title = stringResource(R.string.entry_account_label),
+        items = accounts,
+        isSelected = { it.id == selectedId },
+        label = { it.name + " (" + it.currency.value + ")" },
+        onSelect = { onSelect(it.id) },
+        onDismiss = onDismiss,
     )
 }
