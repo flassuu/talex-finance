@@ -79,6 +79,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -184,16 +185,19 @@ fun TalexFloatingDock(
 
     Box(modifier = modifier.fillMaxSize()) {
         if (menuState.isOpen) {
+            val closeLabel = stringResource(R.string.cd_close_menu)
             Box(
                 modifier = Modifier
                     .matchParentSize()
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
+                        role = Role.Button,
                     ) {
                         menuState.closeMenu()
                         haptics?.perform(Feel.Fall)
-                    },
+                    }
+                    .semantics { contentDescription = closeLabel },
             )
         }
         AnimatedVisibility(
@@ -361,26 +365,28 @@ private fun RowScope.LeftPill(
         ) {
             DockSlot(
                 destination = destinations[0],
-                selected = active == 0,
+                selected = activeIndex == 0,
+                highlighted = active == 0,
                 onClick = {
                     haptics?.perform(Feel.Tap)
                     onNavigate(destinations[0].route)
                 },
                 modifier = Modifier
                     .weight(slotWeight(active == 0))
-                    .widthIn(min = 44.dp)
+                    .widthIn(min = 48.dp)
                     .onGloballyPositioned { bounds[0] = it.boundsInRoot() },
             )
             DockSlot(
                 destination = destinations[1],
-                selected = active == 1,
+                selected = activeIndex == 1,
+                highlighted = active == 1,
                 onClick = {
                     haptics?.perform(Feel.Tap)
                     onNavigate(destinations[1].route)
                 },
                 modifier = Modifier
                     .weight(slotWeight(active == 1))
-                    .widthIn(min = 44.dp)
+                    .widthIn(min = 48.dp)
                     .onGloballyPositioned { bounds[1] = it.boundsInRoot() },
             )
         }
@@ -395,14 +401,15 @@ private fun RowScope.LeftPill(
         ) {
             DockSlot(
                 destination = destinations[2],
-                selected = active == 2,
+                selected = activeIndex == 2,
+                highlighted = active == 2,
                 onClick = {
                     haptics?.perform(Feel.Tap)
                     onNavigate(destinations[2].route)
                 },
                 modifier = Modifier
                     .weight(slotWeight(active == 2))
-                    .widthIn(min = 44.dp)
+                    .widthIn(min = 48.dp)
                     .onGloballyPositioned { bounds[2] = it.boundsInRoot() },
             )
         }
@@ -425,13 +432,14 @@ private fun DockSlot(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    highlighted: Boolean = selected,
 ) {
     Row(
         modifier = modifier
             .height(52.dp)
             .clip(CircleShape)
             .then(
-                if (selected) {
+                if (highlighted) {
                     Modifier
                         .background(
                             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
@@ -456,8 +464,8 @@ private fun DockSlot(
     ) {
         Icon(
             imageVector = destination.icon,
-            contentDescription = stringResource(destination.labelRes),
-            tint = if (selected) {
+            contentDescription = if (highlighted) null else stringResource(destination.labelRes),
+            tint = if (highlighted) {
                 MaterialTheme.colorScheme.onPrimaryContainer
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -465,7 +473,7 @@ private fun DockSlot(
             modifier = Modifier.size(16.dp),
         )
         AnimatedVisibility(
-            visible = selected,
+            visible = highlighted,
             enter = expandHorizontally(
                 animationSpec = spring(dampingRatio = 0.72f, stiffness = 380f),
             ) + fadeIn(animationSpec = tween(160)),

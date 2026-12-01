@@ -245,7 +245,7 @@ fun AccountsScreen(
             val grouped = visibleAccounts
                 .groupBy { it.type }
                 .toList()
-                .sortedBy { it.first.ordinal }
+                .sortedBy { accountTypeOrder.indexOf(it.first) }
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 contentPadding = dockContentPadding(vertical = 8.dp),
@@ -284,6 +284,19 @@ fun AccountsScreen(
         )
     }
 }
+
+private val accountTypeOrder = listOf(
+    AccountType.CHECKING,
+    AccountType.SAVINGS,
+    AccountType.CASH,
+    AccountType.INVESTMENT,
+    AccountType.CREDIT_CARD,
+    AccountType.LOAN,
+    AccountType.PROPERTY,
+    AccountType.VEHICLE,
+    AccountType.ASSET,
+    AccountType.OTHER,
+)
 
 @Composable
 private fun AccountGroupHeader(type: AccountType, accounts: List<Account>) {

@@ -688,7 +688,8 @@ layout with a screen-centred `+` and shared pill/FAB width), 7.3 the shared
 primitives plus the Settings / Appearance restructuring, 7.4 the Overview
 capital dashboard, 7.5 the entry form and spring calculator, 7.6 the secondary
 screens and the expressive Setup/Unlock flow, and 7.7 accessibility are in
-place; ADR-0039 is accepted and ADR-0040 replaces its font choice. 0.7.0 is next.
+place; ADR-0039 is accepted and ADR-0040 replaces its font choice. 0.7.0 is
+prepared and awaiting the device smoke test.
 
 ### 7.1 Design tokens, theme engine, fonts and haptics (`ui/theme`, `ui/haptics`)
 
@@ -915,7 +916,8 @@ and web or desktop clients.
 
 ## Critical path
 
-1. **Phases 0-6 are complete (0.6.2).** Phase 7 is implemented; 0.7.0 is next.
+1. **Phases 0-6 are complete (0.6.2).** Phase 7 is implemented and 0.7.0 is
+   prepared.
 2. **Phase 1 proves** encryption, portability, the design shell and the vertical
    slice.
 3. **Phase 2 builds** the ledger and the cash-side capital view.

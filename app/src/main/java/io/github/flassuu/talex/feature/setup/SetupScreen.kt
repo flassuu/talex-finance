@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -36,7 +37,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -68,7 +68,7 @@ import io.github.flassuu.talex.ui.component.TalexSettingCard
 import io.github.flassuu.talex.ui.component.errorMessage
 import io.github.flassuu.talex.ui.haptics.Feel
 import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
-import io.github.flassuu.talex.ui.motion.rememberShakeOffset
+import io.github.flassuu.talex.ui.motion.shakeOnError
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -152,17 +152,22 @@ class SetupViewModel @Inject constructor(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(busy = true, error = null) }
-            when (val result = session.setup(state.passphrase.toCharArray())) {
-                is Outcome.Success -> {
-                    settingsRepository.setBaseCurrency(state.currency)
-                    seedCategories()
-                    createFirstAccount(state)
-                    // Drop the passphrase from memory before leaving the wizard.
-                    _uiState.update { it.copy(passphrase = "", confirm = "", busy = false) }
-                    session.markUnlocked()
-                }
+            try {
+                when (val result = session.setup(state.passphrase.toCharArray())) {
+                    is Outcome.Success -> {
+                        settingsRepository.setBaseCurrency(state.currency)
+                        seedCategories()
+                        createFirstAccount(state)
+                        // Drop the passphrase from memory before leaving the wizard.
+                        _uiState.update { it.copy(passphrase = "", confirm = "", busy = false) }
+                        session.markUnlocked()
+                    }
 
-                is Outcome.Failure -> _uiState.update { it.copy(busy = false, error = result.error) }
+                    is Outcome.Failure -> _uiState.update { it.copy(busy = false, error = result.error) }
+                }
+            } finally {
+                // A failed seed must not leave the finish button disabled forever.
+                if (_uiState.value.busy) _uiState.update { it.copy(busy = false) }
             }
         }
     }
@@ -171,16 +176,20 @@ class SetupViewModel @Inject constructor(
         if (_uiState.value.busy) return
         viewModelScope.launch {
             _uiState.update { it.copy(busy = true, error = null) }
-            when (val result = session.setupDemo()) {
-                is Outcome.Success -> {
-                    settingsRepository.setBaseCurrency(CurrencyCode.EUR)
-                    seedCategories()
-                    seedDemoData()
-                    _uiState.update { it.copy(busy = false, passphrase = "", confirm = "") }
-                    session.markUnlocked()
-                }
+            try {
+                when (val result = session.setupDemo()) {
+                    is Outcome.Success -> {
+                        settingsRepository.setBaseCurrency(CurrencyCode.EUR)
+                        seedCategories()
+                        seedDemoData()
+                        _uiState.update { it.copy(busy = false, passphrase = "", confirm = "") }
+                        session.markUnlocked()
+                    }
 
-                is Outcome.Failure -> _uiState.update { it.copy(busy = false, error = result.error) }
+                    is Outcome.Failure -> _uiState.update { it.copy(busy = false, error = result.error) }
+                }
+            } finally {
+                if (_uiState.value.busy) _uiState.update { it.copy(busy = false) }
             }
         }
     }
@@ -210,7 +219,6 @@ class SetupViewModel @Inject constructor(
 fun SetupScreen(viewModel: SetupViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val haptics = LocalTalexHaptics.current
-    val shake = rememberShakeOffset(state.error)
 
     LaunchedEffect(state.step) {
         if (state.step != SetupViewModel.Step.PASSPHRASE) haptics?.perform(Feel.ToggleOn)
@@ -230,7 +238,7 @@ fun SetupScreen(viewModel: SetupViewModel = hiltViewModel()) {
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp, vertical = 24.dp)
-                    .graphicsLayer { translationX = shake },
+                    .shakeOnError(state.error),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -364,6 +372,7 @@ private fun PassphraseStep(state: SetupViewModel.UiState, viewModel: SetupViewMo
             keyboardType = KeyboardType.Password,
             imeAction = ImeAction.Done,
         ),
+        keyboardActions = KeyboardActions(onDone = { viewModel.continueToCurrency() }),
         modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
     )
     SetupError(state.error)

@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.sp
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -255,6 +257,7 @@ private fun computeDetail(
 fun CategoryReportsScreen(viewModel: CategoryReportsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val detail = state.detail
+    BackHandler(enabled = detail != null) { viewModel.clearSelection() }
 
     TalexScreen(
         title = stringResource(R.string.reports_title),
@@ -324,7 +327,11 @@ fun CategoryReportsScreen(viewModel: CategoryReportsViewModel = hiltViewModel())
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = stringResource(R.string.reports_transactions_count, detail.count),
+                                    text = pluralStringResource(
+                                        R.plurals.reports_transactions_count,
+                                        detail.count,
+                                        detail.count,
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -339,7 +346,7 @@ fun CategoryReportsScreen(viewModel: CategoryReportsViewModel = hiltViewModel())
                         )
                     }
                     val maxMonth = detail.series.maxOfOrNull { abs(it.amount.amountMinor) }?.coerceAtLeast(1L) ?: 1L
-                    itemsIndexed(detail.series) { index, point ->
+                    itemsIndexed(detail.series, key = { _, point -> point.month }) { index, point ->
                         val fraction by animateFloatAsState(
                             targetValue = abs(point.amount.amountMinor).toFloat() / maxMonth,
                             animationSpec = TalexMotion.SpatialDefault,
@@ -411,8 +418,9 @@ fun CategoryReportsScreen(viewModel: CategoryReportsViewModel = hiltViewModel())
                                             style = MaterialTheme.typography.bodyLarge,
                                         )
                                         Text(
-                                            text = stringResource(
-                                                R.string.reports_transactions_count,
+                                            text = pluralStringResource(
+                                                R.plurals.reports_transactions_count,
+                                                item.count,
                                                 item.count,
                                             ),
                                             style = MaterialTheme.typography.bodySmall,

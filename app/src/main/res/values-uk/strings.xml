@@ -5,6 +5,8 @@
     <string name="setup_passphrase_subtitle">Придумайте майстер-пароль. Він шифрує ваші дані й не може бути відновлений, якщо ви його забудете без резервної копії.</string>
     <string name="setup_currency_subtitle">Оберіть валюту, у якій ви думаєте. Ви зможете додавати рахунки в інших валютах.</string>
     <string name="passphrase_label">Майстер-пароль</string>
+    <string name="show_passphrase">Показати пароль</string>
+    <string name="hide_passphrase">Приховати пароль</string>
     <string name="passphrase_confirm_label">Підтвердіть пароль</string>
     <string name="passphrase_hint">Щонайменше 8 символів</string>
     <string name="passphrase_mismatch">Паролі не збігаються</string>
@@ -181,7 +183,12 @@
     <!-- Recurring -->
     <string name="recurring_title">Регулярні</string>
     <string name="recurring_overview_title">Підписки й регулярні платежі</string>
-    <string name="recurring_active_count">Активних правил: %1$d</string>
+    <plurals name="recurring_active_count">
+        <item quantity="one">Активне правило: %1$d</item>
+        <item quantity="few">Активні правила: %1$d</item>
+        <item quantity="many">Активних правил: %1$d</item>
+        <item quantity="other">Активних правил: %1$d</item>
+    </plurals>
     <string name="recurring_monthly_expenses">Місячні витрати</string>
     <string name="recurring_monthly_income">Місячний дохід</string>
     <string name="recurring_empty">Немає регулярних операцій</string>
@@ -247,7 +254,12 @@
     <string name="reports_expenses">Витрати</string>
     <string name="reports_income">Доходи</string>
     <string name="reports_empty">Немає даних за цей період</string>
-    <string name="reports_transactions_count">Операцій: %1$d</string>
+    <plurals name="reports_transactions_count">
+        <item quantity="one">Операція: %1$d</item>
+        <item quantity="few">Операції: %1$d</item>
+        <item quantity="many">Операцій: %1$d</item>
+        <item quantity="other">Операцій: %1$d</item>
+    </plurals>
     <string name="reports_back">Назад до рейтингу</string>
     <string name="reports_month_series">За місяцями</string>
     <string name="settings_section_general">Загальні</string>
@@ -286,6 +298,7 @@
     <string name="goal_target_label">Цільова сума</string>
     <string name="goal_currency_label">Валюта</string>
     <string name="goal_progress">%1$s з %2$s</string>
+    <string name="goal_target_amount">Ціль: %1$s</string>
     <string name="goal_target_date">Цільова дата: %1$s</string>
     <string name="goal_no_target_date">Без цільової дати</string>
     <string name="goal_not_found">Ціль не знайдено</string>
@@ -544,6 +557,7 @@
     <!-- Accessibility -->
     <string name="cd_add">Додати</string>
     <string name="cd_more">Ще</string>
+    <string name="cd_close_menu">Закрити меню</string>
     <string name="cd_amount_hidden">Суму приховано</string>
     <string name="cd_chart_hidden">Графік приховано</string>
     <string name="cd_chart_income_expenses">Графік доходів і витрат. Доходи %1$s, витрати %2$s.</string>

@@ -11,8 +11,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
@@ -63,12 +66,24 @@ import io.github.flassuu.talex.feature.transfers.TransferEditScreen
 import io.github.flassuu.talex.feature.unlock.UnlockScreen
 import io.github.flassuu.talex.ui.component.LocalAmountsHidden
 import io.github.flassuu.talex.ui.component.formatMoney
+import io.github.flassuu.talex.ui.haptics.Feel
+import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
 
 @Composable
 fun TalexApp(viewModel: AppViewModel = hiltViewModel()) {
     val lockState by viewModel.lockState.collectAsStateWithLifecycle()
     val summary by viewModel.recurringSummary.collectAsStateWithLifecycle()
     val slots by viewModel.navigationSlots.collectAsStateWithLifecycle()
+    val haptics = LocalTalexHaptics.current
+    var wasLocked by remember { mutableStateOf(false) }
+
+    LaunchedEffect(lockState) {
+        if (lockState == LockState.LOCKED) wasLocked = true
+        if (lockState == LockState.UNLOCKED && wasLocked) {
+            haptics?.perform(Feel.Confirm)
+            wasLocked = false
+        }
+    }
 
     when (lockState) {
         LockState.NOT_INITIALIZED -> SetupScreen()

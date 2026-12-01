@@ -112,11 +112,11 @@ fun Modifier.tactilePressable(
 
 /**
  * A damped horizontal shake that restarts whenever [trigger] changes. The
- * returned value is a pixel offset for `translationX`; reduced motion returns
- * zero so the error is conveyed only by the message.
+ * translation is read inside the graphics layer, so animation frames do not
+ * recompose the whole screen. Reduced motion returns no offset.
  */
 @Composable
-fun rememberShakeOffset(trigger: Any?, amplitude: Dp = 14.dp): Float {
+fun Modifier.shakeOnError(trigger: Any?, amplitude: Dp = 14.dp): Modifier {
     val reduced = rememberReducedMotion()
     val progress = remember { Animatable(0f) }
     LaunchedEffect(trigger) {
@@ -125,6 +125,8 @@ fun rememberShakeOffset(trigger: Any?, amplitude: Dp = 14.dp): Float {
         progress.animateTo(1f, tween(durationMillis = 360, easing = LinearEasing))
     }
     val amplitudePx = with(LocalDensity.current) { amplitude.toPx() }
-    val wave = sin(progress.value * Math.PI * 6).toFloat()
-    return wave * amplitudePx * (1f - progress.value)
+    return graphicsLayer {
+        val wave = sin(progress.value * Math.PI * 6).toFloat()
+        translationX = wave * amplitudePx * (1f - progress.value)
+    }
 }

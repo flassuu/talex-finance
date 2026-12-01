@@ -7,8 +7,8 @@ and analytics in one local app, without mandatory accounts or external servers.
 > **Status:** in development. Phase 7 is implemented: a Material 3 Expressive
 > interface with a frosted floating dock, selectable themes and fonts, semantic
 > haptics, a redesigned capital dashboard, a spring-driven entry form and
-> calculator, and an accessibility pass. Version 0.6.2 is the current release;
-> 0.7.0 packages Phase 7.
+> calculator, and an accessibility pass. Version 0.6.2 is the latest published
+> release; 0.7.0 is prepared and awaiting the device smoke test.
 
 ## What it does
 

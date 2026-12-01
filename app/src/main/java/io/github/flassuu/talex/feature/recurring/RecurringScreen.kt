@@ -50,8 +50,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -97,6 +100,9 @@ import java.math.RoundingMode
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 import javax.inject.Inject
 
 @HiltViewModel
@@ -153,12 +159,12 @@ class RecurringViewModel @Inject constructor(
             activeExpenseTotals = rules
                 .filter { it.active && it.type == EntryType.EXPENSE }
                 .groupBy { it.amount.currency }
-                .map { (currency, list) -> Money(list.sumOf { -it.amount.amountMinor }, currency) }
+                .map { (currency, list) -> Money(list.sumOf { -monthlyAmount(it) }, currency) }
                 .sortedBy { it.currency.value },
             activeIncomeTotals = rules
                 .filter { it.active && it.type == EntryType.INCOME }
                 .groupBy { it.amount.currency }
-                .map { (currency, list) -> Money(list.sumOf { it.amount.amountMinor }, currency) }
+                .map { (currency, list) -> Money(list.sumOf { monthlyAmount(it) }, currency) }
                 .sortedBy { it.currency.value },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
@@ -324,7 +330,11 @@ fun RecurringScreen(viewModel: RecurringViewModel = hiltViewModel()) {
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = stringResource(R.string.recurring_active_count, state.activeCount),
+                                text = pluralStringResource(
+                                    R.plurals.recurring_active_count,
+                                    state.activeCount,
+                                    state.activeCount,
+                                ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -476,12 +486,19 @@ private fun RecurringRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = frequencyLabel(rule.frequency) + " · " + rule.nextDueDate.toString(),
+                    text = frequencyLabel(rule.frequency) + " · " + rule.nextDueDate.format(
+                        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+                            .withLocale(Locale.getDefault()),
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(checked = rule.active, onCheckedChange = onActiveChange)
+            Switch(
+                checked = rule.active,
+                onCheckedChange = onActiveChange,
+                modifier = Modifier.semantics { contentDescription = rule.description },
+            )
             IconButton(onClick = onDelete) {
                 Icon(
                     imageVector = Icons.Outlined.Delete,

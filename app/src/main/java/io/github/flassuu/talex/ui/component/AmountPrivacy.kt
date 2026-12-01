@@ -11,7 +11,7 @@ import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.money.MoneyFormat
 
 /** Shown instead of a formatted amount while the privacy switch is on. */
-const val HIDDEN_AMOUNT = "••••"
+const val HIDDEN_AMOUNT = "•••••"
 
 /**
  * Carries the privacy switch to every screen without threading the flag through

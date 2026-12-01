@@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.SouthWest
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Undo
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -60,7 +59,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
-import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.domain.model.Account
 import io.github.flassuu.talex.domain.model.Category
 import io.github.flassuu.talex.domain.model.Entry
@@ -286,10 +284,17 @@ fun TransactionsScreen(
                             if (state.searchQuery.isBlank()) R.string.transactions_empty_hint
                             else R.string.search_empty_hint,
                         ),
+                        actionLabel = if (state.filterCategory != null) {
+                            stringResource(R.string.clear_filter)
+                        } else {
+                            null
+                        },
+                        onAction = if (state.filterCategory != null) viewModel::clearFilter else null,
                     )
                 }
             } else {
-                val groups = state.entries.groupBy { it.date }
+                val dateSorted = state.sort == TransactionSort.DATE_DESC || state.sort == TransactionSort.DATE_ASC
+                val groups = if (dateSorted) state.entries.groupBy { it.date } else emptyMap()
                 val days = groups.keys.let {
                     if (state.sort == TransactionSort.DATE_ASC) it.sorted() else it.sortedDescending()
                 }
@@ -303,45 +308,53 @@ fun TransactionsScreen(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                AssistChip(
-                                    onClick = {},
+                                Surface(
                                     shape = CircleShape,
-                                    label = {
-                                        Text(
-                                            stringResource(R.string.filtered_by) + ": " +
-                                                categoryDisplayName(category),
-                                        )
-                                    },
-                                )
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.filtered_by) + ": " +
+                                            categoryDisplayName(category),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    )
+                                }
                                 TextButton(onClick = viewModel::clearFilter) {
                                     Text(stringResource(R.string.clear_filter))
                                 }
                             }
                         }
                     }
-                    days.forEach { day ->
-                        val dayEntries = groups.getValue(day)
-                        item(key = "day-$day") { DayHeader(day = day, entries = dayEntries) }
-                        itemsIndexed(dayEntries, key = { _, entry -> entry.id }) { index, entry ->
-                            val onClick: (() -> Unit)? = when (entry.type) {
-                                EntryType.OPENING, EntryType.ADJUSTMENT -> null
-                                EntryType.TRANSFER -> entry.transferGroupId?.let { groupId ->
-                                    { onOpenTransfer(groupId) }
-                                }
-
-                                else -> ({ onOpenEntry(entry.id) })
+                    if (dateSorted) {
+                        days.forEach { day ->
+                            val dayEntries = groups.getValue(day)
+                            item(key = "day-$day") { DayHeader(day = day, entries = dayEntries) }
+                            itemsIndexed(dayEntries, key = { _, entry -> entry.id }) { index, entry ->
+                                TransactionRow(
+                                    entry = entry,
+                                    accountName = state.accounts[entry.accountId]?.name,
+                                    category = entry.categoryId?.let { state.categories[it] },
+                                    onClick = entryClick(entry, onOpenEntry, onOpenTransfer),
+                                    index = index,
+                                    count = dayEntries.size,
+                                    modifier = Modifier.padding(top = if (index == 0) 0.dp else 2.dp),
+                                )
                             }
+                            item(key = "gap-$day") { Spacer(Modifier.height(10.dp)) }
+                        }
+                    } else {
+                        itemsIndexed(state.entries, key = { _, entry -> entry.id }) { index, entry ->
                             TransactionRow(
                                 entry = entry,
                                 accountName = state.accounts[entry.accountId]?.name,
                                 category = entry.categoryId?.let { state.categories[it] },
-                                onClick = onClick,
+                                onClick = entryClick(entry, onOpenEntry, onOpenTransfer),
                                 index = index,
-                                count = dayEntries.size,
+                                count = state.entries.size,
                                 modifier = Modifier.padding(top = if (index == 0) 0.dp else 2.dp),
                             )
                         }
-                        item(key = "gap-$day") { Spacer(Modifier.height(10.dp)) }
                     }
                 }
             }
@@ -349,14 +362,19 @@ fun TransactionsScreen(
     }
 }
 
+private fun entryClick(
+    entry: Entry,
+    onOpenEntry: (String) -> Unit,
+    onOpenTransfer: (String) -> Unit,
+): (() -> Unit)? = when (entry.type) {
+    EntryType.OPENING, EntryType.ADJUSTMENT -> null
+    EntryType.TRANSFER -> entry.transferGroupId?.let { groupId -> { onOpenTransfer(groupId) } }
+    else -> ({ onOpenEntry(entry.id) })
+}
+
 @Composable
 private fun DayHeader(day: LocalDate, entries: List<Entry>) {
-    val currencies = entries.map { it.amount.currency }.distinct()
-    val net = if (currencies.size == 1) {
-        entries.fold(Money.zero(currencies.first())) { total, entry -> total + entry.amount }
-    } else {
-        null
-    }
+    val net = remember(entries) { dayNet(entries) }
     val dayLabel = remember(day) {
         day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault()))
     }

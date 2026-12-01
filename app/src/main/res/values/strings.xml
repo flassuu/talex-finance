@@ -7,6 +7,8 @@
     <string name="setup_passphrase_subtitle">Choose a master passphrase. It encrypts your data and cannot be recovered if you forget it without a backup.</string>
     <string name="setup_currency_subtitle">Choose the currency you think in. You can still add accounts in other currencies.</string>
     <string name="passphrase_label">Master passphrase</string>
+    <string name="show_passphrase">Show passphrase</string>
+    <string name="hide_passphrase">Hide passphrase</string>
     <string name="passphrase_confirm_label">Confirm passphrase</string>
     <string name="passphrase_hint">At least 8 characters</string>
     <string name="passphrase_mismatch">Passphrases do not match</string>
@@ -183,7 +185,10 @@
     <!-- Recurring -->
     <string name="recurring_title">Recurring</string>
     <string name="recurring_overview_title">Subscriptions and recurring</string>
-    <string name="recurring_active_count">%1$d active rules</string>
+    <plurals name="recurring_active_count">
+        <item quantity="one">%1$d active rule</item>
+        <item quantity="other">%1$d active rules</item>
+    </plurals>
     <string name="recurring_monthly_expenses">Monthly expenses</string>
     <string name="recurring_monthly_income">Monthly income</string>
     <string name="recurring_empty">No recurring transactions</string>
@@ -249,7 +254,10 @@
     <string name="reports_expenses">Expenses</string>
     <string name="reports_income">Income</string>
     <string name="reports_empty">No data for this period</string>
-    <string name="reports_transactions_count">%1$d transactions</string>
+    <plurals name="reports_transactions_count">
+        <item quantity="one">%1$d transaction</item>
+        <item quantity="other">%1$d transactions</item>
+    </plurals>
     <string name="reports_back">Back to ranking</string>
     <string name="reports_month_series">By month</string>
     <string name="settings_section_general">General</string>
@@ -288,6 +296,7 @@
     <string name="goal_target_label">Target amount</string>
     <string name="goal_currency_label">Currency</string>
     <string name="goal_progress">%1$s of %2$s</string>
+    <string name="goal_target_amount">Target: %1$s</string>
     <string name="goal_target_date">Target date: %1$s</string>
     <string name="goal_no_target_date">No target date</string>
     <string name="goal_not_found">Goal not found</string>
@@ -585,6 +594,7 @@
     <!-- Accessibility -->
     <string name="cd_add">Add</string>
     <string name="cd_more">More</string>
+    <string name="cd_close_menu">Close menu</string>
     <string name="cd_amount_hidden">Amount hidden</string>
     <string name="cd_chart_hidden">Chart hidden</string>
     <string name="cd_chart_income_expenses">Income and expenses chart. Income %1$s, expenses %2$s.</string>
