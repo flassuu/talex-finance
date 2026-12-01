@@ -500,5 +500,3 @@ private fun CategoriesStep(state: SetupViewModel.UiState, viewModel: SetupViewMo
         onClick = viewModel::finish,
     )
 }
-
-
