@@ -1,29 +1,44 @@
 package io.github.flassuu.talex.feature.setup
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -47,7 +62,13 @@ import io.github.flassuu.talex.domain.repository.SettingsRepository
 import io.github.flassuu.talex.domain.usecase.SeedCategoriesUseCase
 import io.github.flassuu.talex.domain.usecase.SeedDemoDataUseCase
 import io.github.flassuu.talex.ui.component.AccountTypeSelector
+import io.github.flassuu.talex.ui.component.SegmentedListItem
+import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
+import io.github.flassuu.talex.ui.component.TalexSettingCard
 import io.github.flassuu.talex.ui.component.errorMessage
+import io.github.flassuu.talex.ui.haptics.Feel
+import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
+import io.github.flassuu.talex.ui.motion.rememberShakeOffset
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -188,47 +209,142 @@ class SetupViewModel @Inject constructor(
 @Composable
 fun SetupScreen(viewModel: SetupViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val haptics = LocalTalexHaptics.current
+    val shake = rememberShakeOffset(state.error)
+
+    LaunchedEffect(state.step) {
+        if (state.step != SetupViewModel.Step.PASSPHRASE) haptics?.perform(Feel.ToggleOn)
+    }
+    LaunchedEffect(state.error) {
+        if (state.error != null) haptics?.perform(Feel.Reject)
+    }
 
     Surface(modifier = Modifier.fillMaxSize()) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
-            when (state.step) {
-                SetupViewModel.Step.PASSPHRASE -> PassphraseStep(state, viewModel)
-                SetupViewModel.Step.CURRENCY -> CurrencyStep(state, viewModel)
-                SetupViewModel.Step.ACCOUNT -> AccountStep(state, viewModel)
-                SetupViewModel.Step.CATEGORIES -> CategoriesStep(state, viewModel)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 24.dp)
+                    .graphicsLayer { translationX = shake },
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                SetupBrand(step = state.step)
+                Spacer(Modifier.height(32.dp))
+                when (state.step) {
+                    SetupViewModel.Step.PASSPHRASE -> PassphraseStep(state, viewModel)
+                    SetupViewModel.Step.CURRENCY -> CurrencyStep(state, viewModel)
+                    SetupViewModel.Step.ACCOUNT -> AccountStep(state, viewModel)
+                    SetupViewModel.Step.CATEGORIES -> CategoriesStep(state, viewModel)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun PassphraseStep(state: SetupViewModel.UiState, viewModel: SetupViewModel) {
+private fun SetupBrand(step: SetupViewModel.Step) {
+    Column(
+        modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = stringResource(R.string.app_name),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.ExtraBold,
+        )
+        Spacer(Modifier.height(20.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            SetupViewModel.Step.entries.forEach { entry ->
+                val reached = entry.ordinal <= step.ordinal
+                val color by animateColorAsState(
+                    targetValue = if (reached) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHighest
+                    },
+                    animationSpec = tween(durationMillis = 220),
+                    label = "setupProgress",
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(6.dp)
+                        .clip(CircleShape)
+                        .background(color),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SetupStepHeader(title: String, subtitle: String) {
     Text(
-        text = stringResource(R.string.setup_title),
-        style = MaterialTheme.typography.headlineMedium,
+        text = title,
+        style = MaterialTheme.typography.headlineLarge,
         textAlign = TextAlign.Center,
     )
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(10.dp))
     Text(
-        text = stringResource(R.string.setup_passphrase_subtitle),
+        text = subtitle,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
     )
-    Spacer(Modifier.height(24.dp))
+    Spacer(Modifier.height(28.dp))
+}
+
+@Composable
+private fun SetupError(error: AppError?) {
+    if (error == null) return
+    Spacer(Modifier.height(10.dp))
+    Text(
+        text = errorMessage(error),
+        color = MaterialTheme.colorScheme.error,
+        style = MaterialTheme.typography.bodySmall,
+        textAlign = TextAlign.Center,
+    )
+}
+
+@Composable
+private fun SetupPrimaryAction(
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = CircleShape,
+        modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp).height(52.dp),
+    ) {
+        Text(text = label, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+private fun PassphraseStep(state: SetupViewModel.UiState, viewModel: SetupViewModel) {
+    SetupStepHeader(
+        title = stringResource(R.string.setup_title),
+        subtitle = stringResource(R.string.setup_passphrase_subtitle),
+    )
     OutlinedTextField(
         value = state.passphrase,
         onValueChange = viewModel::onPassphraseChange,
         label = { Text(stringResource(R.string.passphrase_label)) },
         supportingText = { Text(stringResource(R.string.passphrase_hint)) },
         singleLine = true,
+        shape = RoundedCornerShape(16.dp),
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Password,
@@ -242,6 +358,7 @@ private fun PassphraseStep(state: SetupViewModel.UiState, viewModel: SetupViewMo
         onValueChange = viewModel::onConfirmChange,
         label = { Text(stringResource(R.string.passphrase_confirm_label)) },
         singleLine = true,
+        shape = RoundedCornerShape(16.dp),
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Password,
@@ -249,98 +366,81 @@ private fun PassphraseStep(state: SetupViewModel.UiState, viewModel: SetupViewMo
         ),
         modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
     )
-    state.error?.let { error ->
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = errorMessage(error),
-            color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodySmall,
-        )
-    }
-    Spacer(Modifier.height(24.dp))
-    Button(
+    SetupError(state.error)
+    Spacer(Modifier.height(28.dp))
+    SetupPrimaryAction(
+        label = stringResource(R.string.continue_action),
+        enabled = !state.busy,
         onClick = viewModel::continueToCurrency,
-        enabled = !state.busy,
-        modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
-    ) {
-        Text(stringResource(R.string.continue_action))
-    }
-    Spacer(Modifier.height(16.dp))
-    Text(
-        text = stringResource(R.string.setup_demo_hint),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
     )
-    Spacer(Modifier.height(8.dp))
-    OutlinedButton(
-        onClick = viewModel::startDemo,
-        enabled = !state.busy,
-        modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
-    ) {
-        Text(stringResource(R.string.setup_demo_action))
+    Spacer(Modifier.height(20.dp))
+    TalexSettingCard(modifier = Modifier.widthIn(max = 480.dp)) {
+        Text(
+            text = stringResource(R.string.setup_demo_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        FilledTonalButton(
+            onClick = viewModel::startDemo,
+            enabled = !state.busy,
+            shape = CircleShape,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+        ) {
+            Text(stringResource(R.string.setup_demo_action))
+        }
     }
 }
 
 @Composable
 private fun CurrencyStep(state: SetupViewModel.UiState, viewModel: SetupViewModel) {
-    Text(
-        text = stringResource(R.string.base_currency_title),
-        style = MaterialTheme.typography.headlineMedium,
-        textAlign = TextAlign.Center,
+    SetupStepHeader(
+        title = stringResource(R.string.base_currency_title),
+        subtitle = stringResource(R.string.setup_currency_subtitle),
     )
-    Spacer(Modifier.height(12.dp))
-    Text(
-        text = stringResource(R.string.setup_currency_subtitle),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-    )
-    Spacer(Modifier.height(24.dp))
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        modifier = Modifier.widthIn(max = 480.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         CurrencyCode.common.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 row.forEach { code ->
                     FilterChip(
                         selected = code == state.currency,
                         onClick = { viewModel.onCurrencyChange(code) },
                         label = { Text(code.value) },
+                        shape = CircleShape,
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
         }
     }
-    Spacer(Modifier.height(24.dp))
-    Button(
-        onClick = viewModel::continueToAccount,
+    Spacer(Modifier.height(28.dp))
+    SetupPrimaryAction(
+        label = stringResource(R.string.continue_action),
         enabled = !state.busy,
-        modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
-    ) {
-        Text(stringResource(R.string.continue_action))
-    }
+        onClick = viewModel::continueToAccount,
+    )
 }
 
 @Composable
 private fun AccountStep(state: SetupViewModel.UiState, viewModel: SetupViewModel) {
-    Text(
-        text = stringResource(R.string.setup_account_title),
-        style = MaterialTheme.typography.headlineMedium,
-        textAlign = TextAlign.Center,
+    SetupStepHeader(
+        title = stringResource(R.string.setup_account_title),
+        subtitle = stringResource(R.string.setup_account_subtitle),
     )
-    Spacer(Modifier.height(12.dp))
-    Text(
-        text = stringResource(R.string.setup_account_subtitle),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-    )
-    Spacer(Modifier.height(24.dp))
     OutlinedTextField(
         value = state.accountName,
         onValueChange = viewModel::onAccountNameChange,
         label = { Text(stringResource(R.string.account_name_label)) },
         supportingText = { Text(stringResource(R.string.setup_account_skip_hint)) },
         singleLine = true,
+        shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
     )
     Spacer(Modifier.height(12.dp))
@@ -355,42 +455,25 @@ private fun AccountStep(state: SetupViewModel.UiState, viewModel: SetupViewModel
         onValueChange = viewModel::onAccountBalanceChange,
         label = { Text(stringResource(R.string.account_starting_balance_label)) },
         singleLine = true,
+        shape = RoundedCornerShape(16.dp),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
     )
-    state.error?.let { error ->
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = errorMessage(error),
-            color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodySmall,
-        )
-    }
-    Spacer(Modifier.height(24.dp))
-    Button(
-        onClick = viewModel::continueToCategories,
+    SetupError(state.error)
+    Spacer(Modifier.height(28.dp))
+    SetupPrimaryAction(
+        label = stringResource(R.string.continue_action),
         enabled = !state.busy,
-        modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
-    ) {
-        Text(stringResource(R.string.continue_action))
-    }
+        onClick = viewModel::continueToCategories,
+    )
 }
 
 @Composable
 private fun CategoriesStep(state: SetupViewModel.UiState, viewModel: SetupViewModel) {
-    Text(
-        text = stringResource(R.string.setup_categories_title),
-        style = MaterialTheme.typography.headlineMedium,
-        textAlign = TextAlign.Center,
+    SetupStepHeader(
+        title = stringResource(R.string.setup_categories_title),
+        subtitle = stringResource(R.string.setup_categories_subtitle),
     )
-    Spacer(Modifier.height(12.dp))
-    Text(
-        text = stringResource(R.string.setup_categories_subtitle),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-    )
-    Spacer(Modifier.height(24.dp))
     val defaults = listOf(
         R.string.category_food,
         R.string.category_transport,
@@ -399,30 +482,23 @@ private fun CategoriesStep(state: SetupViewModel.UiState, viewModel: SetupViewMo
         R.string.category_shopping,
         R.string.category_entertainment,
     )
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        defaults.forEach { res ->
-            Text(
-                text = stringResource(res),
-                style = MaterialTheme.typography.bodyLarge,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
+    TalexSegmentedGroup(modifier = Modifier.widthIn(max = 480.dp)) {
+        defaults.forEachIndexed { index, res ->
+            SegmentedListItem(
+                title = stringResource(res),
+                index = index,
+                count = defaults.size,
+                leadingIcon = Icons.Rounded.Check,
             )
         }
     }
-    state.error?.let { error ->
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = errorMessage(error),
-            color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodySmall,
-        )
-    }
-    Spacer(Modifier.height(24.dp))
-    Button(
-        onClick = viewModel::finish,
+    SetupError(state.error)
+    Spacer(Modifier.height(28.dp))
+    SetupPrimaryAction(
+        label = stringResource(R.string.finish_action),
         enabled = !state.busy,
-        modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
-    ) {
-        Text(stringResource(R.string.finish_action))
-    }
+        onClick = viewModel::finish,
+    )
 }
+
+

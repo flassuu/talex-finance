@@ -2,18 +2,33 @@ package io.github.flassuu.talex.feature.unlock
 
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -23,8 +38,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -42,6 +60,9 @@ import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
 import io.github.flassuu.talex.data.session.AppSessionManager
 import io.github.flassuu.talex.ui.component.errorMessage
+import io.github.flassuu.talex.ui.haptics.Feel
+import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
+import io.github.flassuu.talex.ui.motion.rememberShakeOffset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -162,61 +183,114 @@ fun UnlockScreen(viewModel: UnlockViewModel = hiltViewModel()) {
             .build()
     }
 
+    val haptics = LocalTalexHaptics.current
+    val shake = rememberShakeOffset(state.error)
+    LaunchedEffect(state.error) {
+        if (state.error != null) haptics?.perform(Feel.Reject)
+    }
     Surface(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = stringResource(R.string.unlock_title),
-                style = MaterialTheme.typography.headlineMedium,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = stringResource(R.string.unlock_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(24.dp))
-            OutlinedTextField(
-                value = state.passphrase,
-                onValueChange = viewModel::onPassphraseChange,
-                label = { Text(stringResource(R.string.passphrase_label)) },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                    imeAction = ImeAction.Done,
-                ),
-                modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
-            )
-            state.error?.let { error ->
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = errorMessage(error),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            Spacer(Modifier.height(24.dp))
-            Button(
-                onClick = viewModel::unlock,
-                enabled = !state.busy,
-                modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 24.dp)
+                    .graphicsLayer { translationX = shake },
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(stringResource(R.string.unlock_action))
-            }
-            if (state.biometricAvailable && state.biometricEnrolled && prompt != null) {
-                Spacer(Modifier.height(12.dp))
-                OutlinedButton(
-                    onClick = { prompt.authenticate(promptInfo) },
-                    enabled = !state.busy,
-                    modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
+                Box(
+                    modifier = Modifier
+                        .size(88.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(stringResource(R.string.unlock_biometric))
+                    Icon(
+                        imageVector = Icons.Rounded.Lock,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(40.dp),
+                    )
+                }
+                Spacer(Modifier.height(24.dp))
+                Text(
+                    text = stringResource(R.string.unlock_title),
+                    style = MaterialTheme.typography.headlineLarge,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = stringResource(R.string.unlock_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(32.dp))
+                OutlinedTextField(
+                    value = state.passphrase,
+                    onValueChange = viewModel::onPassphraseChange,
+                    label = { Text(stringResource(R.string.passphrase_label)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            haptics?.perform(Feel.Confirm)
+                            viewModel.unlock()
+                        },
+                    ),
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
+                )
+                state.error?.let { error ->
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = errorMessage(error),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                Spacer(Modifier.height(28.dp))
+                Button(
+                    onClick = {
+                        haptics?.perform(Feel.Tap)
+                        viewModel.unlock()
+                    },
+                    enabled = !state.busy,
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp).height(52.dp),
+                ) {
+                    Text(stringResource(R.string.unlock_action))
+                }
+                if (state.biometricAvailable && state.biometricEnrolled && prompt != null) {
+                    Spacer(Modifier.height(12.dp))
+                    FilledTonalButton(
+                        onClick = { prompt.authenticate(promptInfo) },
+                        enabled = !state.busy,
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp).height(48.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Fingerprint,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.unlock_biometric),
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
                 }
             }
         }

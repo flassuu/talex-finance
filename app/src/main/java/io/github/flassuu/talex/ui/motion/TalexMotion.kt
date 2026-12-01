@@ -4,7 +4,9 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -14,6 +16,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,7 +24,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlin.math.sin
 
 /**
  * Spring tokens from `product/ux.md` 5.1. Spatial springs carry geometry;
@@ -101,4 +108,23 @@ fun Modifier.tactilePressable(
             role = role,
             onClick = onClick,
         )
+}
+
+/**
+ * A damped horizontal shake that restarts whenever [trigger] changes. The
+ * returned value is a pixel offset for `translationX`; reduced motion returns
+ * zero so the error is conveyed only by the message.
+ */
+@Composable
+fun rememberShakeOffset(trigger: Any?, amplitude: Dp = 14.dp): Float {
+    val reduced = rememberReducedMotion()
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(trigger) {
+        if (trigger == null || reduced) return@LaunchedEffect
+        progress.snapTo(0f)
+        progress.animateTo(1f, tween(durationMillis = 360, easing = LinearEasing))
+    }
+    val amplitudePx = with(LocalDensity.current) { amplitude.toPx() }
+    val wave = sin(progress.value * Math.PI * 6).toFloat()
+    return wave * amplitudePx * (1f - progress.value)
 }
