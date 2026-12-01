@@ -6,6 +6,8 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-01
+
 ### Changed
 
 - The calculator now rises from the dock as a smooth bottom sheet, with the add button turning into its drag handle.
