@@ -1,7 +1,9 @@
 package io.github.flassuu.talex.feature.reports
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,19 +13,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -46,11 +52,16 @@ import io.github.flassuu.talex.domain.repository.RateRepository
 import io.github.flassuu.talex.domain.repository.SettingsRepository
 import io.github.flassuu.talex.feature.analytics.AnalyticsPeriod
 import io.github.flassuu.talex.feature.analytics.convertAtDate
+import io.github.flassuu.talex.ui.component.CategoryShareBar
+import io.github.flassuu.talex.ui.component.EmptyStateCard
 import io.github.flassuu.talex.ui.component.PeriodSelector
-import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.TalexScreen
+import io.github.flassuu.talex.ui.component.TalexSegmentedPicker
 import io.github.flassuu.talex.ui.component.categoryDisplayName
+import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.formatMoney
+import io.github.flassuu.talex.ui.component.segmentShape
+import io.github.flassuu.talex.ui.motion.TalexMotion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -264,28 +275,32 @@ fun CategoryReportsScreen(viewModel: CategoryReportsViewModel = hiltViewModel())
             )
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                FilterChip(
-                    selected = state.kind == CategoryKind.EXPENSE,
-                    onClick = { viewModel.setKind(CategoryKind.EXPENSE) },
-                    label = { Text(stringResource(R.string.reports_expenses)) },
-                )
-                FilterChip(
-                    selected = state.kind == CategoryKind.INCOME,
-                    onClick = { viewModel.setKind(CategoryKind.INCOME) },
-                    label = { Text(stringResource(R.string.reports_income)) },
+                TalexSegmentedPicker(
+                    options = listOf(CategoryKind.EXPENSE, CategoryKind.INCOME),
+                    selected = state.kind,
+                    label = {
+                        stringResource(
+                            if (it == CategoryKind.EXPENSE) R.string.reports_expenses
+                            else R.string.reports_income,
+                        )
+                    },
+                    onSelect = viewModel::setKind,
                 )
             }
 
             if (detail != null) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = dockContentPadding(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = dockContentPadding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     item {
-                        Card(modifier = Modifier.fillMaxWidth()) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
                                     text = categoryDisplayName(detail.category),
@@ -294,7 +309,8 @@ fun CategoryReportsScreen(viewModel: CategoryReportsViewModel = hiltViewModel())
                                 Spacer(Modifier.height(4.dp))
                                 Text(
                                     text = formatMoney(detail.total),
-                                    style = MaterialTheme.typography.headlineSmall,
+                                    style = MaterialTheme.typography.displaySmall,
+                                    maxLines = 1,
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
@@ -309,49 +325,74 @@ fun CategoryReportsScreen(viewModel: CategoryReportsViewModel = hiltViewModel())
                         Text(
                             text = stringResource(R.string.reports_month_series),
                             style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                         )
                     }
-                    items(detail.series) { point ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    val maxMonth = detail.series.maxOfOrNull { abs(it.amount.amountMinor) }?.coerceAtLeast(1L) ?: 1L
+                    itemsIndexed(detail.series) { index, point ->
+                        val fraction by animateFloatAsState(
+                            targetValue = abs(point.amount.amountMinor).toFloat() / maxMonth,
+                            animationSpec = TalexMotion.SpatialDefault,
+                            label = "reportMonth",
+                        )
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = segmentShape(index, detail.series.size),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
                         ) {
-                            Text(
-                                text = point.month.toString(),
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                            Text(
-                                text = formatMoney(point.amount),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
+                            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        text = point.month.toString(),
+                                        modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                    Text(
+                                        text = formatMoney(point.amount),
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontFeatureSettings = "tnum",
+                                        ),
+                                    )
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                CategoryShareBar(
+                                    fraction = fraction,
+                                    modifier = Modifier.fillMaxWidth().height(12.dp).clip(CircleShape),
+                                )
+                            }
                         }
                     }
                 }
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = dockContentPadding(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = dockContentPadding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     if (state.ranking.isEmpty()) {
                         item {
-                            Text(
-                                text = stringResource(R.string.reports_empty),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 24.dp),
-                            )
+                            Box(
+                                modifier = Modifier.fillParentMaxSize().padding(24.dp),
+                                contentAlignment = androidx.compose.ui.Alignment.Center,
+                            ) {
+                                EmptyStateCard(
+                                    icon = Icons.Rounded.Category,
+                                    title = stringResource(R.string.reports_title),
+                                    message = stringResource(R.string.reports_empty),
+                                )
+                            }
                         }
                     } else {
-                        items(state.ranking, key = { it.category.id }) { item ->
-                            Card(
+                        itemsIndexed(state.ranking, key = { _, item -> item.category.id }) { index, item ->
+                            Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { viewModel.select(item.category.id) },
+                                    .clickable(role = Role.Button) { viewModel.select(item.category.id) },
+                                shape = segmentShape(index, state.ranking.size),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
@@ -370,7 +411,9 @@ fun CategoryReportsScreen(viewModel: CategoryReportsViewModel = hiltViewModel())
                                     }
                                     Text(
                                         text = formatMoney(item.amount),
-                                        style = MaterialTheme.typography.titleMedium,
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFeatureSettings = "tnum",
+                                        ),
                                     )
                                 }
                             }

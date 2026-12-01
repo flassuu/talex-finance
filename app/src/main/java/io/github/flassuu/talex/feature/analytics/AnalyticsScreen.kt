@@ -1,5 +1,6 @@
 package io.github.flassuu.talex.feature.analytics
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,8 +16,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,16 +31,17 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.flassuu.talex.R
-import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.ui.component.CategoryShareBar
 import io.github.flassuu.talex.ui.component.DockClearance
 import io.github.flassuu.talex.ui.component.GroupedBarChart
 import io.github.flassuu.talex.ui.component.LineChart
+import io.github.flassuu.talex.ui.component.MetricTile
 import io.github.flassuu.talex.ui.component.PeriodSelector
 import io.github.flassuu.talex.ui.component.SignedBarChart
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.categoryDisplayName
 import io.github.flassuu.talex.ui.component.formatMoney
+import io.github.flassuu.talex.ui.motion.TalexMotion
 
 @Composable
 fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
@@ -60,21 +62,27 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
             if (data == null) return@Column
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SummaryTile(
-                    label = stringResource(R.string.analytics_income),
-                    money = data.totalIncome,
+                MetricTile(
+                    title = stringResource(R.string.analytics_income),
+                    value = formatMoney(data.totalIncome),
                     modifier = Modifier.weight(1f),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
-                SummaryTile(
-                    label = stringResource(R.string.analytics_expenses),
-                    money = data.totalExpenses,
+                MetricTile(
+                    title = stringResource(R.string.analytics_expenses),
+                    value = formatMoney(data.totalExpenses),
                     modifier = Modifier.weight(1f),
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 )
             }
-            SummaryTile(
-                label = stringResource(R.string.analytics_cash_flow_total),
-                money = data.totalCashFlow,
+            MetricTile(
+                title = stringResource(R.string.analytics_cash_flow_total),
+                value = formatMoney(data.totalCashFlow),
                 modifier = Modifier.fillMaxWidth(),
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
             )
 
             if (data.incomplete) {
@@ -96,7 +104,10 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
                 BucketLabels(data.points.map { it.label })
             }
 
-            ChartCard(title = stringResource(R.string.analytics_cash_flow)) {
+            ChartCard(
+                title = stringResource(R.string.analytics_cash_flow),
+                metric = formatMoney(data.totalCashFlow),
+            ) {
                 SignedBarChart(
                     values = data.points.map { it.cashFlow.amountMinor },
                     modifier = Modifier.fillMaxWidth().height(110.dp),
@@ -111,8 +122,13 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
                 } else {
                     val max = data.categories.maxOf { it.amount.amountMinor }.coerceAtLeast(1L)
                     data.categories.take(MAX_CATEGORIES).forEach { slice ->
+                        val fraction by animateFloatAsState(
+                            targetValue = slice.amount.amountMinor.toFloat() / max,
+                            animationSpec = TalexMotion.SpatialDefault,
+                            label = "categoryShare",
+                        )
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
@@ -121,25 +137,26 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Text(text = formatMoney(slice.amount))
+                            Text(
+                                text = formatMoney(slice.amount),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                            )
                         }
                         CategoryShareBar(
-                            fraction = slice.amount.amountMinor.toFloat() / max,
-                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                            fraction = fraction,
+                            modifier = Modifier.fillMaxWidth().height(12.dp).clip(CircleShape),
                         )
                     }
                 }
             }
 
-            ChartCard(title = stringResource(R.string.analytics_net_worth)) {
+            ChartCard(
+                title = stringResource(R.string.analytics_net_worth),
+                metric = if (data.netWorth.all { it.isZero }) null else formatMoney(data.netWorth.last()),
+            ) {
                 if (data.netWorth.all { it.isZero }) {
                     EmptyHint(stringResource(R.string.analytics_net_worth_empty))
                 } else {
-                    Text(
-                        text = formatMoney(data.netWorth.last()),
-                        style = MaterialTheme.typography.headlineSmall,
-                    )
-                    Spacer(Modifier.height(8.dp))
                     LineChart(
                         values = data.netWorth.map { it.amountMinor },
                         modifier = Modifier.fillMaxWidth().height(110.dp),
@@ -151,26 +168,27 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun SummaryTile(label: String, money: Money, modifier: Modifier = Modifier) {
-    Card(modifier = modifier) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(text = formatMoney(money), style = MaterialTheme.typography.titleMedium)
-        }
-    }
-}
-
-@Composable
-private fun ChartCard(title: String, content: @Composable () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+private fun ChartCard(
+    title: String,
+    metric: String? = null,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(text = title, style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
+            if (metric != null) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = metric,
+                    style = MaterialTheme.typography.displaySmall,
+                    maxLines = 1,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
             content()
         }
     }
