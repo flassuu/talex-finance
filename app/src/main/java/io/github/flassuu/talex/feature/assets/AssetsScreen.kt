@@ -345,6 +345,7 @@ private fun AccountRow(
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },
+                modifier = Modifier.amountSemantics(),
             )
         }
     }

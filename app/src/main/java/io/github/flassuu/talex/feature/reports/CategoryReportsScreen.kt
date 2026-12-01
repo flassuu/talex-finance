@@ -424,6 +424,7 @@ fun CategoryReportsScreen(viewModel: CategoryReportsViewModel = hiltViewModel())
                                         style = MaterialTheme.typography.titleMedium.copy(
                                             fontFeatureSettings = "tnum",
                                         ),
+                                        modifier = Modifier.amountSemantics(),
                                     )
                                 }
                             }

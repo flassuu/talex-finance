@@ -312,6 +312,7 @@ private fun AccountGroupHeader(type: AccountType, accounts: List<Account>) {
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
+                modifier = Modifier.amountSemantics(),
             )
         }
     }

@@ -379,6 +379,7 @@ private fun DayHeader(day: LocalDate, entries: List<Entry>) {
                     net.isZero -> MaterialTheme.colorScheme.onSurfaceVariant
                     else -> MaterialTheme.colorScheme.primary
                 },
+                modifier = Modifier.amountSemantics(),
             )
         }
     }
