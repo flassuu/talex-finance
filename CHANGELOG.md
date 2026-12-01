@@ -6,6 +6,10 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Haptic feedback now works on devices that do not support composition primitives.
+
 ## [0.7.0] - 2026-12-01
 
 ### Added
