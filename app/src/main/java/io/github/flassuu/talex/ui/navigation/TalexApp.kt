@@ -64,7 +64,10 @@ import io.github.flassuu.talex.feature.setup.SetupScreen
 import io.github.flassuu.talex.feature.tags.TagsScreen
 import io.github.flassuu.talex.feature.transfers.TransferEditScreen
 import io.github.flassuu.talex.feature.unlock.UnlockScreen
+import io.github.flassuu.talex.ui.component.CalculatorController
+import io.github.flassuu.talex.ui.component.CalculatorOverlay
 import io.github.flassuu.talex.ui.component.LocalAmountsHidden
+import io.github.flassuu.talex.ui.component.LocalCalculatorController
 import io.github.flassuu.talex.ui.component.formatMoney
 import io.github.flassuu.talex.ui.haptics.Feel
 import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
@@ -151,8 +154,10 @@ private fun MainShell(slots: List<String>) {
 
     val hazeState = remember { HazeState() }
     val dockScroll = rememberDockScrollState()
+    val calculator = remember { CalculatorController() }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalCalculatorController provides calculator) {
+        Box(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -312,8 +317,14 @@ private fun MainShell(slots: List<String>) {
             dockScroll = dockScroll,
             onNavigate = navController::navigateTopLevel,
             onQuickAdd = { navController.navigate(Routes.entryNew("EXPENSE")) },
+            calculatorOpen = calculator.isOpen,
             modifier = Modifier.fillMaxSize(),
         )
+        CalculatorOverlay(
+            controller = calculator,
+            hazeState = hazeState,
+        )
+        }
     }
 }
 

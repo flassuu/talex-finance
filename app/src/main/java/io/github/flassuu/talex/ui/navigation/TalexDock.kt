@@ -165,6 +165,7 @@ fun TalexFloatingDock(
     dockScroll: DockScrollState,
     onNavigate: (String) -> Unit,
     onQuickAdd: () -> Unit,
+    calculatorOpen: Boolean = false,
     modifier: Modifier = Modifier,
     extras: List<DockDestination> = dockExtras,
 ) {
@@ -282,6 +283,7 @@ fun TalexFloatingDock(
                         haptics = haptics,
                         onNavigate = onNavigate,
                         onQuickAdd = onQuickAdd,
+                        calculatorOpen = calculatorOpen,
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(4.dp))
@@ -308,6 +310,7 @@ private fun RowScope.LeftPill(
     haptics: TalexHaptics?,
     onNavigate: (String) -> Unit,
     onQuickAdd: () -> Unit,
+    calculatorOpen: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val bounds = remember { mutableStateListOf<Rect?>(null, null, null) }
@@ -393,6 +396,7 @@ private fun RowScope.LeftPill(
         QuickAddButton(
             onClick = onQuickAdd,
             haptics = haptics,
+            calculatorOpen = calculatorOpen,
         )
         Row(
             modifier = Modifier.weight(1.2f),
@@ -498,24 +502,27 @@ private fun DockSlot(
 private fun QuickAddButton(
     onClick: () -> Unit,
     haptics: TalexHaptics?,
+    calculatorOpen: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        FilledIconButton(
-            onClick = {
-                haptics?.perform(Feel.Tap)
-                onClick()
-            },
-            modifier = Modifier.size(48.dp),
-            colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ),
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Add,
-                contentDescription = stringResource(R.string.cd_add),
-            )
+    Box(modifier = modifier.size(48.dp), contentAlignment = Alignment.Center) {
+        if (!calculatorOpen) {
+            FilledIconButton(
+                onClick = {
+                    haptics?.perform(Feel.Tap)
+                    onClick()
+                },
+                modifier = Modifier.size(48.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Add,
+                    contentDescription = stringResource(R.string.cd_add),
+                )
+            }
         }
     }
 }

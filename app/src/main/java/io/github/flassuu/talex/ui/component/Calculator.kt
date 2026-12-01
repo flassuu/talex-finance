@@ -1,14 +1,11 @@
 package io.github.flassuu.talex.ui.component
 
-import android.view.WindowManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -28,7 +25,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -40,58 +36,52 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
+import androidx.compose.ui.zIndex
+import dev.chrisbanes.haze.HazeState
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.domain.money.AmountCalculator
 import io.github.flassuu.talex.domain.money.Calculation
 import io.github.flassuu.talex.ui.haptics.Feel
 import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
+import io.github.flassuu.talex.ui.motion.TalexMotion
+import io.github.flassuu.talex.ui.motion.rememberReducedMotion
 import io.github.flassuu.talex.ui.motion.tactilePressable
+import io.github.flassuu.talex.ui.theme.frostedGlass
 import java.math.BigDecimal
-import kotlin.math.roundToInt
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** A plain number: optionally signed, with a decimal separator. */
@@ -100,10 +90,7 @@ private val PLAIN_NUMBER = Regex("-?\\d+([.,]\\d*)?")
 private const val ROWS = 5f
 private const val FLING_VELOCITY_DP = 250f
 
-/**
- * A read-only amount field that opens [CalculatorSheet] on tap instead of the
- * system keyboard. The committed value is a plain decimal string.
- */
+/** A read-only amount field that opens the shared calculator on tap. */
 @Composable
 fun AmountField(
     value: String,
@@ -113,7 +100,7 @@ fun AmountField(
     isError: Boolean = false,
     enabled: Boolean = true,
 ) {
-    var open by remember { mutableStateOf(false) }
+    val controller = LocalCalculatorController.current
     Box(modifier = modifier.fillMaxWidth()) {
         OutlinedTextField(
             value = value,
@@ -125,38 +112,89 @@ fun AmountField(
             isError = isError,
             modifier = Modifier.fillMaxWidth(),
         )
-        if (enabled) {
+        if (enabled && controller != null) {
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .clickable { open = true },
+                    .clickable { controller.open(value, onValueChange) },
             )
         }
     }
-    if (open) {
-        CalculatorSheet(
-            initial = value,
-            onDismiss = { open = false },
-            onResult = {
-                onValueChange(it)
-                open = false
-            },
-        )
+}
+
+data class CalculatorRequest(
+    val initial: String,
+    val onResult: (String) -> Unit,
+)
+
+/**
+ * Hosts the one calculator for the whole shell. The calculator is an overlay
+ * above the navigation shell, so it can share the dock's add button as it opens.
+ */
+class CalculatorController {
+    var request by mutableStateOf<CalculatorRequest?>(null)
+        private set
+    var visible by mutableStateOf(false)
+        private set
+
+    val isOpen: Boolean get() = request != null
+
+    fun open(initial: String, onResult: (String) -> Unit) {
+        if (request != null) return
+        request = CalculatorRequest(initial, onResult)
+        visible = true
+    }
+
+    fun close() {
+        visible = false
+    }
+
+    fun finishClose() {
+        request = null
+        visible = false
+    }
+
+    fun submit(value: String) {
+        val current = request
+        request = null
+        visible = false
+        current?.onResult?.invoke(value)
     }
 }
 
+val LocalCalculatorController = staticCompositionLocalOf<CalculatorController?> { null }
+
+private val PANEL_TOP_BAR = 64.dp
+private val PANEL_HORIZONTAL = 16.dp
+private val PANEL_CORNER = 24.dp
+private val COMPACT_KEY = 52.dp
+private val KEY_GAP = 8.dp
+private val HEADER_HEIGHT = 104.dp
+private val HANDLE_AREA = 44.dp
+private val MAX_EXPANDED_KEY = 88.dp
+
+/**
+ * The calculator panel. It hangs from under the form's top bar, keeps the
+ * toolbar's width, padding and bottom-corner language, and is driven by one
+ * height value so opening, the compact/expanded switch and dismissal never
+ * fight over position.
+ */
 @Composable
-fun CalculatorSheet(
-    initial: String,
-    onDismiss: () -> Unit,
-    onResult: (String) -> Unit,
+fun CalculatorOverlay(
+    controller: CalculatorController,
+    hazeState: HazeState,
+    modifier: Modifier = Modifier,
 ) {
-    val initialExpression = initial.filter { it.isDigit() || it in ".,+-*/()%" }
-    var expression by remember { mutableStateOf(initialExpression) }
-    var caret by remember { mutableStateOf(initialExpression.length) }
-    var failed by remember { mutableStateOf(false) }
+    val request = controller.request ?: return
+    val initialExpression = remember(request) {
+        request.initial.filter { it.isDigit() || it in ".,+-*/()%" }
+    }
+    var expression by remember(request) { mutableStateOf(initialExpression) }
+    var caret by remember(request) { mutableStateOf(initialExpression.length) }
+    var failed by remember(request) { mutableStateOf(false) }
     val haptics = LocalTalexHaptics.current
     val shake = remember { Animatable(0f) }
+    val reduced = rememberReducedMotion()
 
     LaunchedEffect(failed) {
         if (failed) {
@@ -207,331 +245,305 @@ fun CalculatorSheet(
         insert(if (open > close) ")" else "(")
     }
 
-    fun confirmOrEvaluate() {
-        failed = false
-        if (isComplete) {
-            val value = if (expression.isBlank()) BigDecimal.ZERO else result
-            value?.let {
-                haptics?.perform(Feel.Confirm)
-                onResult(it.stripTrailingZeros().toPlainString())
-            }
-        } else {
-            val value = when (calculation) {
-                is Calculation.Value -> calculation.value
-                Calculation.Error -> null
-                Calculation.Incomplete -> committableValue(expression)
-            }
-            if (value != null) {
-                expression = value.stripTrailingZeros().toPlainString()
-                caret = expression.length
-            } else {
-                failed = true
-                haptics?.perform(Feel.Reject)
-            }
-        }
-    }
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val panelShape = RoundedCornerShape(topStart = PANEL_CORNER, topEnd = PANEL_CORNER)
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        val view = LocalView.current
-        SideEffect {
-            (view.parent as? DialogWindowProvider)?.window?.apply {
-                setDimAmount(0f)
-                clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                setLayout(
-                    WindowManager.LayoutParams.MATCH_PARENT,
-                    WindowManager.LayoutParams.MATCH_PARENT,
-                )
-                WindowCompat.setDecorFitsSystemWindows(this, false)
-            }
-        }
-
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val horizontalPadding = 16.dp
-            val gap = 8.dp
-            val buttonWidth = (maxWidth - horizontalPadding * 2 - gap * 3) / 4
-            val compactKey = 52.dp
-            val expandedKey = buttonWidth
-            val density = LocalDensity.current
-            val scope = rememberCoroutineScope()
-            val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-
-            var keyHeight by remember { mutableStateOf(compactKey) }
-            var panelOffset by remember { mutableStateOf(10_000f) }
-            var panelHeightPx by remember { mutableStateOf(0f) }
-            var contentAlpha by remember { mutableStateOf(0f) }
-            var startKey by remember { mutableStateOf(compactKey) }
-            var totalDragPx by remember { mutableStateOf(0f) }
-
-            val keyAnimator = remember { Animatable(compactKey, Dp.VectorConverter) }
-            val offsetAnimator = remember { Animatable(10_000f) }
-            val alphaAnimator = remember { Animatable(0f) }
-
-            suspend fun animateKeyTo(target: Dp, velocity: Float = 0f) {
-                keyAnimator.snapTo(keyHeight)
-                keyAnimator.animateTo(
-                    targetValue = target,
-                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 380f),
-                    initialVelocity = with(density) { velocity.toDp() },
-                ) {
-                    keyHeight = value
-                }
-            }
-
-            suspend fun animateOffsetTo(target: Float, velocity: Float = 0f) {
-                offsetAnimator.snapTo(panelOffset)
-                offsetAnimator.animateTo(
-                    targetValue = target,
-                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 380f),
-                    initialVelocity = velocity,
-                ) {
-                    panelOffset = value
-                }
-            }
-
-            suspend fun animateAlphaTo(target: Float) {
-                alphaAnimator.snapTo(contentAlpha)
-                alphaAnimator.animateTo(
-                    targetValue = target,
-                    animationSpec = spring(dampingRatio = 1f, stiffness = 1200f),
-                ) {
-                    contentAlpha = value
-                }
-            }
-
-            fun close(velocity: Float = 0f) {
-                scope.launch {
-                    coroutineScope {
-                        launch { animateKeyTo(0.dp, velocity) }
-                        launch { animateAlphaTo(0f) }
-                        launch {
-                            animateOffsetTo(
-                                panelHeightPx + with(density) { 80.dp.toPx() },
-                                velocity,
-                            )
-                        }
-                    }
-                    onDismiss()
-                }
-            }
-
-            // Slide the whole panel in from below once its height is known. The
-            // effect is not keyed on the height, so a late inset/relayout cannot
-            // cancel the entrance and leave the panel half off-screen.
-            LaunchedEffect(Unit) {
-                val height = snapshotFlow { panelHeightPx }.first { it > 0f }
-                panelOffset = height
-                offsetAnimator.snapTo(height)
-                coroutineScope {
-                    launch { animateOffsetTo(0f) }
-                    launch { animateAlphaTo(1f) }
-                }
-            }
-
-            val progress = ((keyHeight - compactKey) / (expandedKey - compactKey))
-                .coerceIn(0f, 1f)
-            val displayFont = MaterialTheme.typography.displaySmall.fontSize * (1f + 0.18f * progress)
-            // Dim the keys live while the panel is collapsed or slid down, so the
-            // fade is visible during the drag rather than only on the final close.
-            val layoutCollapse = if (panelHeightPx > 0f) {
-                (panelOffset / panelHeightPx).coerceIn(0f, 1f)
-            } else {
-                0f
-            }
-            val keyShrink = 1f - (keyHeight / compactKey).coerceIn(0f, 1f)
-            val keyAlpha = (contentAlpha * (1f - maxOf(layoutCollapse, keyShrink)))
-                .coerceIn(0f, 1f)
-
-            val dragState = rememberDraggableState { delta ->
-                totalDragPx += delta
-                val totalDp = with(density) { totalDragPx.toDp() }
-                if (totalDp <= 0.dp) {
-                    // Up: grow the keys, keep the panel at the bottom.
-                    keyHeight = (startKey + (-totalDp) / ROWS).coerceIn(compactKey, expandedKey)
-                    panelOffset = 0f
-                } else {
-                    // Down: first compress the keys, then slide the rest down.
-                    val maxShrink = startKey * ROWS
-                    val shrink = minOf(totalDp, maxShrink)
-                    keyHeight = (startKey - shrink / ROWS).coerceAtLeast(0.dp)
-                    panelOffset = with(density) { (totalDp - shrink).toPx() }
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { close() },
+    BoxWithConstraints(modifier = modifier.fillMaxSize().zIndex(10f)) {
+        val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val chrome = HANDLE_AREA + HEADER_HEIGHT + navBottom + KEY_GAP * 5
+        val chromePx = with(density) { chrome.toPx() }
+        val buttonWidth = ((maxWidth - PANEL_HORIZONTAL * 2 - KEY_GAP * 3) / 4)
+            .coerceIn(COMPACT_KEY, MAX_EXPANDED_KEY)
+        val compactPx = with(density) { (chrome + COMPACT_KEY * 5).toPx() }
+        val expandedPx = with(density) {
+            minOf(
+                (chrome + buttonWidth * 5).toPx(),
+                maxHeight.toPx() * 0.8f,
             )
+        }.coerceAtLeast(compactPx)
+        val maxKeyPx = with(density) { MAX_EXPANDED_KEY.toPx() }
 
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .offset { IntOffset(0, panelOffset.roundToInt()) }
-                    .onSizeChanged { panelHeightPx = it.height.toFloat() },
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 8.dp,
-            ) {
-                Column(
+        val height = remember { Animatable(0f) }
+
+        fun animateHeightTo(target: Float, velocity: Float) {
+            scope.launch {
+                height.animateTo(
+                    targetValue = target,
+                    animationSpec = if (reduced) {
+                        tween(durationMillis = 120)
+                    } else {
+                        spring(dampingRatio = 0.72f, stiffness = 380f)
+                    },
+                    initialVelocity = velocity,
+                )
+            }
+        }
+
+        fun dismiss(velocity: Float = 0f) {
+            if (!controller.visible) return
+            controller.close()
+            scope.launch {
+                height.animateTo(
+                    targetValue = 0f,
+                    animationSpec = if (reduced) {
+                        tween(durationMillis = 120)
+                    } else {
+                        spring(dampingRatio = 0.78f, stiffness = 220f)
+                    },
+                    initialVelocity = velocity,
+                )
+                controller.finishClose()
+            }
+        }
+
+        fun commit(value: String) {
+            controller.close()
+            scope.launch {
+                height.animateTo(
+                    targetValue = 0f,
+                    animationSpec = if (reduced) tween(120) else spring(dampingRatio = 0.72f, stiffness = 380f),
+                )
+                controller.submit(value)
+            }
+        }
+
+        fun confirmOrEvaluate() {
+            failed = false
+            if (isComplete) {
+                val value = if (expression.isBlank()) BigDecimal.ZERO else result
+                value?.let {
+                    haptics?.perform(Feel.Confirm)
+                    commit(it.stripTrailingZeros().toPlainString())
+                }
+            } else {
+                val value = when (calculation) {
+                    is Calculation.Value -> calculation.value
+                    Calculation.Error -> null
+                    Calculation.Incomplete -> committableValue(expression)
+                }
+                if (value != null) {
+                    expression = value.stripTrailingZeros().toPlainString()
+                    caret = expression.length
+                } else {
+                    failed = true
+                    haptics?.perform(Feel.Reject)
+                }
+            }
+        }
+
+        LaunchedEffect(compactPx) {
+            height.snapTo(0f)
+            height.animateTo(compactPx, TalexMotion.SpatialDefault)
+        }
+
+        BackHandler { dismiss() }
+
+        val progress = (height.value / compactPx).coerceIn(0f, 1f)
+        val keyHeightPx = ((height.value - chromePx) / 5f).coerceIn(0f, maxKeyPx)
+        val keyHeight = with(density) { keyHeightPx.toDp() }
+        val displayFont = MaterialTheme.typography.displaySmall.fontSize * (1f + 0.18f * progress)
+
+        val dragState = rememberDraggableState { delta ->
+            scope.launch {
+                // Drag up grows the sheet, drag down collapses it.
+                val next = height.value - delta
+                val bounded = if (next > expandedPx) {
+                    expandedPx + (next - expandedPx) * 0.2f
+                } else {
+                    next
+                }
+                height.snapTo(bounded.coerceAtLeast(0f))
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.34f * progress))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { dismiss() },
+        )
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(with(density) { height.value.toDp() })
+                .frostedGlass(
+                    hazeState = hazeState,
+                    shape = panelShape,
+                    tint = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+                ),
+        ) {
+            Column(modifier = Modifier.fillMaxSize().padding(bottom = navBottom)) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = navBarBottom),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                        .height(HANDLE_AREA)
+                        .draggable(
+                            state = dragState,
+                            orientation = Orientation.Vertical,
+                            onDragStarted = { haptics?.perform(Feel.Press) },
+                            onDragStopped = { velocity ->
+                                val fling = with(density) { FLING_VELOCITY_DP.dp.toPx() }
+                                when {
+                                    velocity < -fling -> {
+                                        haptics?.perform(Feel.Rise)
+                                        animateHeightTo(expandedPx, velocity)
+                                    }
+
+                                    velocity > fling -> {
+                                        if (height.value <= compactPx * 1.1f) {
+                                            haptics?.perform(Feel.Fall)
+                                            dismiss(velocity)
+                                        } else {
+                                            haptics?.perform(Feel.Fall)
+                                            animateHeightTo(compactPx, velocity)
+                                        }
+                                    }
+
+                                    height.value < compactPx * 0.45f -> {
+                                        haptics?.perform(Feel.Fall)
+                                        dismiss(velocity)
+                                    }
+
+                                    height.value < (compactPx + expandedPx) / 2f -> {
+                                        haptics?.perform(Feel.Fall)
+                                        animateHeightTo(compactPx, velocity)
+                                    }
+
+                                    else -> {
+                                        haptics?.perform(Feel.Rise)
+                                        animateHeightTo(expandedPx, velocity)
+                                    }
+                                }
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(28.dp)
-                            .draggable(
-                                state = dragState,
-                                orientation = Orientation.Vertical,
-                                onDragStarted = {
-                                    totalDragPx = 0f
-                                    startKey = keyHeight
-                                    haptics?.perform(Feel.Press)
-                                },
-                                onDragStopped = { velocity ->
-                                    val fling = with(density) { FLING_VELOCITY_DP.dp.toPx() }
-                                    val closeThreshold = with(density) { 80.dp.toPx() }
-                                    when {
-                                        // A quick flick is decisive regardless of the
-                                        // small distance the finger travelled.
-                                        velocity < -fling -> {
-                                            haptics?.perform(Feel.Rise)
-                                            animateKeyTo(expandedKey, velocity)
-                                        }
-
-                                        velocity > fling -> {
-                                            haptics?.perform(Feel.Fall)
-                                            if (keyHeight <= compactKey + 1.dp) {
-                                                close(velocity)
-                                            } else {
-                                                animateKeyTo(compactKey, velocity)
-                                            }
-                                        }
-
-                                        // Slow release: settle by position.
-                                        keyHeight < compactKey * 0.5f -> {
-                                            haptics?.perform(Feel.Fall)
-                                            close(velocity)
-                                        }
-
-                                        panelOffset > closeThreshold -> {
-                                            haptics?.perform(Feel.Fall)
-                                            close(velocity)
-                                        }
-
-                                        keyHeight < (compactKey + expandedKey) / 2 -> {
-                                            haptics?.perform(Feel.Fall)
-                                            animateKeyTo(compactKey, velocity)
-                                        }
-
-                                        else -> {
-                                            haptics?.perform(Feel.Rise)
-                                            animateKeyTo(expandedKey, velocity)
-                                        }
-                                    }
-                                },
-                            ),
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .width(40.dp)
-                                .height(4.dp)
-                                .background(
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    shape = RoundedCornerShape(2.dp),
-                                ),
+                        AnimatedContent(
+                            targetState = progress > 0.6f,
+                            transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(90)) },
+                            label = "handleGlyph",
+                        ) { settled ->
+                            if (settled) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(18.dp)
+                                        .height(3.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.onPrimary),
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Filled.Add,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(HEADER_HEIGHT)
+                        .padding(horizontal = PANEL_HORIZONTAL)
+                        .offset(x = (shake.value * 12).dp),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.entry_amount_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    AnimatedContent(
+                        targetState = expression,
+                        transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(90)) },
+                        label = "expression",
+                    ) { text ->
+                        ExpressionField(
+                            expression = text,
+                            caret = caret.coerceIn(0, text.length),
+                            fontSize = displayFont,
+                            onTap = {
+                                caret = it
+                                haptics?.perform(Feel.Tick)
+                            },
                         )
                     }
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .offset(x = (shake.value * 12).dp)
-                            .padding(horizontal = horizontalPadding),
-                        horizontalAlignment = Alignment.End,
-                    ) {
-                        AnimatedContent(
-                            targetState = expression,
-                            transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(90)) },
-                            label = "expression",
-                        ) { text ->
-                            ExpressionField(
-                                expression = text,
-                                caret = caret.coerceIn(0, text.length),
-                                fontSize = displayFont,
-                                onTap = {
-                                    caret = it
-                                    haptics?.perform(Feel.Tick)
-                                },
-                            )
-                        }
-                        AnimatedContent(
-                            targetState = when {
-                                failed -> stringResource(R.string.calculator_error)
-                                !isComplete && result != null -> "= " + formatResult(result)
-                                else -> " "
+                    AnimatedContent(
+                        targetState = when {
+                            failed -> stringResource(R.string.calculator_error)
+                            !isComplete && result != null -> "= " + formatResult(result)
+                            else -> " "
+                        },
+                        transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(80)) },
+                        label = "result",
+                    ) { text ->
+                        Text(
+                            text = text,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (failed) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
                             },
-                            transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(80)) },
-                            label = "result",
-                        ) { text ->
-                            Text(
-                                text = text,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = if (failed) {
-                                    MaterialTheme.colorScheme.error
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                maxLines = 1,
-                                textAlign = TextAlign.End,
-                            )
-                        }
+                            maxLines = 1,
+                            textAlign = TextAlign.End,
+                        )
                     }
-                    Spacer(Modifier.height(6.dp))
+                }
 
-                    Column(modifier = Modifier.alpha(keyAlpha)) {
-                        CalcRow(gap) {
-                            CalcKey("AC", buttonWidth, keyHeight, accent = true) {
-                                press { expression = ""; caret = 0 }
-                            }
-                            CalcKey("( )", buttonWidth, keyHeight) { toggleParentheses() }
-                            CalcKey("%", buttonWidth, keyHeight) { insert("%") }
-                            CalcKey("÷", buttonWidth, keyHeight) { insert("/") }
+                Column(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    CalcRow(KEY_GAP) {
+                        CalcKey("AC", buttonWidth, keyHeight, accent = true) {
+                            press { expression = ""; caret = 0 }
                         }
-                        CalcRow(gap) {
-                            CalcKey("7", buttonWidth, keyHeight) { insert("7") }
-                            CalcKey("8", buttonWidth, keyHeight) { insert("8") }
-                            CalcKey("9", buttonWidth, keyHeight) { insert("9") }
-                            CalcKey("×", buttonWidth, keyHeight) { insert("*") }
-                        }
-                        CalcRow(gap) {
-                            CalcKey("4", buttonWidth, keyHeight) { insert("4") }
-                            CalcKey("5", buttonWidth, keyHeight) { insert("5") }
-                            CalcKey("6", buttonWidth, keyHeight) { insert("6") }
-                            CalcKey("−", buttonWidth, keyHeight) { insert("-") }
-                        }
-                        CalcRow(gap) {
-                            CalcKey("1", buttonWidth, keyHeight) { insert("1") }
-                            CalcKey("2", buttonWidth, keyHeight) { insert("2") }
-                            CalcKey("3", buttonWidth, keyHeight) { insert("3") }
-                            CalcKey("+", buttonWidth, keyHeight) { insert("+") }
-                        }
-                        CalcRow(gap) {
-                            CalcKey(",", buttonWidth, keyHeight) { insert(",") }
-                            CalcKey("0", buttonWidth, keyHeight) { insert("0") }
-                            CalcKey("⌫", buttonWidth, keyHeight) { backspace() }
-                            ConfirmKey(isComplete, buttonWidth, keyHeight) { confirmOrEvaluate() }
-                        }
+                        CalcKey("( )", buttonWidth, keyHeight) { toggleParentheses() }
+                        CalcKey("%", buttonWidth, keyHeight) { insert("%") }
+                        CalcKey("÷", buttonWidth, keyHeight) { insert("/") }
+                    }
+                    CalcRow(KEY_GAP) {
+                        CalcKey("7", buttonWidth, keyHeight) { insert("7") }
+                        CalcKey("8", buttonWidth, keyHeight) { insert("8") }
+                        CalcKey("9", buttonWidth, keyHeight) { insert("9") }
+                        CalcKey("×", buttonWidth, keyHeight) { insert("*") }
+                    }
+                    CalcRow(KEY_GAP) {
+                        CalcKey("4", buttonWidth, keyHeight) { insert("4") }
+                        CalcKey("5", buttonWidth, keyHeight) { insert("5") }
+                        CalcKey("6", buttonWidth, keyHeight) { insert("6") }
+                        CalcKey("−", buttonWidth, keyHeight) { insert("-") }
+                    }
+                    CalcRow(KEY_GAP) {
+                        CalcKey("1", buttonWidth, keyHeight) { insert("1") }
+                        CalcKey("2", buttonWidth, keyHeight) { insert("2") }
+                        CalcKey("3", buttonWidth, keyHeight) { insert("3") }
+                        CalcKey("+", buttonWidth, keyHeight) { insert("+") }
+                    }
+                    CalcRow(KEY_GAP) {
+                        CalcKey(",", buttonWidth, keyHeight) { insert(",") }
+                        CalcKey("0", buttonWidth, keyHeight) { insert("0") }
+                        CalcKey("⌫", buttonWidth, keyHeight) { backspace() }
+                        ConfirmKey(isComplete, buttonWidth, keyHeight) { confirmOrEvaluate() }
                     }
                 }
             }
@@ -586,9 +598,13 @@ private fun ExpressionField(
         contentAlignment = Alignment.CenterEnd,
     ) {
         Text(
-            text = displayExpression(expression),
+            text = if (expression.isEmpty()) "0" else displayExpression(expression),
             style = MaterialTheme.typography.displaySmall.copy(fontSize = fontSize),
-            color = MaterialTheme.colorScheme.onSurface,
+            color = if (expression.isEmpty()) {
+                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
             maxLines = 1,
             minLines = 1,
             textAlign = TextAlign.End,

@@ -116,7 +116,7 @@ fun HeroAmountCard(
     isError: Boolean = false,
     enabled: Boolean = true,
 ) {
-    var open by remember { mutableStateOf(false) }
+    val controller = LocalCalculatorController.current
     val haptics = LocalTalexHaptics.current
     Column(
         modifier = modifier
@@ -132,9 +132,9 @@ fun HeroAmountCard(
                 },
                 shape = RoundedCornerShape(24.dp),
             )
-            .clickable(enabled = enabled) {
+            .clickable(enabled = enabled && controller != null) {
                 haptics?.perform(Feel.Tap)
-                open = true
+                controller?.open(value, onValueChange)
             }
             .padding(20.dp),
     ) {
@@ -165,16 +165,6 @@ fun HeroAmountCard(
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             )
         }
-    }
-    if (open) {
-        CalculatorSheet(
-            initial = value,
-            onDismiss = { open = false },
-            onResult = {
-                onValueChange(it)
-                open = false
-            },
-        )
     }
 }
 
