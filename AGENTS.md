@@ -12,8 +12,8 @@ schema are implemented.
 - Phases 0-6 are complete (0.6.2). Phase 7 (expressive design and accessibility)
   is implemented: theme, fonts, haptics and blur, the floating dock, the Settings
   hub, the Overview dashboard, the entry form and calculator, the expressive
-  secondary screens and Setup/Unlock, and the accessibility pass. 0.7.0 is
-  prepared; publication follows the device smoke test.
+  secondary screens and Setup/Unlock, and the accessibility pass. 0.7.0 was
+  released on 2026-12-01.
 - One `:app` module: Kotlin 2.2.20, Compose, Room 2.8.5 over SQLCipher 4.20.0,
   Argon2id via `argon2kt`, Hilt. Versions live in `gradle/libs.versions.toml`.
 - Schema v5 includes accounts, entries, categories, tags, settings, transfers,
