@@ -3,10 +3,9 @@
 Read this when you are making a structural decision, adding a module, or
 defining a boundary between UI, domain and storage.
 
-**Status:** partially implemented. Phase 1 builds the single-module Android
-skeleton with the layers below; the Phase 1 vertical slice proves the storage and
-authentication path. Exact versions live in
-[development.md](development.md).
+**Status:** implemented through Phase 6. The single-module Android app follows
+the layers below; Phase 7 changes the UI shell and components, not the
+architecture. Exact versions live in [development.md](development.md).
 
 ## Drivers
 
@@ -16,7 +15,7 @@ authentication path. Exact versions live in
 - Testable business rules independent of Android frameworks.
 - Incremental delivery: a small working core before broad feature coverage.
 
-## Proposed shape
+## Shape
 
 A single Android application organized by feature and split into three logical
 layers:
@@ -67,14 +66,14 @@ Start with a single `:app` Gradle module and enforce package boundaries by
 convention. Extract Gradle modules only when a boundary is stable and the build
 cost justifies it (ADR-0014).
 
-Package groups under `io.github.flassuu.talex`, implemented in Phase 1:
+Package groups under `io.github.flassuu.talex`:
 
 ```text
-core/        money, UUIDv7 identifiers, result types
-data/        Room database, repositories, SQLCipher, Argon2id, session
-domain/      models, use cases, repository interfaces
-feature/     one package per user-facing capability (setup, unlock, accounts, home)
-ui/          theme, shared Compose components, navigation
+core/        money, UUIDv7 identifiers, result types, security and locale helpers
+data/        Room database, repositories, SQLCipher, Argon2id, session, preferences
+domain/      models, use cases, repository interfaces, insight rules
+feature/     one package per user-facing capability
+ui/          theme, shared components, navigation, motion, haptics
 ```
 
 The `domain` package imports no Android framework types.

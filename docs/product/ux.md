@@ -494,7 +494,7 @@ view:
 
 ## 9. Accessibility and Adaptive Layout Requirements
 
-Accessibility is a release requirement (Phase 7.2):
+Accessibility is a release requirement (Phase 7.7):
 
 1. **Touch targets:** every interactive control has a minimum hit target of
    `48.dp × 48.dp` (`Modifier.minimumInteractiveComponentSize()`).

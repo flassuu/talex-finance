@@ -4,11 +4,11 @@ Talex is a privacy-first personal finance application for Android. It keeps
 accounts, income and expenses, budgets, savings goals, assets and liabilities,
 and analytics in one local app, without mandatory accounts or external servers.
 
-> **Status:** early development. Version 0.6.2 polishes daily entry with a
-> draggable calculator for every amount, refunds linked to the original expense,
-> an inline transfer form and a top-bar save, on top of the insight layer,
-> capital roles and risk, analytics, portability and the scheduled exchange-rate
-> refresh.
+> **Status:** in development. Phase 7 rebuilds the interface around Material 3
+> Expressive: a frosted floating dock, selectable themes and fonts, semantic
+> haptics, a redesigned capital dashboard, and a spring-driven entry form and
+> calculator. Version 0.6.2 is the current release; 0.7.0 follows when the
+> remaining screens and the accessibility pass are complete.
 
 ## What it does
 

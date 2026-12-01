@@ -682,12 +682,13 @@ accessibility compliance, governed by the written specification in
 [product/ux.md](product/ux.md) and
 [ADR-0039](decisions/0039-expressive-design-system.md).
 
-**Status:** in progress (2026-11-29). 7.1 design tokens, theme engine, fonts,
+**Status:** in progress (2026-12-01). 7.1 design tokens, theme engine, fonts,
 haptics and frosted blur, 7.2 the two-island floating dock (final five-block
 layout with a screen-centred `+` and shared pill/FAB width), 7.3 the shared
 primitives plus the Settings / Appearance restructuring, 7.4 the Overview
 capital dashboard, and 7.5 the entry form and spring calculator are implemented;
-ADR-0039 is accepted and ADR-0040 replaces its font choice. 7.6–7.7 remain.
+ADR-0039 is accepted and ADR-0040 replaces its font choice. 7.6–7.7 remain, then
+0.7.0.
 
 ### 7.1 Design tokens, theme engine, fonts and haptics (`ui/theme`, `ui/haptics`)
 
@@ -902,7 +903,8 @@ and web or desktop clients.
 
 ## Critical path
 
-1. **Phases 0-6 are complete (0.6.2).** Phase 7 is next.
+1. **Phases 0-6 are complete (0.6.2).** Phase 7 is in progress: 7.1-7.5 are
+   implemented and 7.6-7.7 are next.
 2. **Phase 1 proves** encryption, portability, the design shell and the vertical
    slice.
 3. **Phase 2 builds** the ledger and the cash-side capital view.

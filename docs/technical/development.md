@@ -3,8 +3,8 @@
 Read this when you write code, tests, commits or documentation in this
 repository.
 
-**Status:** partially established. Language and documentation rules are binding;
-tooling and code style will be confirmed when the Android project is created.
+**Status:** established. Language, layout, code, git and testing rules are
+binding; versions are pinned in `gradle/libs.versions.toml`.
 
 ## Language
 
@@ -44,11 +44,13 @@ under `io.github.flassuu.talex`, preserving the boundaries in
 
 ```text
 app/src/main/java/io/github/flassuu/talex/
-  core/       money, identifiers, result types
-  data/       database, repositories, encryption, session
-  domain/     models, use cases, repository interfaces
-  feature/    setup, unlock, accounts, home
-  ui/         theme, components, navigation
+  core/       money, identifiers, result types, security and locale helpers
+  data/       database, repositories, encryption, session, preferences
+  domain/     models, use cases, repository interfaces, insight rules
+  feature/    one package per capability: setup, unlock, overview, entries,
+              accounts, budgets, goals, assets, analytics, recurring, reports,
+              settings, categories, tags, rates
+  ui/         theme, components, navigation, motion, haptics
 gradle/       version catalog and wrapper
 docs/         Documentation
 ```
@@ -79,20 +81,17 @@ Do not create empty Gradle modules in advance. See Q-017.
 
 ## Testing
 
-Tests are intentionally deferred past the first Phase 1 build; the intended split
-remains:
-
 | Level | Focus |
 |---|---|
-| Unit | Domain rules, money and date calculations, use cases |
+| Unit | Domain rules, money and date calculations, use cases, formatting |
 | Integration | Repository behavior, migrations, import/export validation |
 | UI | Critical Compose flows |
 | Security | Encryption, key handling, authentication gating |
 
-Verified commands are in `AGENTS.md`. Phase 1 covers unit tests for money,
-identifiers, formatting and account validation, plus instrumentation tests for
-opening the encrypted database, rejecting a wrong key, Argon2id determinism and
-the opening entry.
+Unit tests cover the domain and data rules; migration tests cover each schema
+step. Compose flows and the encrypted-database path are checked with
+instrumentation tests on a physical device. Verified commands are in
+`AGENTS.md`.
 
 ## Documentation
 

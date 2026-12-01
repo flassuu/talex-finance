@@ -9,9 +9,11 @@ schema are implemented.
 
 ## Current state
 
-- Phases 0-5 complete (version 0.5.0); Phase 6 (insights and capital depth) is
-  complete in 0.6.1, and 0.6.2 polishes daily entry: a draggable calculator,
-  refunds, an inline transfer form and a top-bar save.
+- Phases 0-6 are complete (0.6.2). Phase 7 (expressive design and accessibility)
+  is in progress: 7.1 theme, fonts, haptics and blur, 7.2 the floating dock,
+  7.3 shared primitives and the Settings hub, 7.4 the Overview dashboard and
+  7.5 the entry form and spring calculator are implemented; 7.6 the remaining
+  screens and 7.7 accessibility come next, then 0.7.0.
 - One `:app` module: Kotlin 2.2.20, Compose, Room 2.8.5 over SQLCipher 4.20.0,
   Argon2id via `argon2kt`, Hilt. Versions live in `gradle/libs.versions.toml`.
 - Schema v5 includes accounts, entries, categories, tags, settings, transfers,

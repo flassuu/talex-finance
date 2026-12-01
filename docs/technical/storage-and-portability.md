@@ -4,9 +4,10 @@ Read this when you are designing key handling, the storage location,
 backup/restore, or export and import. This document records the intended storage
 model; it is not an implementation.
 
-**Status:** accepted direction. Phase 1 implements the sidecar and Argon2id
-parameters; the passphrase change and the lock policy are implemented
-(ADR-0029, ADR-0030). Export/import details are still to come.
+**Status:** accepted direction; implemented through Phase 6. The sidecar,
+Argon2id parameters, passphrase change, lock policy, encrypted `.talex` snapshot
+and CSV import/export are in place (ADR-0019, ADR-0027, ADR-0028, ADR-0029,
+ADR-0030).
 
 ## The model
 
@@ -65,7 +66,7 @@ The passphrase policy and the exact Argon2id parameters are set during
 implementation and recorded in the storage format so future changes can rekey
 existing files.
 
-## Phase 1 implementation
+## Implementation
 
 The encrypted database is a SQLCipher file opened by Room. The Argon2id header
 (salt and cost parameters) lives in a plaintext sidecar, `talex.db.meta`, next to
