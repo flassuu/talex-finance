@@ -10,26 +10,26 @@ All notable changes to Talex are documented here. The format follows
 
 ### Added
 
-- Material 3 Expressive theme foundation: theme mode, dynamic color, six seed palettes, AMOLED, Outfit / Jakarta / Manrope / System fonts with tabular numerals, frosted blur, spring motion and semantic haptics.
-- A floating dock with a screen-centred quick-add button, configurable slots, drag-to-select and a shared-width overflow FAB with a drop-up speed-dial (tap or hold-and-slide).
-- `TalexTopBar` / `TalexLargeTopBar` and the segmented Settings hub with dedicated Appearance, Navigation, Currency, Security, Insights, Backup, Language and About screens.
-- The Overview capital dashboard: interactive Net Worth hero with a scrubable 30-day sparkline, Works / Idle / Lost tiles, role/risk profile with the 80/20 marker, cash-flow tiles, top categories and advice.
-- The entry form and spring calculator: connected type bar, Hero Amount card, tonal bottom-sheet pickers, velocity-seeded calculator springs and haptic key feedback.
-- Expressive Setup and Unlock flows with a segmented wizard progress indicator, rejection shake, semantic haptics and safe-area padding.
-- Date-grouped transaction stacks with daily net totals and tonal type tiles.
-- Type-grouped accounts, a large balance hero with action pills, and segmented Assets, Budgets, Goals, Analytics, Reports and Recurring screens.
-- Animated thick progress bars and display-size chart summary headers.
-- TalkBack summaries for Canvas charts, masked amount labels, and tab/button roles on the dock and overflow FAB.
+- A new Material 3 Expressive design with six color palettes, a pure black theme, frosted blur and four font choices.
+- A floating bottom dock with a centred add button, configurable screens and an overflow menu that opens by tap or hold-and-slide.
+- A redesigned capital dashboard with an interactive net-worth trend, works/idle/lost tiles and a role and risk breakdown.
+- A faster entry form with a large amount card, bottom-sheet pickers and a spring-driven calculator.
+- A redesigned welcome wizard and unlock screen with step progress, haptic feedback and a rejection shake.
+- Transactions grouped by day with a daily total and clear type icons.
+- Accounts grouped by type, with a large balance header and quick actions on the account screen.
+- Budgets, goals, reports and recurring payments now share the same segmented layout and animated progress bars.
+- Screen readers announce masked amounts and chart summaries, and the dock works without drag gestures.
 
 ### Changed
 
-- Long dock labels wrap only at word boundaries; a single word that does not fit is ellipsized.
+- The dock shows a full label only for the active screen and wraps long words.
 - The calculator settles with springs and shakes on invalid input.
-- Hero amounts auto-size instead of clipping at large font scales.
+- Large amounts shrink to fit instead of being cut off at large font sizes.
 
 ### Fixed
 
-- The dock no longer leaves a background plate when it hides, the overflow menu keeps every item on screen, and the FAB matches the pill height.
+- The dock no longer leaves a background plate when it hides, and the overflow menu stays on screen.
+- The floating add button now matches the dock height.
 
 ## [0.6.2] - 2026-11-26
 

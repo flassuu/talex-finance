@@ -1,14 +1,12 @@
 # Talex
 
+A private, offline-first personal finance app for Android.
+
 Talex is a privacy-first personal finance application for Android. It keeps
 accounts, income and expenses, budgets, savings goals, assets and liabilities,
 and analytics in one local app, without mandatory accounts or external servers.
 
-> **Status:** in development. Phase 7 is implemented: a Material 3 Expressive
-> interface with a frosted floating dock, selectable themes and fonts, semantic
-> haptics, a redesigned capital dashboard, a spring-driven entry form and
-> calculator, and an accessibility pass. Version 0.6.2 is the latest published
-> release; 0.7.0 is prepared and awaiting the device smoke test.
+> **Status:** active development. Version 0.7.0 is the current release.
 
 ## What it does
 
@@ -47,6 +45,7 @@ JDK 21 is required; Gradle 8.14 does not run on the newer system JDK.
 
 ```bash
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew :app:assembleDebug
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew :app:assembleRelease
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew :app:testDebugUnitTest
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew :app:lintDebug
