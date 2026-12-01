@@ -1,28 +1,40 @@
 package io.github.flassuu.talex.feature.accounts
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.RequestQuote
+import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -31,6 +43,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,9 +53,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -51,6 +66,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.core.money.CurrencyCode
+import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.money.MoneyFormat
 import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
@@ -60,11 +76,14 @@ import io.github.flassuu.talex.domain.repository.AccountRepository
 import io.github.flassuu.talex.domain.repository.SettingsRepository
 import io.github.flassuu.talex.domain.usecase.CreateAccountInput
 import io.github.flassuu.talex.domain.usecase.CreateAccountUseCase
+import io.github.flassuu.talex.ui.component.EmptyStateCard
 import io.github.flassuu.talex.ui.component.TalexScreen
-import io.github.flassuu.talex.ui.component.dockContentPadding
+import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
 import io.github.flassuu.talex.ui.component.accountTypeLabel
+import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.errorMessage
 import io.github.flassuu.talex.ui.component.formatMoney
+import io.github.flassuu.talex.ui.component.segmentShape
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -209,31 +228,43 @@ fun AccountsScreen(
         },
     ) { padding ->
         if (visibleAccounts.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(padding).padding(32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+            Box(
+                modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = stringResource(R.string.accounts_empty),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.accounts_empty_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
+                EmptyStateCard(
+                    icon = Icons.Rounded.AccountBalanceWallet,
+                    title = stringResource(R.string.accounts_empty),
+                    message = stringResource(R.string.accounts_empty_hint),
+                    actionLabel = stringResource(R.string.add_account),
+                    onAction = viewModel::openCreate,
                 )
             }
         } else {
+            val grouped = visibleAccounts
+                .groupBy { it.type }
+                .toList()
+                .sortedBy { it.first.ordinal }
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = dockContentPadding(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = dockContentPadding(vertical = 8.dp),
             ) {
-                items(visibleAccounts, key = { it.id }) { account ->
-                    AccountCard(account = account, onClick = { onOpenAccount(account.id) })
+                grouped.forEach { (type, accounts) ->
+                    item(key = "header-$type") {
+                        AccountGroupHeader(type = type, accounts = accounts)
+                    }
+                    item(key = "group-$type") {
+                        TalexSegmentedGroup {
+                            accounts.forEachIndexed { index, account ->
+                                AccountRow(
+                                    account = account,
+                                    index = index,
+                                    count = accounts.size,
+                                    onClick = { onOpenAccount(account.id) },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -254,29 +285,105 @@ fun AccountsScreen(
 }
 
 @Composable
-private fun AccountCard(account: Account, onClick: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+private fun AccountGroupHeader(type: AccountType, accounts: List<Account>) {
+    val currencies = accounts.map { it.balance.currency }.distinct()
+    val subtotal = if (currencies.size == 1) {
+        accounts.fold(Money.zero(currencies.first())) { total, account -> total + account.balance }
+    } else {
+        null
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = accountTypeLabel(type),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        if (subtotal != null) {
+            Text(
+                text = formatMoney(subtotal),
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                color = if (subtotal.isNegative) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun AccountRow(
+    account: Account,
+    index: Int,
+    count: Int,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val icon = when (account.type) {
+        AccountType.CHECKING -> Icons.Rounded.AccountBalance
+        AccountType.SAVINGS -> Icons.Rounded.Savings
+        AccountType.CASH -> Icons.Rounded.Payments
+        AccountType.CREDIT_CARD -> Icons.Rounded.CreditCard
+        AccountType.INVESTMENT -> Icons.Rounded.TrendingUp
+        AccountType.LOAN -> Icons.Rounded.RequestQuote
+        AccountType.PROPERTY -> Icons.Rounded.Home
+        AccountType.VEHICLE -> Icons.Rounded.DirectionsCar
+        AccountType.ASSET -> Icons.Rounded.Category
+        AccountType.OTHER -> Icons.Rounded.MoreHoriz
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = segmentShape(index, count),
+        color = scheme.surfaceContainer,
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (account.archived) scheme.surfaceContainerHighest else scheme.secondaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (account.archived) scheme.onSurfaceVariant else scheme.onSecondaryContainer,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(account.name, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = account.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(
                     text = accountTypeLabel(account.type) +
                         if (account.archived) " · " + stringResource(R.string.account_archived_label) else "",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Text(
                 text = formatMoney(account.balance),
-                style = MaterialTheme.typography.titleMedium,
-                color = if (account.balance.isNegative) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                color = if (account.balance.isNegative) scheme.error else scheme.onSurface,
+                maxLines = 1,
             )
         }
     }

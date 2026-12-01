@@ -1,5 +1,6 @@
 package io.github.flassuu.talex.feature.accounts
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,6 +12,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -20,15 +24,17 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -377,37 +383,65 @@ fun AccountDetailScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
                         Text(
                             text = stringResource(R.string.balance_label),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(6.dp))
                         Text(
                             text = formatMoney(account.balance),
-                            style = MaterialTheme.typography.headlineMedium,
+                            style = MaterialTheme.typography.displaySmall,
                             color = if (account.balance.isNegative) {
                                 MaterialTheme.colorScheme.error
                             } else {
                                 MaterialTheme.colorScheme.onSurface
                             },
+                            maxLines = 1,
                         )
-                        Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AssistChip(
-                                onClick = {},
-                                label = { Text(accountTypeLabel(account.type)) },
-                            )
-                            AssistChip(
-                                onClick = {},
-                                label = { Text(account.currency.value) },
-                            )
-                            if (account.archived) {
-                                AssistChip(
-                                    onClick = {},
-                                    label = { Text(stringResource(R.string.account_archived_label)) },
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = accountTypeLabel(account.type) + " · " + account.currency.value +
+                                if (account.archived) " · " + stringResource(R.string.account_archived_label) else "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            FilledTonalButton(
+                                onClick = viewModel::startEdit,
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                            ) {
+                                Text(stringResource(R.string.edit_action))
+                            }
+                            if (!account.type.isValuationBased) {
+                                OutlinedButton(
+                                    onClick = viewModel::openAdjust,
+                                    shape = CircleShape,
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                ) {
+                                    Text(stringResource(R.string.adjust_balance))
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = { viewModel.setArchived(!account.archived) },
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                            ) {
+                                Text(
+                                    stringResource(
+                                        if (account.archived) R.string.unarchive_account else R.string.archive_account,
+                                    ),
                                 )
                             }
                         }
