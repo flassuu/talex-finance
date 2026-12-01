@@ -1,7 +1,9 @@
 package io.github.flassuu.talex.feature.goals
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,15 +13,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
@@ -32,6 +35,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -42,7 +46,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -60,10 +66,13 @@ import io.github.flassuu.talex.domain.model.Goal
 import io.github.flassuu.talex.domain.model.GoalInput
 import io.github.flassuu.talex.domain.repository.GoalRepository
 import io.github.flassuu.talex.domain.repository.SettingsRepository
+import io.github.flassuu.talex.ui.component.EmptyStateCard
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.errorMessage
 import io.github.flassuu.talex.ui.component.formatMoney
+import io.github.flassuu.talex.ui.component.segmentShape
+import io.github.flassuu.talex.ui.motion.TalexMotion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -73,6 +82,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.math.RoundingMode
+import kotlin.math.roundToInt
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -189,31 +199,29 @@ fun GoalsScreen(
         },
     ) { padding ->
         if (state.goals.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(padding).padding(32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+            Box(
+                modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = stringResource(R.string.goals_empty),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.goals_empty_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                EmptyStateCard(
+                    icon = Icons.Rounded.Flag,
+                    title = stringResource(R.string.goals_empty),
+                    message = stringResource(R.string.goals_empty_hint),
+                    actionLabel = stringResource(R.string.add_goal),
+                    onAction = viewModel::openCreate,
                 )
             }
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = dockContentPadding(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = dockContentPadding(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                items(state.goals, key = { it.id }) { goal ->
+                itemsIndexed(state.goals, key = { _, goal -> goal.id }) { index, goal ->
                     GoalCard(
                         goal = goal,
+                        index = index,
+                        count = state.goals.size,
                         onOpen = { onOpenGoal(goal.id) },
                         onEdit = { viewModel.openEdit(goal) },
                         onDelete = { viewModel.delete(goal) },
@@ -239,6 +247,8 @@ fun GoalsScreen(
 @Composable
 private fun GoalCard(
     goal: Goal,
+    index: Int,
+    count: Int,
     onOpen: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -250,16 +260,30 @@ private fun GoalCard(
     } else {
         0f
     }
+    val animatedFraction by animateFloatAsState(
+        targetValue = fraction,
+        animationSpec = TalexMotion.SpatialDefault,
+        label = "goalProgress",
+    )
 
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = segmentShape(index, count),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
         Column(
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(16.dp),
+            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen).padding(16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = goal.name,
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "${(fraction * 100).roundToInt()}%",
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(
@@ -284,19 +308,21 @@ private fun GoalCard(
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             LinearProgressIndicator(
-                progress = { fraction },
-                modifier = Modifier.fillMaxWidth(),
+                progress = { animatedFraction },
+                modifier = Modifier.fillMaxWidth().height(12.dp).clip(CircleShape),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
                 text = stringResource(
                     R.string.goal_progress,
                     formatMoney(goal.currentAmount),
                     formatMoney(goal.targetAmount),
                 ),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
             )
             goal.targetDate?.let { date ->
                 Text(

@@ -1,5 +1,6 @@
 package io.github.flassuu.talex.feature.budgets
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,15 +12,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -28,6 +30,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,12 +65,15 @@ import io.github.flassuu.talex.domain.repository.EntryRepository
 import io.github.flassuu.talex.domain.repository.RateRepository
 import io.github.flassuu.talex.domain.repository.SettingsRepository
 import io.github.flassuu.talex.feature.analytics.AnalyticsPeriod
+import io.github.flassuu.talex.ui.component.EmptyStateCard
 import io.github.flassuu.talex.ui.component.PeriodSelector
-import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.categoryDisplayName
+import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.errorMessage
 import io.github.flassuu.talex.ui.component.formatMoney
+import io.github.flassuu.talex.ui.component.segmentShape
+import io.github.flassuu.talex.ui.motion.TalexMotion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -241,33 +248,31 @@ fun BudgetsScreen(viewModel: BudgetsViewModel = hiltViewModel()) {
                 modifier = Modifier.padding(horizontal = 8.dp),
             )
             if (state.statuses.isEmpty()) {
-                Column(
-                    modifier = Modifier.weight(1f).fillMaxWidth().padding(32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                Box(
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = stringResource(R.string.budgets_empty),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(R.string.budgets_empty_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    EmptyStateCard(
+                        icon = Icons.Rounded.Savings,
+                        title = stringResource(R.string.budgets_empty),
+                        message = stringResource(R.string.budgets_empty_hint),
+                        actionLabel = if (editable) stringResource(R.string.add_budget) else null,
+                        onAction = if (editable) viewModel::openCreate else null,
                     )
                 }
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = dockContentPadding(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = dockContentPadding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    items(state.statuses, key = { it.budget.id }) { status ->
+                    itemsIndexed(state.statuses, key = { _, status -> status.budget.id }) { index, status ->
                         BudgetCard(
                             status = status,
                             category = categoryById[status.budget.categoryId],
                             editable = editable,
+                            index = index,
+                            count = state.statuses.size,
                             onEdit = { viewModel.openEdit(status) },
                             onRemove = { viewModel.remove(status) },
                         )
@@ -295,14 +300,30 @@ private fun BudgetCard(
     status: BudgetStatus,
     category: Category?,
     editable: Boolean,
+    index: Int,
+    count: Int,
     onEdit: () -> Unit,
     onRemove: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val title = category?.let { categoryDisplayName(it) } ?: status.budget.categoryId
-    val fraction = (status.percent.toFloat()).coerceIn(0f, 1f)
+    val targetFraction = (status.percent.toFloat()).coerceIn(0f, 1f)
+    val fraction by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = TalexMotion.SpatialDefault,
+        label = "budgetProgress",
+    )
+    val barColor = if (status.overBudget) {
+        MaterialTheme.colorScheme.error
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
 
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = segmentShape(index, count),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -335,35 +356,43 @@ private fun BudgetCard(
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             LinearProgressIndicator(
                 progress = { fraction },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(12.dp).clip(CircleShape),
+                color = barColor,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             )
-            Spacer(Modifier.height(8.dp))
-            Row(modifier = Modifier.fillMaxWidth()) {
+            Spacer(Modifier.height(10.dp))
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = stringResource(
                         R.string.budget_spent_of,
                         formatMoney(status.spent),
                         formatMoney(status.limit),
                     ),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                     modifier = Modifier.weight(1f),
                 )
-                Text(
-                    text = if (status.overBudget) {
-                        stringResource(R.string.budget_over, formatMoney(status.remaining.abs()))
-                    } else {
-                        stringResource(R.string.budget_remaining, formatMoney(status.remaining))
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (status.overBudget) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
+                if (status.overBudget) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.errorContainer,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.budget_over, formatMoney(status.remaining.abs())),
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                } else {
+                    Text(
+                        text = stringResource(R.string.budget_remaining, formatMoney(status.remaining)),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             if (status.incomplete) {
                 Spacer(Modifier.height(4.dp))
