@@ -73,6 +73,7 @@ import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.categoryDisplayName
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.entryTypeLabel
+import io.github.flassuu.talex.ui.component.amountSemantics
 import io.github.flassuu.talex.ui.component.formatMoney
 import io.github.flassuu.talex.ui.component.segmentShape
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -484,6 +485,7 @@ private fun TransactionRow(
                 style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                 color = amountColor,
                 maxLines = 1,
+                modifier = Modifier.amountSemantics(),
             )
             if (onClick != null) {
                 Icon(

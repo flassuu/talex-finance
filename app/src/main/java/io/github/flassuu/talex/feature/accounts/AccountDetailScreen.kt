@@ -1,5 +1,8 @@
 package io.github.flassuu.talex.feature.accounts
 
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.sp
+
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -78,6 +81,7 @@ import io.github.flassuu.talex.ui.component.accountTypeLabel
 import io.github.flassuu.talex.ui.component.capitalRoleLabel
 import io.github.flassuu.talex.ui.component.entryTypeLabel
 import io.github.flassuu.talex.ui.component.errorMessage
+import io.github.flassuu.talex.ui.component.amountSemantics
 import io.github.flassuu.talex.ui.component.formatMoney
 import io.github.flassuu.talex.ui.component.riskTierLabel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -404,6 +408,12 @@ fun AccountDetailScreen(
                                 MaterialTheme.colorScheme.onSurface
                             },
                             maxLines = 1,
+                            modifier = Modifier.amountSemantics(),
+                            autoSize = TextAutoSize.StepBased(
+                                minFontSize = 22.sp,
+                                maxFontSize = 36.sp,
+                                stepSize = 1.sp,
+                            ),
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(

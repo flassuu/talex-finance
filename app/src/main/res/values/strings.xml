@@ -585,4 +585,10 @@
     <!-- Accessibility -->
     <string name="cd_add">Add</string>
     <string name="cd_more">More</string>
+    <string name="cd_amount_hidden">Amount hidden</string>
+    <string name="cd_chart_hidden">Chart hidden</string>
+    <string name="cd_chart_income_expenses">Income and expenses chart. Income %1$s, expenses %2$s.</string>
+    <string name="cd_chart_cash_flow">Cash flow chart. Total %1$s.</string>
+    <string name="cd_chart_net_worth">Net worth chart. Latest %1$s.</string>
+    <string name="cd_chart_sparkline">Net worth over the last %1$d days. Latest %2$s.</string>
 </resources>

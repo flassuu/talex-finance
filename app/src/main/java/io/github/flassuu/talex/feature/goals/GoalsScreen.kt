@@ -70,6 +70,7 @@ import io.github.flassuu.talex.ui.component.EmptyStateCard
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.errorMessage
+import io.github.flassuu.talex.ui.component.amountSemantics
 import io.github.flassuu.talex.ui.component.formatMoney
 import io.github.flassuu.talex.ui.component.segmentShape
 import io.github.flassuu.talex.ui.motion.TalexMotion
@@ -323,6 +324,7 @@ private fun GoalCard(
                     formatMoney(goal.targetAmount),
                 ),
                 style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                modifier = Modifier.amountSemantics(),
             )
             goal.targetDate?.let { date ->
                 Text(

@@ -1,5 +1,8 @@
 package io.github.flassuu.talex.feature.reports
 
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.sp
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -59,6 +62,7 @@ import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.TalexSegmentedPicker
 import io.github.flassuu.talex.ui.component.categoryDisplayName
 import io.github.flassuu.talex.ui.component.dockContentPadding
+import io.github.flassuu.talex.ui.component.amountSemantics
 import io.github.flassuu.talex.ui.component.formatMoney
 import io.github.flassuu.talex.ui.component.segmentShape
 import io.github.flassuu.talex.ui.motion.TalexMotion
@@ -311,6 +315,12 @@ fun CategoryReportsScreen(viewModel: CategoryReportsViewModel = hiltViewModel())
                                     text = formatMoney(detail.total),
                                     style = MaterialTheme.typography.displaySmall,
                                     maxLines = 1,
+                                    modifier = Modifier.amountSemantics(),
+                                    autoSize = TextAutoSize.StepBased(
+                                        minFontSize = 22.sp,
+                                        maxFontSize = 36.sp,
+                                        stepSize = 1.sp,
+                                    ),
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(

@@ -2,6 +2,11 @@ package io.github.flassuu.talex.ui.component
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.github.flassuu.talex.R
 import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.money.MoneyFormat
 
@@ -18,3 +23,14 @@ val LocalAmountsHidden = staticCompositionLocalOf { false }
 @Composable
 fun formatMoney(money: Money): String =
     if (LocalAmountsHidden.current) HIDDEN_AMOUNT else MoneyFormat.format(money)
+
+/**
+ * Replaces the spoken text of a money label with "Amount hidden" while privacy
+ * is on, so TalkBack never reads a masked balance as digits.
+ */
+@Composable
+fun Modifier.amountSemantics(): Modifier {
+    if (!LocalAmountsHidden.current) return this
+    val label = stringResource(R.string.cd_amount_hidden)
+    return semantics { contentDescription = label }
+}

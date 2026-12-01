@@ -1,5 +1,8 @@
 package io.github.flassuu.talex.feature.assets
 
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.sp
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,6 +71,7 @@ import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
 import io.github.flassuu.talex.ui.component.accountTypeLabel
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.errorMessage
+import io.github.flassuu.talex.ui.component.amountSemantics
 import io.github.flassuu.talex.ui.component.formatMoney
 import io.github.flassuu.talex.ui.component.segmentShape
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -226,6 +230,12 @@ fun AssetsScreen(
                                 MaterialTheme.colorScheme.onSurface
                             },
                             maxLines = 1,
+                            modifier = Modifier.amountSemantics(),
+                            autoSize = TextAutoSize.StepBased(
+                                minFontSize = 22.sp,
+                                maxFontSize = 36.sp,
+                                stepSize = 1.sp,
+                            ),
                         )
                     }
                 }

@@ -1,5 +1,8 @@
 package io.github.flassuu.talex.ui.component
 
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.sp
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -208,6 +211,12 @@ fun MetricTile(
             color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.amountSemantics(),
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = 14.sp,
+                maxFontSize = 24.sp,
+                stepSize = 1.sp,
+            ),
         )
         if (hint != null) {
             Text(

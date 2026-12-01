@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -54,6 +55,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -80,6 +82,7 @@ import io.github.flassuu.talex.ui.component.categoryDisplayName
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.entryTypeLabel
 import io.github.flassuu.talex.ui.component.errorMessage
+import io.github.flassuu.talex.ui.component.amountSemantics
 import io.github.flassuu.talex.ui.component.formatMoney
 import io.github.flassuu.talex.ui.component.segmentShape
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -333,6 +336,12 @@ fun RecurringScreen(viewModel: RecurringViewModel = hiltViewModel()) {
                                     style = MaterialTheme.typography.headlineSmall,
                                     color = MaterialTheme.colorScheme.error,
                                     maxLines = 1,
+                                    modifier = Modifier.amountSemantics(),
+                                    autoSize = TextAutoSize.StepBased(
+                                        minFontSize = 14.sp,
+                                        maxFontSize = 24.sp,
+                                        stepSize = 1.sp,
+                                    ),
                                 )
                             }
                             state.activeIncomeTotals.forEach { total ->
@@ -343,6 +352,12 @@ fun RecurringScreen(viewModel: RecurringViewModel = hiltViewModel()) {
                                     style = MaterialTheme.typography.headlineSmall,
                                     color = MaterialTheme.colorScheme.primary,
                                     maxLines = 1,
+                                    modifier = Modifier.amountSemantics(),
+                                    autoSize = TextAutoSize.StepBased(
+                                        minFontSize = 14.sp,
+                                        maxFontSize = 24.sp,
+                                        stepSize = 1.sp,
+                                    ),
                                 )
                             }
                         }

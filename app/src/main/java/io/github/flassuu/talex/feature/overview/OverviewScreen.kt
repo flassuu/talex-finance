@@ -1,5 +1,8 @@
 package io.github.flassuu.talex.feature.overview
 
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.sp
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -60,7 +63,11 @@ import io.github.flassuu.talex.domain.repository.RateRepository
 import io.github.flassuu.talex.domain.repository.SettingsRepository
 import io.github.flassuu.talex.domain.repository.ValuationRepository
 import io.github.flassuu.talex.feature.settings.PrivacyViewModel
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.github.flassuu.talex.ui.component.LocalAmountsHidden
 import io.github.flassuu.talex.ui.component.TalexScreen
+import io.github.flassuu.talex.ui.component.amountSemantics
 import io.github.flassuu.talex.ui.component.capitalRoleLabel
 import io.github.flassuu.talex.ui.component.categoryDisplayName
 import io.github.flassuu.talex.ui.component.dockContentPadding
@@ -477,6 +484,8 @@ private fun NetWorthHero(
     val shownPercent = deltaPercent?.takeIf { abs(it) <= 1.0 }
     val shownValue = selected?.let { trend.getOrNull(it) } ?: netWorth.amountMinor
     val shownDate = selected?.let { today.minusDays((trend.size - 1 - it).toLong()) }
+    val hidden = LocalAmountsHidden.current
+    val chartHidden = stringResource(R.string.cd_chart_hidden)
 
     Column(
         modifier = Modifier
@@ -503,6 +512,12 @@ private fun NetWorthHero(
             style = MaterialTheme.typography.displayMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.amountSemantics(),
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = 24.sp,
+                maxFontSize = 45.sp,
+                stepSize = 1.sp,
+            ),
         )
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -521,6 +536,15 @@ private fun NetWorthHero(
             Sparkline(
                 values = trend,
                 selected = selected,
+                contentDescription = if (hidden) {
+                    chartHidden
+                } else {
+                    stringResource(
+                        R.string.cd_chart_sparkline,
+                        trend.size,
+                        formatMoney(Money(shownValue, netWorth.currency)),
+                    )
+                },
                 onPress = { haptics?.perform(Feel.Press) },
                 onSelect = { index ->
                     if (index != selected) {
@@ -586,6 +610,7 @@ private fun SavingsRatePill(rate: Double) {
 private fun Sparkline(
     values: List<Long>,
     selected: Int?,
+    contentDescription: String?,
     onPress: () -> Unit,
     onSelect: (Int) -> Unit,
     onRelease: () -> Unit,
@@ -596,7 +621,9 @@ private fun Sparkline(
     val markerColor = MaterialTheme.colorScheme.onSurface
 
     Canvas(
-        modifier = modifier.pointerInput(values) {
+        modifier = modifier
+            .semantics { if (contentDescription != null) this.contentDescription = contentDescription }
+            .pointerInput(values) {
             awaitEachGesture {
                 val down = awaitFirstDown()
                 onPress()
@@ -808,6 +835,7 @@ private fun ProfileCard(
                 Text(
                     text = formatMoney(segment.money),
                     style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.amountSemantics(),
                 )
             }
         }
@@ -936,6 +964,7 @@ private fun CategoryRow(
             Text(
                 text = formatMoney(total.amount),
                 style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.amountSemantics(),
             )
         }
         if (share != null) {

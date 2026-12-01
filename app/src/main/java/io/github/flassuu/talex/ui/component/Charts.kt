@@ -8,6 +8,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import kotlin.math.abs
 
 /**
@@ -21,11 +23,12 @@ import kotlin.math.abs
 fun GroupedBarChart(
     values: List<Pair<Long, Long>>,
     modifier: Modifier = Modifier,
+    contentDescription: String? = null,
 ) {
     if (values.isEmpty()) return
     val firstColor = MaterialTheme.colorScheme.primary
     val secondColor = MaterialTheme.colorScheme.tertiary
-    Canvas(modifier = modifier) {
+    Canvas(modifier = modifier.chartSemantics(contentDescription)) {
         val max = values.maxOf { maxOf(it.first, it.second) }.coerceAtLeast(1L)
         val slot = size.width / values.size
         val barWidth = (slot * 0.34f).coerceAtLeast(1f)
@@ -52,12 +55,13 @@ fun GroupedBarChart(
 fun SignedBarChart(
     values: List<Long>,
     modifier: Modifier = Modifier,
+    contentDescription: String? = null,
 ) {
     if (values.isEmpty()) return
     val positiveColor = MaterialTheme.colorScheme.primary
     val negativeColor = MaterialTheme.colorScheme.error
     val zeroLineColor = MaterialTheme.colorScheme.outlineVariant
-    Canvas(modifier = modifier) {
+    Canvas(modifier = modifier.chartSemantics(contentDescription)) {
         val maxPositive = values.maxOfOrNull { it.coerceAtLeast(0L) } ?: 0L
         val maxNegative = values.maxOfOrNull { (-it).coerceAtLeast(0L) } ?: 0L
         val total = (maxPositive + maxNegative).coerceAtLeast(1L)
@@ -87,12 +91,13 @@ fun SignedBarChart(
 fun LineChart(
     values: List<Long>,
     modifier: Modifier = Modifier,
+    contentDescription: String? = null,
 ) {
     if (values.size < 2) return
     val color = MaterialTheme.colorScheme.primary
     val fill = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
     val baselineColor = MaterialTheme.colorScheme.outlineVariant
-    Canvas(modifier = modifier) {
+    Canvas(modifier = modifier.chartSemantics(contentDescription)) {
         val min = values.min()
         val max = values.max()
         val range = (max - min).coerceAtLeast(1L)
@@ -130,10 +135,11 @@ fun LineChart(
 fun CategoryShareBar(
     fraction: Float,
     modifier: Modifier = Modifier,
+    contentDescription: String? = null,
 ) {
     val track = MaterialTheme.colorScheme.surfaceVariant
     val fill = MaterialTheme.colorScheme.primary
-    Canvas(modifier = modifier) {
+    Canvas(modifier = modifier.chartSemantics(contentDescription)) {
         drawRect(track, size = size)
         drawRect(
             color = fill,
@@ -141,3 +147,7 @@ fun CategoryShareBar(
         )
     }
 }
+
+/** Attaches a TalkBack summary to a Canvas chart, or leaves it decorative. */
+private fun Modifier.chartSemantics(description: String?): Modifier =
+    if (description == null) this else semantics { contentDescription = description }

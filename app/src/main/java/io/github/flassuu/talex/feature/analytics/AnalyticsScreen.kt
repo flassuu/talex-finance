@@ -35,6 +35,7 @@ import io.github.flassuu.talex.ui.component.CategoryShareBar
 import io.github.flassuu.talex.ui.component.DockClearance
 import io.github.flassuu.talex.ui.component.GroupedBarChart
 import io.github.flassuu.talex.ui.component.LineChart
+import io.github.flassuu.talex.ui.component.LocalAmountsHidden
 import io.github.flassuu.talex.ui.component.MetricTile
 import io.github.flassuu.talex.ui.component.PeriodSelector
 import io.github.flassuu.talex.ui.component.SignedBarChart
@@ -46,6 +47,8 @@ import io.github.flassuu.talex.ui.motion.TalexMotion
 @Composable
 fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val hidden = LocalAmountsHidden.current
+    val chartHidden = stringResource(R.string.cd_chart_hidden)
 
     TalexScreen(title = stringResource(R.string.analytics_title)) { padding ->
         Column(
@@ -99,6 +102,15 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
                 GroupedBarChart(
                     values = data.points.map { it.income.amountMinor to it.expenses.amountMinor },
                     modifier = Modifier.fillMaxWidth().height(120.dp),
+                    contentDescription = if (hidden) {
+                        chartHidden
+                    } else {
+                        stringResource(
+                            R.string.cd_chart_income_expenses,
+                            formatMoney(data.totalIncome),
+                            formatMoney(data.totalExpenses),
+                        )
+                    },
                 )
                 Spacer(Modifier.height(4.dp))
                 BucketLabels(data.points.map { it.label })
@@ -111,6 +123,11 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
                 SignedBarChart(
                     values = data.points.map { it.cashFlow.amountMinor },
                     modifier = Modifier.fillMaxWidth().height(110.dp),
+                    contentDescription = if (hidden) {
+                        chartHidden
+                    } else {
+                        stringResource(R.string.cd_chart_cash_flow, formatMoney(data.totalCashFlow))
+                    },
                 )
                 Spacer(Modifier.height(4.dp))
                 BucketLabels(data.points.map { it.label })
@@ -160,6 +177,11 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
                     LineChart(
                         values = data.netWorth.map { it.amountMinor },
                         modifier = Modifier.fillMaxWidth().height(110.dp),
+                        contentDescription = if (hidden) {
+                            chartHidden
+                        } else {
+                            stringResource(R.string.cd_chart_net_worth, formatMoney(data.netWorth.last()))
+                        },
                     )
                 }
             }

@@ -71,6 +71,7 @@ import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.categoryDisplayName
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.errorMessage
+import io.github.flassuu.talex.ui.component.amountSemantics
 import io.github.flassuu.talex.ui.component.formatMoney
 import io.github.flassuu.talex.ui.component.segmentShape
 import io.github.flassuu.talex.ui.motion.TalexMotion
@@ -372,7 +373,7 @@ private fun BudgetCard(
                         formatMoney(status.limit),
                     ),
                     style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).amountSemantics(),
                 )
                 if (status.overBudget) {
                     Surface(
@@ -391,6 +392,7 @@ private fun BudgetCard(
                         text = stringResource(R.string.budget_remaining, formatMoney(status.remaining)),
                         style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.amountSemantics(),
                     )
                 }
             }

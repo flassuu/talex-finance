@@ -544,4 +544,10 @@
     <!-- Accessibility -->
     <string name="cd_add">Додати</string>
     <string name="cd_more">Ще</string>
+    <string name="cd_amount_hidden">Суму приховано</string>
+    <string name="cd_chart_hidden">Графік приховано</string>
+    <string name="cd_chart_income_expenses">Графік доходів і витрат. Доходи %1$s, витрати %2$s.</string>
+    <string name="cd_chart_cash_flow">Графік грошового потоку. Разом %1$s.</string>
+    <string name="cd_chart_net_worth">Графік чистого капіталу. Останнє значення %1$s.</string>
+    <string name="cd_chart_sparkline">Чистий капітал за останні %1$d днів. Останнє значення %2$s.</string>
 </resources>
