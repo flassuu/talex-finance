@@ -1,31 +1,43 @@
 package io.github.flassuu.talex.feature.entries
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Sort
-import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.SouthWest
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,8 +47,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -45,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.domain.model.Account
 import io.github.flassuu.talex.domain.model.Category
 import io.github.flassuu.talex.domain.model.Entry
@@ -52,16 +68,22 @@ import io.github.flassuu.talex.domain.model.EntryType
 import io.github.flassuu.talex.domain.repository.AccountRepository
 import io.github.flassuu.talex.domain.repository.CategoryRepository
 import io.github.flassuu.talex.domain.repository.EntryRepository
+import io.github.flassuu.talex.ui.component.EmptyStateCard
 import io.github.flassuu.talex.ui.component.TalexScreen
-import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.categoryDisplayName
+import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.entryTypeLabel
 import io.github.flassuu.talex.ui.component.formatMoney
+import io.github.flassuu.talex.ui.component.segmentShape
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 import kotlin.math.abs
 import javax.inject.Inject
 
@@ -220,6 +242,13 @@ fun TransactionsScreen(
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     placeholder = { Text(stringResource(R.string.search_hint)) },
                     singleLine = true,
+                    shape = CircleShape,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = Color.Transparent,
+                    ),
                     trailingIcon = {
                         IconButton(
                             onClick = {
@@ -236,88 +265,133 @@ fun TransactionsScreen(
                             )
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
             if (state.entries.isEmpty()) {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = stringResource(
+                    EmptyStateCard(
+                        icon = Icons.Rounded.ReceiptLong,
+                        title = stringResource(
                             if (state.searchQuery.isBlank()) R.string.transactions_empty
                             else R.string.search_empty,
                         ),
-                        style = MaterialTheme.typography.titleMedium,
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(
+                        message = stringResource(
                             if (state.searchQuery.isBlank()) R.string.transactions_empty_hint
                             else R.string.search_empty_hint,
                         ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
                     )
                 }
             } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = dockContentPadding(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                state.filterCategory?.let { category ->
-                    item {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            AssistChip(
-                                onClick = {},
-                                label = {
-                                    Text(
-                                        stringResource(R.string.filtered_by) + ": " +
-                                            categoryDisplayName(category),
-                                    )
-                                },
-                            )
-                            TextButton(onClick = viewModel::clearFilter) {
-                                Text(stringResource(R.string.clear_filter))
+                val groups = state.entries.groupBy { it.date }
+                val days = groups.keys.let {
+                    if (state.sort == TransactionSort.DATE_ASC) it.sorted() else it.sortedDescending()
+                }
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = dockContentPadding(vertical = 8.dp),
+                ) {
+                    state.filterCategory?.let { category ->
+                        item(key = "filter") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                AssistChip(
+                                    onClick = {},
+                                    shape = CircleShape,
+                                    label = {
+                                        Text(
+                                            stringResource(R.string.filtered_by) + ": " +
+                                                categoryDisplayName(category),
+                                        )
+                                    },
+                                )
+                                TextButton(onClick = viewModel::clearFilter) {
+                                    Text(stringResource(R.string.clear_filter))
+                                }
                             }
                         }
                     }
-                }
-                items(state.entries, key = { it.id }) { entry ->
-                    val onClick: (() -> Unit)? = when (entry.type) {
-                        EntryType.OPENING, EntryType.ADJUSTMENT -> null
-                        EntryType.TRANSFER -> entry.transferGroupId?.let { groupId ->
-                            { onOpenTransfer(groupId) }
-                        }
+                    days.forEach { day ->
+                        val dayEntries = groups.getValue(day)
+                        item(key = "day-$day") { DayHeader(day = day, entries = dayEntries) }
+                        itemsIndexed(dayEntries, key = { _, entry -> entry.id }) { index, entry ->
+                            val onClick: (() -> Unit)? = when (entry.type) {
+                                EntryType.OPENING, EntryType.ADJUSTMENT -> null
+                                EntryType.TRANSFER -> entry.transferGroupId?.let { groupId ->
+                                    { onOpenTransfer(groupId) }
+                                }
 
-                        else -> ({ onOpenEntry(entry.id) })
+                                else -> ({ onOpenEntry(entry.id) })
+                            }
+                            TransactionRow(
+                                entry = entry,
+                                accountName = state.accounts[entry.accountId]?.name,
+                                category = entry.categoryId?.let { state.categories[it] },
+                                onClick = onClick,
+                                index = index,
+                                count = dayEntries.size,
+                                modifier = Modifier.padding(top = if (index == 0) 0.dp else 2.dp),
+                            )
+                        }
+                        item(key = "gap-$day") { Spacer(Modifier.height(10.dp)) }
                     }
-                    TransactionRow(
-                        entry = entry,
-                        accountName = state.accounts[entry.accountId]?.name,
-                        category = entry.categoryId?.let { state.categories[it] },
-                        onClick = onClick,
-                    )
                 }
             }
-        }
         }
     }
 }
 
+@Composable
+private fun DayHeader(day: LocalDate, entries: List<Entry>) {
+    val currencies = entries.map { it.amount.currency }.distinct()
+    val net = if (currencies.size == 1) {
+        entries.fold(Money.zero(currencies.first())) { total, entry -> total + entry.amount }
+    } else {
+        null
+    }
+    val dayLabel = remember(day) {
+        day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault()))
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = dayLabel,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        if (net != null) {
+            Text(
+                text = formatMoney(net),
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                color = when {
+                    net.isNegative -> MaterialTheme.colorScheme.error
+                    net.isZero -> MaterialTheme.colorScheme.onSurfaceVariant
+                    else -> MaterialTheme.colorScheme.primary
+                },
+            )
+        }
+    }
+}
 @Composable
 private fun TransactionRow(
     entry: Entry,
     accountName: String?,
     category: Category?,
     onClick: (() -> Unit)?,
+    index: Int,
+    count: Int,
+    modifier: Modifier = Modifier,
 ) {
-    val modifier = if (onClick != null) Modifier.fillMaxWidth().clickable(onClick = onClick) else Modifier.fillMaxWidth()
     val typeLabel = entryTypeLabel(entry.type)
     val categoryLabel = category?.let { categoryDisplayName(it) }
     val description = when (entry.type) {
@@ -325,40 +399,98 @@ private fun TransactionRow(
         EntryType.ADJUSTMENT -> stringResource(R.string.entry_adjustment_description)
         else -> entry.description.ifBlank { stringResource(R.string.no_description) }
     }
-    Card(modifier = modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val icon = when (entry.type) {
+        EntryType.INCOME -> Icons.Rounded.NorthEast
+        EntryType.EXPENSE -> Icons.Rounded.SouthWest
+        EntryType.TRANSFER -> Icons.Rounded.SwapHoriz
+        EntryType.REFUND -> Icons.Rounded.Undo
+        EntryType.OPENING -> Icons.Rounded.Flag
+        EntryType.ADJUSTMENT -> Icons.Rounded.Tune
+    }
+    val iconContainer = when (entry.type) {
+        EntryType.INCOME -> scheme.primaryContainer
+        EntryType.EXPENSE -> scheme.secondaryContainer
+        EntryType.TRANSFER -> scheme.tertiaryContainer
+        EntryType.REFUND -> scheme.surfaceContainerHighest
+        EntryType.OPENING, EntryType.ADJUSTMENT -> scheme.surfaceContainerHighest
+    }
+    val iconColor = when (entry.type) {
+        EntryType.INCOME -> scheme.onPrimaryContainer
+        EntryType.EXPENSE -> scheme.onSecondaryContainer
+        EntryType.TRANSFER -> scheme.onTertiaryContainer
+        EntryType.REFUND, EntryType.OPENING, EntryType.ADJUSTMENT -> scheme.onSurfaceVariant
+    }
+    val amountColor = when (entry.type) {
+        EntryType.INCOME -> scheme.primary
+        EntryType.TRANSFER, EntryType.REFUND -> scheme.onSurfaceVariant
+        else -> scheme.onSurface
+    }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = segmentShape(index, count),
+        color = scheme.surfaceContainer,
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (onClick != null) {
+                        Modifier.clickable(role = Role.Button, onClick = onClick)
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(iconContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconColor,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = description, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(
                     text = buildString {
-                        append(entry.date.toString())
-                        append(" · ")
                         append(typeLabel)
                         accountName?.let { append(" · ").append(it) }
                         categoryLabel?.let { append(" · ").append(it) }
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Text(
                 text = formatMoney(entry.amount),
-                style = MaterialTheme.typography.titleMedium,
-                color = when {
-                    entry.type == EntryType.INCOME -> MaterialTheme.colorScheme.primary
-                    entry.type == EntryType.EXPENSE -> MaterialTheme.colorScheme.error
-                    entry.amount.isNegative -> MaterialTheme.colorScheme.error
-                    else -> MaterialTheme.colorScheme.onSurface
-                },
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                color = amountColor,
+                maxLines = 1,
             )
             if (onClick != null) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }

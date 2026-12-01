@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -228,15 +229,15 @@ fun MetricTile(
     }
 }
 
-/** An empty state with a recovery action. */
+/** An empty state with an optional recovery action. */
 @Composable
 fun EmptyStateCard(
     icon: ImageVector,
     title: String,
     message: String,
-    actionLabel: String,
-    onAction: () -> Unit,
     modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -253,14 +254,17 @@ fun EmptyStateCard(
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(32.dp),
         )
-        Text(text = title, style = MaterialTheme.typography.titleLarge)
+        Text(text = title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         Text(
             text = message,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
         )
-        Button(onClick = onAction, shape = CircleShape) {
-            Text(actionLabel)
+        if (actionLabel != null && onAction != null) {
+            Button(onClick = onAction, shape = CircleShape) {
+                Text(actionLabel)
+            }
         }
     }
 }
