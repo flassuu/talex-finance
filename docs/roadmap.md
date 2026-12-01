@@ -682,13 +682,13 @@ accessibility compliance, governed by the written specification in
 [product/ux.md](product/ux.md) and
 [ADR-0039](decisions/0039-expressive-design-system.md).
 
-**Status:** in progress (2026-12-01). 7.1 design tokens, theme engine, fonts,
+**Status:** implemented (2026-12-01). 7.1 design tokens, theme engine, fonts,
 haptics and frosted blur, 7.2 the two-island floating dock (final five-block
 layout with a screen-centred `+` and shared pill/FAB width), 7.3 the shared
 primitives plus the Settings / Appearance restructuring, 7.4 the Overview
-capital dashboard, and 7.5 the entry form and spring calculator are implemented;
-ADR-0039 is accepted and ADR-0040 replaces its font choice. 7.6–7.7 remain, then
-0.7.0.
+capital dashboard, 7.5 the entry form and spring calculator, 7.6 the secondary
+screens and the expressive Setup/Unlock flow, and 7.7 accessibility are in
+place; ADR-0039 is accepted and ADR-0040 replaces its font choice. 0.7.0 is next.
 
 ### 7.1 Design tokens, theme engine, fonts and haptics (`ui/theme`, `ui/haptics`)
 
@@ -833,6 +833,12 @@ and haptics.
 
 ### 7.6 Secondary screens visual pass and Hero Moment #3 (`feature/*`)
 
+**Status:** implemented (2026-12-01). Setup and Unlock use the expressive
+wizard/unlock layout with semantic haptics, a rejection shake and safe-area
+padding; Transactions group by day into segmented stacks; Accounts, Assets,
+Budgets, Goals, Analytics, Reports and Recurring use the shared segmented
+containment, animated bars and chart headers.
+
 - **Setup & Unlock (`SetupScreen`, `UnlockScreen`):** expressive welcome layout,
   segmented wizard progress indicator, `Feel.Confirm` on unlock, `Feel.Reject` +
   horizontal shake spring on wrong passphrase, and full edge-to-edge safe-area /
@@ -849,6 +855,12 @@ and haptics.
 typography, frosted top bar, empty states and floating-dock clearance.
 
 ### 7.7 Accessibility and self-audit (`material-design-3-ui`)
+
+**Status:** implemented (2026-12-01). Amounts and charts expose masked TalkBack
+labels, chart summaries are localized, the dock exposes tab and button roles
+with a non-gesture action, and hero amounts auto-size instead of clipping at
+large font scales. Physical-device TalkBack and 200% font verification remain
+part of the release smoke test.
 
 - Enforce `>= 48.dp` touch targets across all custom controls (dock slots, FAB
   speed-dial, period selector, chips).
@@ -903,8 +915,7 @@ and web or desktop clients.
 
 ## Critical path
 
-1. **Phases 0-6 are complete (0.6.2).** Phase 7 is in progress: 7.1-7.5 are
-   implemented and 7.6-7.7 are next.
+1. **Phases 0-6 are complete (0.6.2).** Phase 7 is implemented; 0.7.0 is next.
 2. **Phase 1 proves** encryption, portability, the design shell and the vertical
    slice.
 3. **Phase 2 builds** the ledger and the cash-side capital view.
