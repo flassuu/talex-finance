@@ -85,6 +85,7 @@ class SettingsViewModel @Inject constructor(
         val biometricAvailable: Boolean = false,
         val biometricEnabled: Boolean = false,
         val hideAmounts: Boolean = false,
+        val allowScreenshots: Boolean = false,
         val navigationSlots: List<String> = NavigationPreferences.DEFAULT,
         val insights: InsightSettings = InsightSettings(),
         val isDemo: Boolean = false,
@@ -102,6 +103,7 @@ class SettingsViewModel @Inject constructor(
         val language: AppLanguage = AppLanguage.SYSTEM,
         val lockTimeout: LockTimeout = LockTimeout.DEFAULT,
         val biometricEnabled: Boolean = false,
+        val allowScreenshots: Boolean = false,
         val showDeleteDemoDialog: Boolean = false,
         val busy: Boolean = false,
         val message: UiMessage? = null,
@@ -117,6 +119,7 @@ class SettingsViewModel @Inject constructor(
             language = LanguagePreferences.get(context),
             lockTimeout = SecurityPreferences.lockTimeout(context),
             biometricEnabled = session.isBiometricEnabled(),
+            allowScreenshots = SecurityPreferences.allowScreenshots(context),
         ),
     )
 
@@ -134,6 +137,7 @@ class SettingsViewModel @Inject constructor(
             biometricAvailable = session.isBiometricAvailable(),
             biometricEnabled = state.biometricEnabled,
             hideAmounts = hideAmounts,
+            allowScreenshots = state.allowScreenshots,
             navigationSlots = slots,
             insights = insights,
             isDemo = session.isDemoProfile(),
@@ -173,6 +177,11 @@ class SettingsViewModel @Inject constructor(
 
     fun setHideAmounts(hidden: Boolean) {
         viewModelScope.launch { settingsRepository.setHideAmounts(hidden) }
+    }
+
+    fun setAllowScreenshots(allowed: Boolean) {
+        SecurityPreferences.setAllowScreenshots(context, allowed)
+        local.update { it.copy(allowScreenshots = allowed) }
     }
 
     fun setNavigationSlot(index: Int, route: String) {

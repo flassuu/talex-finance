@@ -13,6 +13,7 @@ object SecurityPreferences {
     private const val PREFS = "talex.security"
     private const val KEY_LOCK_TIMEOUT = "lock_timeout"
     private const val KEY_BIOMETRIC_ENABLED = "biometric_enabled"
+    private const val KEY_ALLOW_SCREENSHOTS = "allow_screenshots"
 
     fun lockTimeout(context: Context): LockTimeout =
         LockTimeout.fromName(prefs(context).getString(KEY_LOCK_TIMEOUT, null))
@@ -27,6 +28,14 @@ object SecurityPreferences {
 
     fun setBiometricEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_BIOMETRIC_ENABLED, enabled).apply()
+    }
+
+    /** Screenshots stay blocked by default; the user can opt out in Settings. */
+    fun allowScreenshots(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ALLOW_SCREENSHOTS, false)
+
+    fun setAllowScreenshots(context: Context, allowed: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ALLOW_SCREENSHOTS, allowed).apply()
     }
 
     private fun prefs(context: Context) =

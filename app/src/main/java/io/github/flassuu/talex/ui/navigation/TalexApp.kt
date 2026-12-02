@@ -316,7 +316,11 @@ private fun MainShell(slots: List<String>) {
             hazeState = hazeState,
             dockScroll = dockScroll,
             onNavigate = { route ->
-                if (route != currentRoute) navController.navigateTopLevel(route)
+                // Read the live destination: a lambda captured by the dock's
+                // pointerInput would otherwise keep the first route forever.
+                if (route != navController.currentDestination?.route) {
+                    navController.navigateTopLevel(route)
+                }
             },
             onQuickAdd = {
                 if (currentRoute == Routes.ENTRY_NEW || currentRoute == Routes.ENTRY_EDIT) {

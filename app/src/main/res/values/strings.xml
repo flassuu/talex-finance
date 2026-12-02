@@ -531,6 +531,8 @@
     <string name="settings_privacy_title">Privacy</string>
     <string name="settings_hide_amounts">Hide amounts</string>
     <string name="settings_hide_amounts_hint">Mask every balance and total on screen.</string>
+    <string name="settings_allow_screenshots">Allow screenshots</string>
+    <string name="settings_allow_screenshots_hint">Let the system capture the screen. Off keeps the app private.</string>
     <string name="settings_passphrase_changed">Passphrase changed. Unlock with the new one.</string>
     <string name="passphrase_current_label">Current passphrase</string>
     <string name="passphrase_new_label">New passphrase</string>

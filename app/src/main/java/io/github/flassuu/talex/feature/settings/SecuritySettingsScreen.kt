@@ -22,6 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.LocalActivity
+import android.view.WindowManager
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.flassuu.talex.R
@@ -41,6 +43,7 @@ fun SecuritySettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val activity = LocalActivity.current
     val hostState = remember { SnackbarHostState() }
     val messageText = state.message?.let { message ->
         message.successRes?.let { stringResource(it) } ?: message.error?.let { errorMessage(it) }
@@ -123,6 +126,26 @@ fun SecuritySettingsScreen(
                     subtitle = stringResource(R.string.settings_hide_amounts_hint),
                     checked = state.hideAmounts,
                     onCheckedChange = viewModel::setHideAmounts,
+                    index = 0,
+                    count = 1,
+                )
+            }
+
+            TalexSegmentedGroup {
+                SegmentedSwitchItem(
+                    title = stringResource(R.string.settings_allow_screenshots),
+                    subtitle = stringResource(R.string.settings_allow_screenshots_hint),
+                    checked = state.allowScreenshots,
+                    onCheckedChange = { enabled ->
+                        viewModel.setAllowScreenshots(enabled)
+                        activity?.window?.let { window ->
+                            if (enabled) {
+                                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                            } else {
+                                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                            }
+                        }
+                    },
                     index = 0,
                     count = 1,
                 )

@@ -39,10 +39,10 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Block screenshots and the recents preview for financial data in release
-        // builds. Debug builds allow screen capture so the app can be tested with
-        // scrcpy; never ship a debuggable build.
-        if (!BuildConfig.DEBUG) {
+        // Block screenshots and the recents preview for financial data unless the
+        // user allows screenshots in Settings. Debug builds allow screen capture
+        // so the app can be tested with scrcpy; never ship a debuggable build.
+        if (!BuildConfig.DEBUG && !SecurityPreferences.allowScreenshots(this)) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
 
