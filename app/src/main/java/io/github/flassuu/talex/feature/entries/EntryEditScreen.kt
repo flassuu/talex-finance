@@ -1,31 +1,42 @@
 package io.github.flassuu.talex.feature.entries
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Undo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
@@ -45,11 +56,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -83,14 +102,18 @@ import io.github.flassuu.talex.ui.component.AmountField
 import io.github.flassuu.talex.ui.component.EntryTypeBar
 import io.github.flassuu.talex.ui.component.EntryTypeOption
 import io.github.flassuu.talex.ui.component.HeroAmountCard
+import io.github.flassuu.talex.ui.component.LocalCalculatorController
 import io.github.flassuu.talex.ui.component.TalexPickerField
 import io.github.flassuu.talex.ui.component.TalexPickerSheet
+import io.github.flassuu.talex.ui.component.TalexTextField
+import io.github.flassuu.talex.ui.component.TonalAmountField
 import io.github.flassuu.talex.ui.component.DockClearance
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.categoryDisplayName
 import io.github.flassuu.talex.ui.component.entryTypeLabel
 import io.github.flassuu.talex.ui.component.errorMessage
 import io.github.flassuu.talex.ui.component.formatMoney
+import io.github.flassuu.talex.ui.motion.TalexMotion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -104,6 +127,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Locale
 import javax.inject.Inject
+import kotlin.math.abs
 
 @HiltViewModel
 class EntryEditViewModel @Inject constructor(
@@ -189,9 +213,11 @@ class EntryEditViewModel @Inject constructor(
                     accountId = entry.accountId,
                     categoryId = entry.categoryId,
                     date = entry.date,
-                    description = entry.description,
+                    description = listOf(entry.description, entry.notes.orEmpty())
+                        .filter { it.isNotBlank() }
+                        .joinToString(" "),
                     payee = entry.payee.orEmpty(),
-                    notes = entry.notes.orEmpty(),
+                    notes = "",
                     tags = tags.map { it.name },
                     split = entryLines.isNotEmpty(),
                     lines = entryLines,
@@ -219,8 +245,8 @@ class EntryEditViewModel @Inject constructor(
         form.copy(
             type = type,
             error = null,
-            split = if (flowType) false else form.split,
-            lines = if (flowType) emptyList() else form.lines,
+            split = false,
+            lines = emptyList(),
             categoryId = if (flowType) null else form.categoryId,
             refundedEntryId = if (type == EntryType.REFUND) form.refundedEntryId else null,
             destinationAccountId = if (type == EntryType.TRANSFER) form.destinationAccountId else null,
@@ -300,6 +326,7 @@ class EntryEditViewModel @Inject constructor(
     fun onSplitChange(enabled: Boolean) = updateForm { form ->
         if (enabled) {
             form.copy(
+                type = EntryType.EXPENSE,
                 split = true,
                 categoryId = null,
                 lines = if (form.lines.size >= 2) form.lines else listOf(LineState(), LineState()),
@@ -563,13 +590,65 @@ fun EntryEditScreen(
     }
 
     val title = when {
+        state.editing && state.form.type == EntryType.TRANSFER ->
+            stringResource(R.string.edit_transfer_title)
         state.editing -> stringResource(R.string.edit_transaction_title)
+        state.form.split -> stringResource(R.string.new_split_title)
         state.form.type == EntryType.INCOME -> stringResource(R.string.new_income_title)
+        state.form.type == EntryType.REFUND -> stringResource(R.string.new_refund_title)
+        state.form.type == EntryType.TRANSFER -> stringResource(R.string.new_transfer_title)
         else -> stringResource(R.string.new_expense_title)
     }
 
     val form = state.form
+    val calculator = LocalCalculatorController.current
+    LaunchedEffect(calculator?.quickOpen) {
+        val controller = calculator ?: return@LaunchedEffect
+        if (controller.quickOpen > 0 && !form.split) {
+            controller.open(form.amount, viewModel::onAmountChange)
+        }
+    }
+    val modeIndex = when {
+        form.split -> 2
+        form.type == EntryType.INCOME -> 1
+        form.type == EntryType.REFUND -> 3
+        form.type == EntryType.TRANSFER -> 4
+        else -> 0
+    }
+    val contentSlide = remember { Animatable(0f) }
+    var lastModeIndex by remember { mutableIntStateOf(modeIndex) }
+    LaunchedEffect(modeIndex) {
+        if (modeIndex != lastModeIndex) {
+            contentSlide.snapTo(if (modeIndex > lastModeIndex) 1f else -1f)
+            lastModeIndex = modeIndex
+            contentSlide.animateTo(0f, TalexMotion.SpatialFast)
+        }
+    }
+    fun applyMode(index: Int) {
+        when (index) {
+            0 -> viewModel.onTypeChange(EntryType.EXPENSE)
+            1 -> viewModel.onTypeChange(EntryType.INCOME)
+            2 -> viewModel.onSplitChange(true)
+            3 -> viewModel.onTypeChange(EntryType.REFUND)
+            4 -> viewModel.onTypeChange(EntryType.TRANSFER)
+        }
+    }
+    val currentMode by rememberUpdatedState(modeIndex)
+    val currentEditing by rememberUpdatedState(state.editing)
     val selectedAccount = state.accounts.firstOrNull { it.id == form.accountId }
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val accentBase = when {
+        form.type == EntryType.INCOME ->
+            if (isDark) Color(0xFF7BD88F) else Color(0xFF2E7D32)
+        form.type == EntryType.TRANSFER ->
+            if (isDark) Color(0xFFB39DDB) else Color(0xFF5E35B1)
+        form.type == EntryType.REFUND ->
+            if (isDark) Color(0xFFE0B45C) else Color(0xFF8A5A00)
+        else ->
+            if (isDark) Color(0xFFFF8A80) else Color(0xFFB71C1C)
+    }
+    // Red for spending, green for income, violet for transfer, amber for a refund.
+    val amountAccent = accentBase.copy(alpha = 0.22f) to accentBase
     val selectedCategory = state.categories.firstOrNull { it.id == form.categoryId }
     val accountText = selectedAccount?.let { it.name + " (" + it.currency.value + ")" }
         ?: stringResource(R.string.entry_account_label)
@@ -618,6 +697,38 @@ fun EntryEditScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        var totalX = 0f
+                        var totalY = 0f
+                        var horizontal = false
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes
+                                .firstOrNull { it.id == down.id } ?: break
+                            totalX += change.position.x - change.previousPosition.x
+                            totalY += change.position.y - change.previousPosition.y
+                            if (!horizontal &&
+                                abs(totalX) > 56.dp.toPx() &&
+                                abs(totalX) > abs(totalY) * 1.5f
+                            ) {
+                                horizontal = true
+                            }
+                            if (horizontal) change.consume()
+                            if (!change.pressed) {
+                                if (horizontal) {
+                                    val direction = if (totalX < 0f) 1 else -1
+                                    val maxMode = if (currentEditing) 3 else 4
+                                    val target = (currentMode + direction)
+                                        .coerceIn(0, maxMode)
+                                    if (target != currentMode) applyMode(target)
+                                }
+                                break
+                            }
+                        }
+                    }
+                }
                 .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + DockClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -658,6 +769,14 @@ fun EntryEditScreen(
                 },
             )
 
+            Column(
+                modifier = Modifier.graphicsLayer {
+                    translationX = contentSlide.value * 28.dp.toPx()
+                    alpha = 1f - abs(contentSlide.value) * 0.15f
+                },
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+
             if (form.split) {
                 val currency = selectedAccount?.currency ?: CurrencyCode.EUR
                 val totalMinor = form.lines.sumOf { line ->
@@ -679,8 +798,19 @@ fun EntryEditScreen(
                     ),
                     onValueChange = viewModel::onAmountChange,
                     isError = form.error == AppError.AMOUNT_INVALID,
+                    accentContainer = amountAccent.first,
+                    accentContent = amountAccent.second,
                 )
             }
+
+            TalexTextField(
+                value = form.description,
+                onValueChange = viewModel::onDescriptionChange,
+                label = stringResource(R.string.entry_description_label),
+                isError = form.error == AppError.DESCRIPTION_TOO_LONG,
+                singleLine = false,
+                minLines = 2,
+            )
 
             SelectorField(
                 label = stringResource(
@@ -701,10 +831,13 @@ fun EntryEditScreen(
                         ?: stringResource(R.string.transfer_destination_account_label),
                     onClick = { showDestinationPicker = true },
                 )
-                AmountField(
+                TonalAmountField(
                     value = form.destinationAmount,
                     onValueChange = viewModel::onDestinationAmountChange,
                     label = stringResource(R.string.transfer_destination_amount_label),
+                    currency = destination?.currency ?: selectedAccount?.currency ?: CurrencyCode.EUR,
+                    accentContainer = amountAccent.first,
+                    accentContent = amountAccent.second,
                 )
             }
 
@@ -728,7 +861,13 @@ fun EntryEditScreen(
                 )
                 form.lines.forEachIndexed { index, line ->
                     val lineCategory = state.categories.firstOrNull { it.id == line.categoryId }
-                    Card(modifier = Modifier.fillMaxWidth()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ),
+                    ) {
                         Column(
                             modifier = Modifier.padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -751,17 +890,18 @@ fun EntryEditScreen(
                                     )
                                 }
                             }
-                            AmountField(
+                            TonalAmountField(
                                 value = line.amount,
                                 onValueChange = { viewModel.onLineAmountChange(index, it) },
                                 label = stringResource(R.string.entry_amount_label),
+                                currency = selectedAccount?.currency ?: CurrencyCode.EUR,
+                                accentContainer = amountAccent.first,
+                                accentContent = amountAccent.second,
                             )
-                            OutlinedTextField(
+                            TalexTextField(
                                 value = line.note,
                                 onValueChange = { viewModel.onLineNoteChange(index, it) },
-                                label = { Text(stringResource(R.string.split_note_label)) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
+                                label = stringResource(R.string.split_note_label),
                             )
                         }
                     }
@@ -777,41 +917,41 @@ fun EntryEditScreen(
                 )
             }
 
-            SelectorField(
-                label = stringResource(R.string.entry_date_label),
-                value = form.date.toString(),
+            DateField(
+                date = form.date,
+                onPrevious = { viewModel.onDateChange(form.date.minusDays(1)) },
+                onNext = { viewModel.onDateChange(form.date.plusDays(1)) },
                 onClick = { showDatePicker = true },
             )
 
-            OutlinedTextField(
-                value = form.description,
-                onValueChange = viewModel::onDescriptionChange,
-                label = { Text(stringResource(R.string.entry_description_optional)) },
-                singleLine = true,
-                isError = form.error == AppError.DESCRIPTION_TOO_LONG,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            OutlinedTextField(
+            TalexTextField(
                 value = form.payee,
                 onValueChange = viewModel::onPayeeChange,
-                label = { Text(stringResource(R.string.entry_payee_label)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+                label = stringResource(R.string.entry_payee_label),
             )
 
-            OutlinedTextField(
-                value = form.notes,
-                onValueChange = viewModel::onNotesChange,
-                label = { Text(stringResource(R.string.entry_notes_label)) },
-                minLines = 2,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            Text(
-                text = stringResource(R.string.entry_tags_label),
-                style = MaterialTheme.typography.labelLarge,
-            )
+            Row(verticalAlignment = Alignment.Bottom) {
+                TalexTextField(
+                    value = form.tagInput,
+                    onValueChange = viewModel::onTagInputChange,
+                    label = stringResource(R.string.add_tag_action),
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(6.dp))
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .clickable(onClick = viewModel::addTag),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Add,
+                        contentDescription = stringResource(R.string.add_tag_action),
+                    )
+                }
+            }
             if (form.tags.isNotEmpty()) {
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -833,21 +973,6 @@ fun EntryEditScreen(
                     }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = form.tagInput,
-                    onValueChange = viewModel::onTagInputChange,
-                    label = { Text(stringResource(R.string.add_tag_action)) },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = viewModel::addTag) {
-                    Icon(
-                        imageVector = Icons.Outlined.Add,
-                        contentDescription = stringResource(R.string.add_tag_action),
-                    )
-                }
-            }
 
             if (state.accounts.isEmpty()) {
                 Text(
@@ -864,13 +989,6 @@ fun EntryEditScreen(
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-
-            Button(
-                onClick = viewModel::save,
-                enabled = !state.saving && state.accounts.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.save_action))
             }
         }
     }
@@ -1042,6 +1160,73 @@ fun EntryEditScreen(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun DateField(
+    date: LocalDate,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    val background = MaterialTheme.colorScheme.surfaceContainer
+    Column {
+        Text(
+            text = stringResource(R.string.entry_date_label),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Normal,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(shape)
+                    .background(background)
+                    .clickable(onClick = onPrevious),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.ChevronLeft,
+                    contentDescription = stringResource(R.string.previous_day_action),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(52.dp)
+                    .clip(shape)
+                    .background(background)
+                    .clickable(onClick = onClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = date.toString(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(shape)
+                    .background(background)
+                    .clickable(onClick = onNext),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.ChevronRight,
+                    contentDescription = stringResource(R.string.next_day_action),
+                )
+            }
+        }
     }
 }
 

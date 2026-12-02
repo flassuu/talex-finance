@@ -125,7 +125,11 @@
     <string name="transactions_empty">No transactions yet</string>
     <string name="transactions_empty_hint">Use the + button to record income or an expense.</string>
     <string name="new_expense_title">New expense</string>
+    <string name="previous_day_action">Previous day</string>
+    <string name="next_day_action">Next day</string>
     <string name="new_income_title">New income</string>
+    <string name="new_split_title">New split</string>
+    <string name="new_refund_title">New refund</string>
     <string name="edit_transaction_title">Edit transaction</string>
     <string name="entry_amount_label">Amount</string>
     <string name="calculator_error">Error</string>
@@ -134,9 +138,9 @@
     <string name="entry_category_label">Category</string>
     <string name="entry_date_label">Date</string>
     <string name="entry_description_label">Description</string>
-    <string name="entry_description_optional">Description (optional)</string>
-    <string name="entry_payee_label">Payee (optional)</string>
-    <string name="entry_notes_label">Notes (optional)</string>
+    <string name="entry_description_optional">Description</string>
+    <string name="entry_payee_label">Payee</string>
+    <string name="entry_notes_label">Notes</string>
     <string name="entry_tags_label">Tags</string>
     <string name="add_tag_action">Add tag</string>
     <string name="remove_tag">Remove tag</string>
@@ -176,7 +180,7 @@
     <!-- Splits -->
     <string name="split_label">Split</string>
     <string name="split_lines_label">Split lines</string>
-    <string name="split_note_label">Note (optional)</string>
+    <string name="split_note_label">Note</string>
     <string name="add_split_line">Add line</string>
     <string name="remove_split_line">Remove line</string>
     <string name="split_remaining">Remaining</string>
