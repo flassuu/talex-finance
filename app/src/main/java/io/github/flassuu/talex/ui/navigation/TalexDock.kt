@@ -21,8 +21,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -95,7 +96,6 @@ import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
 import io.github.flassuu.talex.ui.haptics.TalexHaptics
 import io.github.flassuu.talex.ui.motion.TalexMotion
 import io.github.flassuu.talex.ui.theme.frostedGlass
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** An overflow destination shown in the `=FABs` speed-dial. */
 data class DockDestination(
@@ -169,35 +169,31 @@ fun rememberDockScrollState(): DockScrollState = remember { DockScrollState() }
  * above the button.
  */
 private class DockGeometry {
-    var dockCoordinates: LayoutCoordinates? = null
-    var dock: Rect? = null
-    var plus: Rect? = null
-    var fab: Rect? = null
+    var pillCoordinates: LayoutCoordinates? = null
+    var fabCoordinates: LayoutCoordinates? = null
     val slots = arrayOfNulls<Rect>(3)
     val bands = HashMap<Int, ItemBand>()
 
-    fun toRoot(position: Offset): Offset {
-        val coordinates = dockCoordinates ?: return position
-        return if (coordinates.isAttached) coordinates.localToRoot(position) else position
-    }
+    fun pillToRoot(position: Offset): Offset = pillCoordinates.toRoot(position)
+
+    fun fabToRoot(position: Offset): Offset = fabCoordinates.toRoot(position)
 
     fun slotLayout(): DockSlotLayout =
         DockSlotLayout(slots.map { rect -> rect?.let { SlotBounds(it.left, it.right) } })
 
     fun bandIndexAt(y: Float): Int? =
         bands.entries.firstOrNull { y >= it.value.top && y <= it.value.bottom }?.key
+
+    private fun LayoutCoordinates?.toRoot(position: Offset): Offset =
+        if (this != null && isAttached) localToRoot(position) else position
 }
-
-private enum class DockMode { NONE, SLOTS, MENU }
-
-private enum class DownIntent { LONG_PRESS, MOVED, RELEASED }
 
 /**
  * The two-island floating dock: a pill with three configurable slots around the
  * quick-add button, plus a detached `=FABs` speed-dial (`product/ux.md` 7).
  *
- * One gesture handler covers both islands so the finger can travel from a slot
- * to the speed-dial and back without lifting.
+ * The pill keeps its own horizontal drag over the slots, while the FAB handles a
+ * tap, a stationary long-press and an upward hold-and-slide.
  */
 @Composable
 fun TalexFloatingDock(
@@ -226,6 +222,7 @@ fun TalexFloatingDock(
     val haptics = LocalTalexHaptics.current
     val activeIndex = destinations.indexOfFirst { isSelected(it, currentRoute) }
     val dockVisible = dockScroll.visible || menuState.isOpen
+    var dragIndex by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(menuState.isOpen) {
         if (!menuState.isOpen) geometry.bands.clear()
@@ -339,22 +336,7 @@ fun TalexFloatingDock(
                         }
                     }
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onGloballyPositioned {
-                                geometry.dockCoordinates = it
-                                geometry.dock = it.boundsInRoot()
-                            }
-                            .pointerInput(destinations, overflow.size) {
-                                dockGesture(
-                                    destinations = destinations,
-                                    overflow = overflow,
-                                    geometry = geometry,
-                                    menuState = menuState,
-                                    haptics = haptics,
-                                    onNavigate = onNavigate,
-                                )
-                            },
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Row(
@@ -362,6 +344,38 @@ fun TalexFloatingDock(
                                 .weight(1f)
                                 .height(64.dp)
                                 .frostedGlass(hazeState = hazeState, shape = CircleShape)
+                                .onGloballyPositioned { geometry.pillCoordinates = it }
+                                .pointerInput(destinations) {
+                                    detectHorizontalDragGestures(
+                                        onDragStart = { offset ->
+                                            haptics?.perform(Feel.Press)
+                                            val index = geometry.slotLayout()
+                                                .indexAt(geometry.pillToRoot(offset).x)
+                                            if (index != null) {
+                                                dragIndex = index
+                                                haptics?.perform(Feel.Tick)
+                                            }
+                                        },
+                                        onHorizontalDrag = { change, _ ->
+                                            val index = geometry.slotLayout()
+                                                .indexAt(geometry.pillToRoot(change.position).x)
+                                            if (index != null && index != dragIndex) {
+                                                dragIndex = index
+                                                haptics?.perform(Feel.Tick)
+                                            }
+                                        },
+                                        onDragEnd = {
+                                            dragIndex?.let { index ->
+                                                if (index in destinations.indices) {
+                                                    onNavigate(destinations[index].route)
+                                                }
+                                            }
+                                            dragIndex = null
+                                            haptics?.perform(Feel.Confirm)
+                                        },
+                                        onDragCancel = { dragIndex = null },
+                                    )
+                                }
                                 .padding(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -374,7 +388,7 @@ fun TalexFloatingDock(
                                 DockSlot(
                                     destination = destinations[0],
                                     selected = activeIndex == 0,
-                                    highlighted = activeIndex == 0,
+                                    highlighted = (dragIndex ?: activeIndex) == 0,
                                     onClick = {
                                         haptics?.perform(Feel.Tap)
                                         onNavigate(destinations[0].route)
@@ -387,7 +401,7 @@ fun TalexFloatingDock(
                                 DockSlot(
                                     destination = destinations[1],
                                     selected = activeIndex == 1,
-                                    highlighted = activeIndex == 1,
+                                    highlighted = (dragIndex ?: activeIndex) == 1,
                                     onClick = {
                                         haptics?.perform(Feel.Tap)
                                         onNavigate(destinations[1].route)
@@ -402,9 +416,6 @@ fun TalexFloatingDock(
                                 onClick = onQuickAdd,
                                 haptics = haptics,
                                 calculatorOpen = calculatorOpen,
-                                modifier = Modifier.onGloballyPositioned {
-                                    geometry.plus = it.boundsInRoot()
-                                },
                             )
                             Row(
                                 modifier = Modifier.weight(1f),
@@ -413,7 +424,7 @@ fun TalexFloatingDock(
                                 DockSlot(
                                     destination = destinations[2],
                                     selected = activeIndex == 2,
-                                    highlighted = activeIndex == 2,
+                                    highlighted = (dragIndex ?: activeIndex) == 2,
                                     onClick = {
                                         haptics?.perform(Feel.Tap)
                                         onNavigate(destinations[2].route)
@@ -432,159 +443,14 @@ fun TalexFloatingDock(
                             menuState = menuState,
                             hazeState = hazeState,
                             haptics = haptics,
+                            geometry = geometry,
                             onNavigate = onNavigate,
                             modifier = Modifier
                                 .widthIn(min = 64.dp, max = maxFabWidth)
-                                .onGloballyPositioned { geometry.fab = it.boundsInRoot() },
+                                .onGloballyPositioned { geometry.fabCoordinates = it },
                         )
                     }
                 }
-            }
-        }
-    }
-}
-
-/**
- * One continuous gesture across the pill and the speed-dial. A still finger is
- * detected through a timeout so a plain long-press opens the menu; dragging up
- * keeps tracking items, and dragging back onto the pill resumes slot selection.
- */
-private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.dockGesture(
-    destinations: List<NavDestination>,
-    overflow: List<DockDestination>,
-    geometry: DockGeometry,
-    menuState: FabMenuState,
-    haptics: TalexHaptics?,
-    onNavigate: (String) -> Unit,
-) {
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false)
-        val startRoot = geometry.toRoot(down.position)
-        val onFab = geometry.fab?.contains(startRoot) == true
-        val onPlus = geometry.plus?.contains(startRoot) == true
-
-        var intent: DownIntent? = null
-        withTimeoutOrNull(LONG_PRESS_MILLIS) {
-            while (intent == null) {
-                val event = awaitPointerEvent()
-                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                if (!change.pressed) {
-                    intent = DownIntent.RELEASED
-                } else {
-                    val root = geometry.toRoot(change.position)
-                    if ((root - startRoot).getDistance() > viewConfiguration.touchSlop) {
-                        intent = DownIntent.MOVED
-                    }
-                }
-            }
-        }
-        if (intent == null) intent = DownIntent.LONG_PRESS
-
-        var mode = DockMode.NONE
-        when (intent) {
-            DownIntent.RELEASED -> {
-                if (onFab) {
-                    menuState.toggle()
-                    if (menuState.isOpen) {
-                        haptics?.perform(Feel.Rise)
-                    } else {
-                        haptics?.perform(Feel.Fall)
-                    }
-                }
-                return@awaitEachGesture
-            }
-
-            DownIntent.LONG_PRESS, DownIntent.MOVED -> {
-                if (onPlus) return@awaitEachGesture
-                if (onFab) {
-                    menuState.openMenu()
-                    mode = DockMode.MENU
-                    haptics?.perform(Feel.Press)
-                } else {
-                    mode = DockMode.SLOTS
-                    haptics?.perform(Feel.Press)
-                }
-            }
-        }
-
-        var hoveredSlot: Int? =
-            if (mode == DockMode.SLOTS) geometry.slotLayout().indexAt(startRoot.x) else null
-        var hoveredMenu: Int? = null
-        var didMove = intent == DownIntent.MOVED
-
-        while (true) {
-            val event = awaitPointerEvent()
-            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-            val root = geometry.toRoot(change.position)
-            if ((root - startRoot).getDistance() > viewConfiguration.touchSlop) didMove = true
-            val dockTop = geometry.dock?.top
-
-            if (mode == DockMode.SLOTS) {
-                val aboveDock = dockTop != null && root.y < dockTop
-                if (aboveDock && overflow.isNotEmpty()) {
-                    mode = DockMode.MENU
-                    menuState.openMenu()
-                    haptics?.perform(Feel.Press)
-                } else {
-                    val slot = geometry.slotLayout().indexAt(root.x)
-                    if (slot != null && slot != hoveredSlot) {
-                        hoveredSlot = slot
-                        haptics?.perform(Feel.Tick)
-                    }
-                    change.consume()
-                }
-            }
-            if (mode == DockMode.MENU) {
-                val backOnDock = dockTop != null && root.y >= dockTop
-                val slot = if (backOnDock) geometry.slotLayout().indexAt(root.x) else null
-                if (slot != null) {
-                    mode = DockMode.SLOTS
-                    hoveredSlot = slot
-                    hoveredMenu = null
-                    menuState.closeMenu()
-                    haptics?.perform(Feel.Tick)
-                } else {
-                    val item = geometry.bandIndexAt(root.y)
-                    if (item != hoveredMenu) {
-                        hoveredMenu = item
-                        menuState.setHovered(item)
-                        if (item != null) haptics?.perform(Feel.Tick)
-                    }
-                }
-                change.consume()
-            }
-
-            if (!change.pressed) {
-                when (mode) {
-                    DockMode.SLOTS -> {
-                        // A plain long-press without dragging is handled by the
-                        // slot's own `selectable`, so only a real drag navigates
-                        // here to avoid a double navigation.
-                        if (didMove) {
-                            hoveredSlot?.let { index ->
-                                if (index in destinations.indices) {
-                                    onNavigate(destinations[index].route)
-                                }
-                            }
-                        }
-                    }
-
-                    DockMode.MENU -> {
-                        val index = hoveredMenu
-                        if (index != null && index in overflow.indices && didMove) {
-                            menuState.closeMenu()
-                            haptics?.perform(Feel.Confirm)
-                            onNavigate(overflow[index].route)
-                        } else if (didMove) {
-                            menuState.closeMenu()
-                            haptics?.perform(Feel.Fall)
-                        }
-                        // A long-press without sliding leaves the menu open.
-                    }
-
-                    DockMode.NONE -> Unit
-                }
-                break
             }
         }
     }
@@ -702,9 +568,8 @@ private fun QuickAddButton(
     onClick: () -> Unit,
     haptics: TalexHaptics?,
     calculatorOpen: Boolean,
-    modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier.size(48.dp), contentAlignment = Alignment.Center) {
+    Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
         if (!calculatorOpen) {
             FilledIconButton(
                 onClick = {
@@ -733,6 +598,7 @@ private fun FabIsland(
     menuState: FabMenuState,
     hazeState: HazeState,
     haptics: TalexHaptics?,
+    geometry: DockGeometry,
     onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -780,6 +646,53 @@ private fun FabIsland(
                     }
                     true
                 }
+            }
+            .pointerInput(overflow.size) {
+                detectTapGestures(
+                    onTap = {
+                        menuState.toggle()
+                        if (menuState.isOpen) {
+                            haptics?.perform(Feel.Rise)
+                        } else {
+                            haptics?.perform(Feel.Fall)
+                        }
+                    },
+                    onLongPress = {
+                        if (!menuState.isOpen) {
+                            menuState.openMenu()
+                            haptics?.perform(Feel.Rise)
+                        }
+                    },
+                )
+            }
+            .pointerInput(overflow.size) {
+                detectVerticalDragGestures(
+                    onDragStart = {
+                        if (!menuState.isOpen) {
+                            menuState.openMenu()
+                            haptics?.perform(Feel.Press)
+                        }
+                    },
+                    onVerticalDrag = { change, _ ->
+                        val index = geometry.bandIndexAt(geometry.fabToRoot(change.position).y)
+                        if (index != menuState.hoveredIndex) {
+                            menuState.setHovered(index)
+                            if (index != null) haptics?.perform(Feel.Tick)
+                        }
+                    },
+                    onDragEnd = {
+                        val index = menuState.hoveredIndex
+                        if (index != null && index in overflow.indices) {
+                            menuState.closeMenu()
+                            haptics?.perform(Feel.Confirm)
+                            onNavigate(overflow[index].route)
+                        } else {
+                            menuState.closeMenu()
+                            haptics?.perform(Feel.Fall)
+                        }
+                    },
+                    onDragCancel = { menuState.closeMenu() },
+                )
             }
             .padding(horizontal = if (showLabel) 14.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -878,5 +791,3 @@ private fun isSelected(destination: NavDestination, currentRoute: String?): Bool
     currentRoute == destination.route ||
         (destination == NavDestination.TRANSACTIONS &&
             currentRoute?.startsWith(Routes.TRANSACTIONS) == true)
-
-private const val LONG_PRESS_MILLIS = 300L

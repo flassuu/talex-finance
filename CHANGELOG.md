@@ -6,6 +6,10 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Swiping across the dock tabs works again, and holding the overflow button opens its menu without moving the finger.
+
 ## [0.7.1] - 2026-12-02
 
 ### Changed
