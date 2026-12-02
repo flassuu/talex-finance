@@ -26,6 +26,23 @@ data class FabMenuLayout(
     }
 }
 
+/** A horizontal hit zone for one dock slot, in root pixels. */
+data class SlotBounds(val left: Float, val right: Float)
+
+/**
+ * Root-coordinate hit-testing for the pill slots. Pure so it can be unit
+ * tested without a device (the dock previously measured in local coordinates,
+ * which caused the wrong slot to be picked on long, wrapped labels).
+ */
+data class DockSlotLayout(val slots: List<SlotBounds?>) {
+    fun indexAt(x: Float): Int? =
+        slots.indexOfFirst { it != null && x >= it.left && x <= it.right }
+            .takeIf { it >= 0 }
+}
+
+/** The vertical band of one speed-dial item, in root pixels. */
+data class ItemBand(val top: Float, val bottom: Float)
+
 /** Open/hover state for the `=FABs` speed-dial; hit-testing is pure and tested. */
 class FabMenuState(open: Boolean = false) {
     var isOpen by mutableStateOf(open)
@@ -37,6 +54,14 @@ class FabMenuState(open: Boolean = false) {
     var layout by mutableStateOf(
         FabMenuLayout(itemCount = 0, bottomItemTop = 0f, itemHeight = 0f, gap = 0f),
     )
+        private set
+
+    /**
+     * Root-coordinate bands of the rendered items, indexed by overflow index.
+     * Measuring the real bounds fixes the off-by-one that generic layout
+     * arithmetic produced when the menu sat above the button.
+     */
+    var itemBands: List<ItemBand?> by mutableStateOf(emptyList())
         private set
 
     fun toggle() {
@@ -57,12 +82,24 @@ class FabMenuState(open: Boolean = false) {
         layout = value
     }
 
+    fun updateItemBands(bands: List<ItemBand?>) {
+        itemBands = bands
+    }
+
     fun setHovered(index: Int?) {
         hoveredIndex = index
     }
 
     fun hoverAt(pointerY: Float): Int? {
         val index = layout.indexAt(pointerY)
+        if (index != hoveredIndex) hoveredIndex = index
+        return index
+    }
+
+    /** Resolves the item under a root Y coordinate from the measured bands. */
+    fun hoverAtRootY(y: Float): Int? {
+        val index = itemBands.indexOfFirst { it != null && y >= it.top && y <= it.bottom }
+            .takeIf { it >= 0 }
         if (index != hoveredIndex) hoveredIndex = index
         return index
     }

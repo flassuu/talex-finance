@@ -6,15 +6,21 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
-## [0.7.1] - 2026-12-01
+## [0.7.1] - 2026-12-02
 
 ### Changed
 
 - The calculator now rises from the dock as a smooth bottom sheet, with the add button turning into its drag handle.
+- The floating dock keeps the add button centred while the active label and the overflow button share the width.
+- Tab icons are larger and shrink while pressed, the active tab label is larger, and the overflow button uses a three-line menu icon.
 
 ### Fixed
 
 - Haptic feedback now works on devices that do not support composition primitives.
+- A tab label switches to the light colour as its highlight leaves, so it no longer fades out as dark text over the frosted pill.
+- Holding the overflow button now selects the item under the finger instead of the one above it.
+- The overflow menu opens on a simple long-press, and the finger can move from a tab to a menu item and back without lifting.
+- The dock no longer hides on a swipe when the screen has nothing to scroll.
 
 ## [0.7.0] - 2026-12-01
 

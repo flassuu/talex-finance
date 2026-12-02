@@ -260,18 +260,24 @@ centre and the pill and FAB share the available width:
   - The pill takes the remaining width after the FAB; the slots share it, and the
     collapsed slots keep a minimum `44.dp` hit zone instead of being squeezed to
     the edge.
-  - **Active slot (`#Page`):** icon (`16.dp`) + label (`labelMedium`) inside a
-    `52.dp`-tall pill indicator (`primaryContainer.copy(alpha = 0.85f)` with a
-    `1.dp` `primary.copy(alpha = 0.45f)` border). The label wraps to two lines
-    only at word boundaries; a single word that does not fit is ellipsized
-    (`…`) instead of breaking mid-word.
-  - **Inactive slots (`#`):** icon only (`16.dp`, `onSurfaceVariant`).
+  - **Active slot (`#Page`):** icon (`22.dp`, shrinking to `0.9f` while pressed)
+    + label (`titleMedium`, step auto-size down to `11.sp`) inside a `52.dp`-tall
+    pill indicator (`primaryContainer.copy(alpha = 0.85f)` with a `1.dp`
+    `primary.copy(alpha = 0.45f)` border). The label colour switches to
+    `onSurfaceVariant` the moment the highlight leaves, so the closing label
+    never fades out as dark text. The label wraps to two lines only at word
+    boundaries; a single word that does not fit is ellipsized (`…`) instead of
+    breaking mid-word.
+  - **Inactive slots (`#`):** icon only (`22.dp`, `onSurfaceVariant`).
   - **Switching animation:** the active label expands horizontally
     (`expandHorizontally(SpatialDefault) + fadeIn(EffectsDefault)`) while the
     previous label collapses; the active icon plays a subtle spring pop
     (`SpatialFast`).
 - **Center Quick-Add button `(+)`:**
-  - Pinned to the **screen centre** (block 3 of five), not a tab.
+  - Pinned to the **screen centre** (block 3 of five), not a tab. The left slot
+    group has a fixed width and the right group absorbs the overflow button's
+    growth, so the add button never moves; the right slot compresses to a
+    minimum before the overflow label ellipsizes.
   - `48.dp × 48.dp` circular button (`CircleShape`), `primary` container with an
     `onPrimary` `+` icon.
   - Tapping plays `Feel.Tap` and opens `EntryEditScreen` defaulting to `EXPENSE`
@@ -308,13 +314,17 @@ centre and the pill and FAB share the available width:
   - **Each item:** frosted pill (`18.dp` corners, `26.dp` when hovered), icon +
     label (`titleSmall`), minimum height `48.dp`.
   - **Dual interaction:** tap toggles/selects; hold-and-slide enters drag-picker
-    mode with root-coordinate hit-testing, magnetic hover (`1.06f`), `Feel.Tick`
-    on hover and `Feel.Confirm` on release.
+    mode with root-coordinate hit-testing of the measured item bands, magnetic
+    hover (`1.06f`), `Feel.Tick` on hover and `Feel.Confirm` on release. A plain
+    long-press opens the menu without moving, and one gesture spans the pill and
+    the FAB so the finger can travel from a slot to an item and back.
 
 ### 7.3 Auto-hide on scroll
 
 - Top-level scrollable screens connect a `NestedScrollConnection` to the floating
   dock.
+- Only **consumed** scroll moves the dock, so a screen whose content fits (or a
+  drag on a non-scrollable surface) never hides it.
 - **Scrolling down (`delta < -threshold`):** the dock (both islands) animates
   downward out of view (`slideOutVertically { it + margin } + scaleOut(0.88f) +
   fadeOut()`).
