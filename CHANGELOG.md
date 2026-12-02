@@ -6,6 +6,16 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-02
+
+### Added
+
+- An "Allow screenshots" switch in Security, off by default, so the app stays private unless you opt out.
+
+### Fixed
+
+- The dock tabs switch screens again; the Overview tab no longer stopped responding after you left it.
+
 ## [0.7.2] - 2026-12-02
 
 ### Added

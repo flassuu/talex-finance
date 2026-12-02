@@ -490,7 +490,7 @@ view:
        - **Categories** (*Create, edit, unnecessary flag, archive*) -> opens `CategoriesScreen`.
        - **Tags** (*Rename and delete tags*) -> opens `TagsScreen`.
      - **Group 2 – Protection & Insights:**
-       - **Security & Privacy** (*Master passphrase, Biometric unlock, Auto-lock timeout, Hide amounts*) -> opens `SecuritySettingsScreen`.
+       - **Security & Privacy** (*Master passphrase, Biometric unlock, Auto-lock timeout, Hide amounts, Allow screenshots*) -> opens `SecuritySettingsScreen`.
        - **Alerts & Insights** (*Proactive signals and thresholds*) -> opens `InsightsSettingsScreen`.
        - **Backup & Portability** (*Encrypted `.talex` snapshot, Restore, CSV import/export*) -> opens `BackupSettingsScreen`.
      - **Group 3 – System:**

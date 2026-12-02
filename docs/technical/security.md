@@ -54,7 +54,7 @@ All controls below are provisional until implemented and tested.
 | Key storage | The passphrase is never stored; optional Keystore-protected key material enables biometric unlock. |
 | Authentication | Master passphrase; AndroidX Biometric as a local convenience (ADR-0004). |
 | App switching | Re-lock after the configurable timeout (immediately, 30 s, 1 min, 5 min, 15 min; default 1 min) and on process restart (ADR-0030). |
-| Screenshots | Consider `FLAG_SECURE` for financial screens and the recents preview. |
+| Screenshots | `FLAG_SECURE` is on by default in release; an "Allow screenshots" switch lets the user opt out. |
 | Android backup | Exclude the database and key material from automatic system backup; user backups are explicit file copies. |
 | Logging | Redact amounts, identifiers and keys; disable verbose logs in release. |
 | Network | The `INTERNET` permission is used only for the explicit "Update rates" action; no background access and no third-party trackers (ADR-0032). |
