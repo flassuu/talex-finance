@@ -47,6 +47,10 @@ the [decision log](decisions/README.md); unresolved choices live in
 | Category reports | Drill-down of one category over time and a ranking across categories | 6 |
 | Quick add | Inline calculator in the amount field | 6 |
 | Expressive design system | Frosted blur (`Haze`), two-island floating dock with drag-to-select and `=FABs` speed-dial, semantic haptics, segmented cards, selectable fonts and AMOLED theme (ADR-0039) | 7 |
+| Navigation zones | Dock (at most three), FAB menu and Hidden zones with drag reordering; Settings stays reachable (amends ADR-0034) | 8 |
+| Lock convenience | A Never re-lock timeout keeps the session in memory; the passphrase is still required on a cold start (amends ADR-0030) | 8 |
+| Screenshot switch | A user switch may allow screenshots; protection stays on by default (new ADR) | 8 |
+| Category and tag surfaces | Nested subcategories and a tag editor with autosuggest | 8 |
 | CSV format | Transactions and categories; one row per split line, linked transfer pairs, stable id or content-hash dedup (ADR-0027) | 4 |
 | Backup | Single-file encrypted snapshot container (ADR-0028) | 4 |
 | Portability | Encrypted snapshot backup, CSV import/export, migration (D-032) | 4 |
@@ -498,7 +502,7 @@ renaming a tag updates every entry that uses it.
 implemented or explicitly superseded, with tests for the new data paths.
 
 **Not in scope:** accessibility and performance, store readiness and release
-hardening (Phases 7–8), separate profiles, crypto, ROI and attachments.
+hardening (Phases 7 and 9), separate profiles, crypto, ROI and attachments.
 
 ## Phase 6 – Insights and capital depth
 
@@ -689,7 +693,8 @@ primitives plus the Settings / Appearance restructuring, 7.4 the Overview
 capital dashboard, 7.5 the entry form and spring calculator, 7.6 the secondary
 screens and the expressive Setup/Unlock flow, and 7.7 accessibility are in
 place; ADR-0039 is accepted and ADR-0040 replaces its font choice. 0.7.0 was
-released on 2026-12-01.
+released on 2026-12-01. The 7.8-7.10 dock correction and unified gesture ship
+as 0.7.1.
 
 ### 7.1 Design tokens, theme engine, fonts and haptics (`ui/theme`, `ui/haptics`)
 
@@ -877,6 +882,52 @@ part of the release smoke test.
 logical order without leaking masked amounts; `200%` font scale does not clip
 amounts; unit tests, `lintDebug` and physical-device instrumentation tests pass.
 
+### 7.8 Dock correctness (`ui/navigation/TalexDock.kt`)
+
+**Status:** implemented (2026-12-02); ships in 0.7.1.
+
+- Animate the slot label colour from `onPrimaryContainer` to
+  `onSurfaceVariant` when the highlight leaves, so the closing label never fades
+  out as dark text over the frosted pill.
+- Measure the `=FABs` items in root coordinates and hit-test the real bands, so
+  the item under the finger is the item that is selected.
+- Pin the add button to the screen centre: the left slot group has a fixed width
+  and the right group absorbs the FAB growth, so a long FAB label squeezes only
+  the third slot down to its minimum before the label ellipsizes.
+- Hide the dock only on consumed scroll, so a screen whose content fits no
+  longer hides the dock on a swipe.
+
+**Done when:** switching slots leaves no dark label on the frosted pill; the
+speed-dial selects the item under the finger; the add button stays centred at
+every FAB width; a non-scrolling screen never hides the dock.
+
+### 7.9 Unified dock gesture (`ui/navigation/TalexDock.kt`)
+
+**Status:** implemented (2026-12-02); ships in 0.7.1.
+
+- One gesture handler spans the pill and the FAB. A still finger is detected
+  through a timeout, so a plain long-press opens the speed-dial.
+- The finger can travel from a slot into the fan and back onto the pill without
+  lifting; dragging back onto a slot resumes slot selection.
+- A long-press without sliding leaves the menu open; a slide selects on release.
+
+**Done when:** a long-press opens the menu without moving; the finger can move
+from a slot to a speed-dial item and back; unit tests cover the slot and band
+hit-testing.
+
+### 7.10 Dock visual polish (`ui/navigation/TalexDock.kt`)
+
+**Status:** implemented (2026-12-02); ships in 0.7.1.
+
+- Tab icons default to `22.dp` and shrink to `0.9f` while pressed.
+- The active slot label uses `titleMedium` with step auto-size down to `11.sp`
+  and word-boundary wrapping, so it is visibly larger without clipping.
+- The overflow FAB uses the three-line menu icon when it is not showing an
+  active overflow destination.
+
+**Done when:** icons and labels are larger at rest, shrink on press, and the
+FAB shows the menu glyph on a pill slot.
+
 **Decisions:** D-039–D-043, ADR-0034, ADR-0039.
 
 **Blockers:** none.
@@ -885,7 +936,115 @@ amounts; unit tests, `lintDebug` and physical-device instrumentation tests pass.
 post-release refractive liquid-glass shaders; post-release custom motion preset
 sliders; store listing graphics.
 
-## Phase 8 – Release hardening
+## Phase 8 – Product polish and settings depth
+
+**Goal:** finish the daily-use surfaces that Phase 7 left functional but plain:
+settings depth, a reorderable navigation model, the remaining dialogs, the
+category and tag workflows, and a short list of quality-of-life additions.
+Everything stays local: no new network and no new data model.
+
+**Status:** planned. The scope is the owner's `BUG/FIX LIST` split into the 0.7.1
+dock patch (7.8-7.10) and this phase.
+
+### 8.1 Appearance: expanded palettes and a dynamic-first row
+
+- Add curated seed colours next to the current six, and put the **Dynamic**
+  swatch first when the platform supports it.
+- The dynamic swatch and the switch are one control: enabling the switch selects
+  the first swatch, and picking another swatch turns the switch off and applies
+  the chosen seed.
+
+**Done when:** the swatch row leads with Dynamic; the switch and the swatch stay
+in sync in both directions; a chosen seed survives a restart.
+
+### 8.2 Navigation: three zones with drag reordering
+
+- Replace the slot-picker sheet with one reorderable list split into **Dock**
+  (at most three), **FAB menu** (the overflow speed-dial) and **Hidden**
+  (screens that keep their routes but leave the dock).
+- Each row has a drag handle; rows reorder inside a zone and move between zones.
+  Dock order follows list order.
+- Settings stays reachable in the Dock or the FAB menu and cannot be moved to
+  Hidden.
+- Amends ADR-0034; the choice stays in plaintext preferences.
+
+**Done when:** dragging moves a row between zones; the dock reflects the order;
+Settings cannot be hidden; the choice survives a restart.
+
+### 8.3 Security: screenshots and unlock convenience
+
+- Add an **Allow screenshots** switch, off by default, so `FLAG_SECURE` stays on
+  unless the user opts out.
+- Add a **Never** re-lock timeout that keeps the open session in memory; the
+  passphrase is still required after a cold start and the key is not persisted.
+  Amends ADR-0030.
+
+**Done when:** the screenshot switch flips `FLAG_SECURE` at runtime; the Never
+timeout keeps the app open until a manual lock or a process restart.
+
+### 8.4 Language: bottom-sheet picker
+
+- Open the language choice as a bottom sheet with a handle, flags and the same
+  segmented styling as the other pickers, instead of filter chips.
+
+**Done when:** tapping Language opens the sheet, choosing a language applies it
+and recreates the activity, and the sheet follows the theme.
+
+### 8.5 About: license, contributions and developer
+
+- Expand About with the GPL-3.0 license text, placeholders for donations and
+  translation help, and a developer card with contact and source links.
+
+**Done when:** About shows version, license, the two placeholder actions and the
+developer card, with no emojis and no external network calls.
+
+### 8.6 Categories: nested subcategories
+
+- Replace the `-` prefix with a nested presentation: parent rows, indented
+  children and a clear parent-child affordance, reusing the segmented stacks.
+
+**Done when:** a parent lists its children indented; archiving and the
+unnecessary flag stay reachable; long names wrap without clipping.
+
+### 8.7 Tags: full editor and autosuggest
+
+- Redesign the tags screen with create, rename and delete in one place.
+- Add tag input to the entry form with autosuggest from existing tags and a
+  quick list, keeping case-insensitive de-duplication.
+
+**Done when:** a tag can be created on the tags screen and added to an entry
+through autosuggest without leaving the form.
+
+### 8.8 Dialogs and remaining windows
+
+- Bring the recurring-rule editor, the currency and rate dialogs and the other
+  remaining raw dialogs to the shared expressive patterns: tonal containers,
+  bottom sheets, segmented pickers and haptics.
+
+**Done when:** no remaining screen or dialog uses a raw `DropdownMenu` or an
+unstyled `AlertDialog`; each uses the shared primitives.
+
+### 8.9 Quality-of-life additions
+
+- Open a quick-entry fan from a long-press on the centre add button.
+- Draw a circular (donut) breakdown in analytics next to the existing charts.
+- Add a sort control to the transaction list (date, amount, category).
+- Make the demo profile realistic, with data spread across several weeks.
+
+**Done when:** the add button opens the fan; analytics shows the donut; the
+transaction list sorts by the chosen key; the demo reads like real history.
+
+**Decisions:** ADR-0034 amendment (navigation zones), ADR-0030 amendment (Never
+timeout), a new ADR for the screenshot switch.
+
+**Blockers:** none.
+
+**Not in scope:** device synchronization, crypto portfolios, separate profiles,
+desktop and web clients.
+
+## Phase 9 – Release hardening
+
+**Status:** planned.
 
 - Security review against `technical/security.md`.
 - Performance and large-data testing.
@@ -916,8 +1075,9 @@ and web or desktop clients.
 
 ## Critical path
 
-1. **Phases 0-6 are complete (0.6.2).** Phase 7 is implemented and 0.7.0 is
-   released.
+1. **Phases 0-6 are complete (0.6.2).** Phase 7 is implemented; 0.7.0 is
+   released and 0.7.1 ships the dock correctness, unified gesture and visual
+   polish.
 2. **Phase 1 proves** encryption, portability, the design shell and the vertical
    slice.
 3. **Phase 2 builds** the ledger and the cash-side capital view.
@@ -931,7 +1091,10 @@ and web or desktop clients.
 8. **Phase 7 rebuilds** the expressive design system: frosted blur chrome, the
    two-island floating dock, segmented containment, selectable fonts and themes,
    semantic haptics, spring gestures and accessibility.
-9. **Phase 8 hardens** security, performance and release.
+9. **Phase 8 polishes** settings depth, navigation zones, security switches,
+   categories, tags and the remaining dialogs, and adds the quick-add fan,
+   circular charts, transaction sorting and a realistic demo profile.
+10. **Phase 9 hardens** security, performance and release.
 
 Do not start a phase before its blockers are closed. If a decision changes after
 code exists, write a superseding ADR and a migration plan; do not rewrite an
