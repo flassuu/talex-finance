@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -21,11 +22,10 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,7 +42,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
@@ -72,6 +71,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -84,6 +84,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -169,31 +170,47 @@ fun rememberDockScrollState(): DockScrollState = remember { DockScrollState() }
  * above the button.
  */
 private class DockGeometry {
-    var pillCoordinates: LayoutCoordinates? = null
-    var fabCoordinates: LayoutCoordinates? = null
+    var dockCoordinates: LayoutCoordinates? = null
+    var dock: Rect? = null
+    var pill: Rect? = null
+    var plus: Rect? = null
+    var fab: Rect? = null
     val slots = arrayOfNulls<Rect>(3)
     val bands = HashMap<Int, ItemBand>()
 
-    fun pillToRoot(position: Offset): Offset = pillCoordinates.toRoot(position)
-
-    fun fabToRoot(position: Offset): Offset = fabCoordinates.toRoot(position)
+    fun dockToRoot(position: Offset): Offset {
+        val coordinates = dockCoordinates ?: return position
+        return if (coordinates.isAttached) coordinates.localToRoot(position) else position
+    }
 
     fun slotLayout(): DockSlotLayout =
         DockSlotLayout(slots.map { rect -> rect?.let { SlotBounds(it.left, it.right) } })
 
-    fun bandIndexAt(y: Float): Int? =
-        bands.entries.firstOrNull { y >= it.value.top && y <= it.value.bottom }?.key
-
-    private fun LayoutCoordinates?.toRoot(position: Offset): Offset =
-        if (this != null && isAttached) localToRoot(position) else position
+    fun bandIndexAt(y: Float, expand: Float = 0f): Int? {
+        var best: Int? = null
+        var bestDistance = Float.MAX_VALUE
+        bands.forEach { (index, band) ->
+            if (y >= band.top - expand && y <= band.bottom + expand) {
+                val distance = kotlin.math.abs(y - (band.top + band.bottom) / 2f)
+                if (distance < bestDistance) {
+                    bestDistance = distance
+                    best = index
+                }
+            }
+        }
+        return best
+    }
 }
+
+private enum class DockDragMode { NONE, SLOTS, MENU }
 
 /**
  * The two-island floating dock: a pill with three configurable slots around the
  * quick-add button, plus a detached `=FABs` speed-dial (`product/ux.md` 7).
  *
- * The pill keeps its own horizontal drag over the slots, while the FAB handles a
- * tap, a stationary long-press and an upward hold-and-slide.
+ * One drag handler spans the whole dock, so the finger can move from a slot to
+ * the speed-dial and back without lifting. A tap or long-press on the FAB is
+ * handled by the FAB itself.
  */
 @Composable
 fun TalexFloatingDock(
@@ -222,10 +239,35 @@ fun TalexFloatingDock(
     val haptics = LocalTalexHaptics.current
     val activeIndex = destinations.indexOfFirst { isSelected(it, currentRoute) }
     val dockVisible = dockScroll.visible || menuState.isOpen
-    var dragIndex by remember { mutableStateOf<Int?>(null) }
+    var dragActive by remember { mutableStateOf(false) }
+    var dragTarget by remember { mutableStateOf<Int?>(null) }
+    var plusHovered by remember { mutableStateOf(false) }
+    // While dragging, `dragTarget == null` means "no slot highlighted" (over the
+    // FAB or the add button).
+    val visualIndex = if (dragActive) (dragTarget ?: -1) else activeIndex
 
     LaunchedEffect(menuState.isOpen) {
         if (!menuState.isOpen) geometry.bands.clear()
+    }
+    // Close the menu on actions that are not about it: a route change, the
+    // calculator opening, or the dock hiding on scroll.
+    LaunchedEffect(currentRoute) {
+        if (menuState.isOpen) {
+            menuState.closeMenu()
+            haptics?.perform(Feel.Fall)
+        }
+    }
+    LaunchedEffect(calculatorOpen) {
+        if (calculatorOpen && menuState.isOpen) {
+            menuState.closeMenu()
+            haptics?.perform(Feel.Fall)
+        }
+    }
+    LaunchedEffect(dockScroll.visible) {
+        if (!dockScroll.visible && menuState.isOpen) {
+            menuState.closeMenu()
+            haptics?.perform(Feel.Fall)
+        }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -291,8 +333,8 @@ fun TalexFloatingDock(
                             horizontalAlignment = Alignment.End,
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            overflow.asReversed().forEachIndexed { visualIndex, destination ->
-                                val overflowIndex = overflow.lastIndex - visualIndex
+                            overflow.asReversed().forEachIndexed { visualIndexItem, destination ->
+                                val overflowIndex = overflow.lastIndex - visualIndexItem
                                 AnimatedVisibility(
                                     visible = menuState.isOpen,
                                     enter = fadeIn(
@@ -326,7 +368,7 @@ fun TalexFloatingDock(
                                         },
                                         onClick = {
                                             menuState.closeMenu()
-                                            haptics?.perform(Feel.Confirm)
+                                            haptics?.perform(Feel.Tap)
                                             onNavigate(destination.route)
                                         },
                                     )
@@ -336,7 +378,174 @@ fun TalexFloatingDock(
                         }
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onGloballyPositioned {
+                                geometry.dockCoordinates = it
+                                geometry.dock = it.boundsInRoot()
+                            }
+                            .pointerInput(destinations, overflow.size) {
+                                val slotExpand = 14.dp.toPx()
+                                val menuExpand = 12.dp.toPx()
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    val startRoot = geometry.dockToRoot(down.position)
+                                    val startOnFab = geometry.fab?.contains(startRoot) == true
+                                    if (geometry.plus?.contains(startRoot) == true) {
+                                        return@awaitEachGesture
+                                    }
+                                    // Touching the pill while the menu is open closes it.
+                                    if (!startOnFab && menuState.isOpen) {
+                                        menuState.closeMenu()
+                                        haptics?.perform(Feel.Fall)
+                                    }
+
+                                    var mode = DockDragMode.NONE
+                                    var hoveredSlot =
+                                        geometry.slotLayout().indexAt(startRoot.x, slotExpand)
+                                    var hoveredMenu: Int? = null
+                                    var moved = false
+
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        val change = event.changes
+                                            .firstOrNull { it.id == down.id } ?: break
+                                        val root = geometry.dockToRoot(change.position)
+                                        if (!moved &&
+                                            (root - startRoot).getDistance() >
+                                            viewConfiguration.touchSlop
+                                        ) {
+                                            moved = true
+                                            dragActive = true
+                                            haptics?.perform(Feel.Press)
+                                        }
+
+                                        if (moved) {
+                                            val slot = geometry.slotLayout()
+                                                .indexAt(root.x, slotExpand)
+                                            val overFab = geometry.fab?.contains(root) == true
+                                            val overPill = geometry.pill?.contains(root) == true
+                                            val overPlus = geometry.plus?.contains(root) == true
+                                            val aboveDock = geometry.dock?.let {
+                                                root.y < it.top
+                                            } == true
+
+                                            when {
+                                                overPlus -> {
+                                                    if (!plusHovered) {
+                                                        plusHovered = true
+                                                        haptics?.perform(Feel.TickSoft)
+                                                    }
+                                                    if (mode == DockDragMode.MENU) {
+                                                        menuState.closeMenu()
+                                                        haptics?.perform(Feel.Fall)
+                                                    }
+                                                    mode = DockDragMode.SLOTS
+                                                    hoveredSlot = null
+                                                    dragTarget = null
+                                                }
+
+                                                overFab -> {
+                                                    plusHovered = false
+                                                    if (mode != DockDragMode.MENU) {
+                                                        mode = DockDragMode.MENU
+                                                        hoveredSlot = null
+                                                        dragTarget = null
+                                                        if (!menuState.isOpen) {
+                                                            menuState.openMenu()
+                                                            haptics?.perform(Feel.Rise)
+                                                        }
+                                                    }
+                                                    val index = geometry.bandIndexAt(root.y, menuExpand)
+                                                    if (index != hoveredMenu) {
+                                                        hoveredMenu = index
+                                                        menuState.setHovered(index)
+                                                        if (index != null) {
+                                                            haptics?.perform(Feel.TickSoft)
+                                                        }
+                                                    }
+                                                }
+
+                                                overPill -> {
+                                                    plusHovered = false
+                                                    if (mode == DockDragMode.MENU) {
+                                                        menuState.closeMenu()
+                                                        haptics?.perform(Feel.Fall)
+                                                    }
+                                                    mode = DockDragMode.SLOTS
+                                                    if (slot != null) {
+                                                        if (slot != hoveredSlot) {
+                                                            haptics?.perform(Feel.TickSoft)
+                                                        }
+                                                        hoveredSlot = slot
+                                                        dragTarget = slot
+                                                    }
+                                                }
+
+                                                aboveDock && (startOnFab ||
+                                                    mode == DockDragMode.MENU) -> {
+                                                    plusHovered = false
+                                                    if (mode != DockDragMode.MENU) {
+                                                        mode = DockDragMode.MENU
+                                                        hoveredSlot = null
+                                                        dragTarget = null
+                                                        if (!menuState.isOpen) {
+                                                            menuState.openMenu()
+                                                            haptics?.perform(Feel.Rise)
+                                                        }
+                                                    }
+                                                    val index = geometry.bandIndexAt(root.y, menuExpand)
+                                                    if (index != hoveredMenu) {
+                                                        hoveredMenu = index
+                                                        menuState.setHovered(index)
+                                                        if (index != null) {
+                                                            haptics?.perform(Feel.TickSoft)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            change.consume()
+                                        }
+
+                                        if (!change.pressed) {
+                                            when {
+                                                plusHovered -> {
+                                                    haptics?.perform(Feel.Tap)
+                                                    onQuickAdd()
+                                                }
+
+                                                mode == DockDragMode.SLOTS ||
+                                                    (mode == DockDragMode.NONE && !startOnFab) -> {
+                                                    hoveredSlot?.let { index ->
+                                                        if (index in destinations.indices) {
+                                                            haptics?.perform(Feel.Tap)
+                                                            onNavigate(
+                                                                destinations[index].route,
+                                                            )
+                                                        }
+                                                    }
+                                                }
+
+                                                mode == DockDragMode.MENU -> {
+                                                    val index = hoveredMenu
+                                                    if (index != null &&
+                                                        index in overflow.indices
+                                                    ) {
+                                                        menuState.closeMenu()
+                                                        haptics?.perform(Feel.Tap)
+                                                        onNavigate(overflow[index].route)
+                                                    }
+                                                    // Otherwise keep the menu open.
+                                                }
+                                            }
+                                            dragActive = false
+                                            dragTarget = null
+                                            plusHovered = false
+                                            break
+                                        }
+                                    }
+                                }
+                            },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Row(
@@ -344,38 +553,7 @@ fun TalexFloatingDock(
                                 .weight(1f)
                                 .height(64.dp)
                                 .frostedGlass(hazeState = hazeState, shape = CircleShape)
-                                .onGloballyPositioned { geometry.pillCoordinates = it }
-                                .pointerInput(destinations) {
-                                    detectHorizontalDragGestures(
-                                        onDragStart = { offset ->
-                                            haptics?.perform(Feel.Press)
-                                            val index = geometry.slotLayout()
-                                                .indexAt(geometry.pillToRoot(offset).x)
-                                            if (index != null) {
-                                                dragIndex = index
-                                                haptics?.perform(Feel.Tick)
-                                            }
-                                        },
-                                        onHorizontalDrag = { change, _ ->
-                                            val index = geometry.slotLayout()
-                                                .indexAt(geometry.pillToRoot(change.position).x)
-                                            if (index != null && index != dragIndex) {
-                                                dragIndex = index
-                                                haptics?.perform(Feel.Tick)
-                                            }
-                                        },
-                                        onDragEnd = {
-                                            dragIndex?.let { index ->
-                                                if (index in destinations.indices) {
-                                                    onNavigate(destinations[index].route)
-                                                }
-                                            }
-                                            dragIndex = null
-                                            haptics?.perform(Feel.Confirm)
-                                        },
-                                        onDragCancel = { dragIndex = null },
-                                    )
-                                }
+                                .onGloballyPositioned { geometry.pill = it.boundsInRoot() }
                                 .padding(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -388,26 +566,26 @@ fun TalexFloatingDock(
                                 DockSlot(
                                     destination = destinations[0],
                                     selected = activeIndex == 0,
-                                    highlighted = (dragIndex ?: activeIndex) == 0,
-                                    onClick = {
+                                    highlighted = visualIndex == 0,
+                                    onActivate = {
                                         haptics?.perform(Feel.Tap)
                                         onNavigate(destinations[0].route)
                                     },
                                     modifier = Modifier
-                                        .weight(slotWeight(activeIndex == 0))
+                                        .weight(slotWeight(visualIndex == 0))
                                         .widthIn(min = 44.dp)
                                         .onGloballyPositioned { geometry.slots[0] = it.boundsInRoot() },
                                 )
                                 DockSlot(
                                     destination = destinations[1],
                                     selected = activeIndex == 1,
-                                    highlighted = (dragIndex ?: activeIndex) == 1,
-                                    onClick = {
+                                    highlighted = visualIndex == 1,
+                                    onActivate = {
                                         haptics?.perform(Feel.Tap)
                                         onNavigate(destinations[1].route)
                                     },
                                     modifier = Modifier
-                                        .weight(slotWeight(activeIndex == 1))
+                                        .weight(slotWeight(visualIndex == 1))
                                         .widthIn(min = 44.dp)
                                         .onGloballyPositioned { geometry.slots[1] = it.boundsInRoot() },
                                 )
@@ -416,6 +594,10 @@ fun TalexFloatingDock(
                                 onClick = onQuickAdd,
                                 haptics = haptics,
                                 calculatorOpen = calculatorOpen,
+                                highlighted = plusHovered,
+                                modifier = Modifier.onGloballyPositioned {
+                                    geometry.plus = it.boundsInRoot()
+                                },
                             )
                             Row(
                                 modifier = Modifier.weight(1f),
@@ -424,13 +606,13 @@ fun TalexFloatingDock(
                                 DockSlot(
                                     destination = destinations[2],
                                     selected = activeIndex == 2,
-                                    highlighted = (dragIndex ?: activeIndex) == 2,
-                                    onClick = {
+                                    highlighted = visualIndex == 2,
+                                    onActivate = {
                                         haptics?.perform(Feel.Tap)
                                         onNavigate(destinations[2].route)
                                     },
                                     modifier = Modifier
-                                        .weight(slotWeight(activeIndex == 2))
+                                        .weight(slotWeight(visualIndex == 2))
                                         .widthIn(min = 44.dp)
                                         .onGloballyPositioned { geometry.slots[2] = it.boundsInRoot() },
                                 )
@@ -443,11 +625,10 @@ fun TalexFloatingDock(
                             menuState = menuState,
                             hazeState = hazeState,
                             haptics = haptics,
-                            geometry = geometry,
-                            onNavigate = onNavigate,
+                            dragging = dragActive,
                             modifier = Modifier
                                 .widthIn(min = 64.dp, max = maxFabWidth)
-                                .onGloballyPositioned { geometry.fabCoordinates = it },
+                                .onGloballyPositioned { geometry.fab = it.boundsInRoot() },
                         )
                     }
                 }
@@ -470,17 +651,10 @@ private fun slotWeight(selected: Boolean): Float {
 private fun DockSlot(
     destination: NavDestination,
     selected: Boolean,
-    onClick: () -> Unit,
+    onActivate: () -> Unit,
     modifier: Modifier = Modifier,
     highlighted: Boolean = selected,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val iconScale by animateFloatAsState(
-        targetValue = if (pressed) 0.9f else 1f,
-        animationSpec = TalexMotion.SpatialFast,
-        label = "slotIconScale",
-    )
     val containerColor by animateColorAsState(
         targetValue = if (highlighted) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
@@ -499,14 +673,23 @@ private fun DockSlot(
         animationSpec = tween<Color>(durationMillis = 160),
         label = "slotBorder",
     )
-    // Read the target, not the animated background: when the highlight leaves,
-    // the label switches to the light colour at once so it never fades out as
-    // dark text over the frosted surface.
-    val contentColor = if (highlighted) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
+    // On entry the content starts light and darkens exactly while the container
+    // fades in; on exit it snaps light at once, so it never fades out as dark
+    // text over the frosted pill.
+    val contentProgress = remember { Animatable(if (highlighted) 1f else 0f) }
+    LaunchedEffect(highlighted) {
+        if (highlighted) {
+            contentProgress.animateTo(1f, tween(durationMillis = 160))
+        } else {
+            contentProgress.snapTo(0f)
+        }
     }
+    val contentColor = lerp(
+        MaterialTheme.colorScheme.onSurfaceVariant,
+        MaterialTheme.colorScheme.onPrimaryContainer,
+        contentProgress.value,
+    )
+    val label = stringResource(destination.labelRes)
 
     Row(
         modifier = modifier
@@ -514,27 +697,24 @@ private fun DockSlot(
             .clip(CircleShape)
             .background(containerColor)
             .border(width = 1.dp, color = borderColor, shape = CircleShape)
-            .selectable(
-                selected = selected,
-                interactionSource = interaction,
-                indication = null,
-                role = Role.Tab,
-                onClick = onClick,
-            )
+            .semantics(mergeDescendants = true) {
+                role = Role.Tab
+                this.selected = selected
+                contentDescription = label
+                onClick {
+                    onActivate()
+                    true
+                }
+            }
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
         Icon(
             imageVector = destination.icon,
-            contentDescription = if (highlighted) null else stringResource(destination.labelRes),
+            contentDescription = null,
             tint = contentColor,
-            modifier = Modifier
-                .size(22.dp)
-                .graphicsLayer {
-                    scaleX = iconScale
-                    scaleY = iconScale
-                },
+            modifier = Modifier.size(22.dp),
         )
         AnimatedVisibility(
             visible = highlighted,
@@ -545,7 +725,6 @@ private fun DockSlot(
                 animationSpec = spring(dampingRatio = 0.72f, stiffness = 380f),
             ) + fadeOut(animationSpec = tween(90)),
         ) {
-            val label = stringResource(destination.labelRes)
             Text(
                 text = label,
                 style = MaterialTheme.typography.titleMedium,
@@ -568,15 +747,27 @@ private fun QuickAddButton(
     onClick: () -> Unit,
     haptics: TalexHaptics?,
     calculatorOpen: Boolean,
+    highlighted: Boolean,
+    modifier: Modifier = Modifier,
 ) {
-    Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+    val scale by animateFloatAsState(
+        targetValue = if (highlighted) 1.16f else 1f,
+        animationSpec = TalexMotion.SpatialFast,
+        label = "plusScale",
+    )
+    Box(modifier = modifier.size(48.dp), contentAlignment = Alignment.Center) {
         if (!calculatorOpen) {
             FilledIconButton(
                 onClick = {
                     haptics?.perform(Feel.Tap)
                     onClick()
                 },
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier
+                    .size(48.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    },
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -598,13 +789,12 @@ private fun FabIsland(
     menuState: FabMenuState,
     hazeState: HazeState,
     haptics: TalexHaptics?,
-    geometry: DockGeometry,
-    onNavigate: (String) -> Unit,
+    dragging: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val activeOverflow = overflow.firstOrNull { it.route == currentRoute }
     val baseIcon = activeOverflow?.icon ?: Icons.Rounded.Menu
-    val showLabel = !menuState.isOpen && activeOverflow != null
+    val showLabel = !menuState.isOpen && !dragging && activeOverflow != null
     val corner by animateDpAsState(
         targetValue = if (menuState.isOpen) 28.dp else 20.dp,
         animationSpec = spring(dampingRatio = 0.62f, stiffness = 680f),
@@ -663,35 +853,6 @@ private fun FabIsland(
                             haptics?.perform(Feel.Rise)
                         }
                     },
-                )
-            }
-            .pointerInput(overflow.size) {
-                detectVerticalDragGestures(
-                    onDragStart = {
-                        if (!menuState.isOpen) {
-                            menuState.openMenu()
-                            haptics?.perform(Feel.Press)
-                        }
-                    },
-                    onVerticalDrag = { change, _ ->
-                        val index = geometry.bandIndexAt(geometry.fabToRoot(change.position).y)
-                        if (index != menuState.hoveredIndex) {
-                            menuState.setHovered(index)
-                            if (index != null) haptics?.perform(Feel.Tick)
-                        }
-                    },
-                    onDragEnd = {
-                        val index = menuState.hoveredIndex
-                        if (index != null && index in overflow.indices) {
-                            menuState.closeMenu()
-                            haptics?.perform(Feel.Confirm)
-                            onNavigate(overflow[index].route)
-                        } else {
-                            menuState.closeMenu()
-                            haptics?.perform(Feel.Fall)
-                        }
-                    },
-                    onDragCancel = { menuState.closeMenu() },
                 )
             }
             .padding(horizontal = if (showLabel) 14.dp else 12.dp),

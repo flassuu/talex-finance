@@ -6,9 +6,20 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The dock can be dragged both ways: from a tab onto the overflow button and back, with the highlight following the finger.
+- The add button grows when the finger passes over it and runs its action on release, as a placeholder for the quick-entry fan.
+- The overflow button hides its label while the dock is being dragged.
+- Slot and speed-dial hit zones are slightly wider, so a swipe never falls into a gap.
+- Switches use a soft haptic, openings a stronger one, and the overflow button opens and closes with a medium one.
+
 ### Fixed
 
 - Swiping across the dock tabs works again, and holding the overflow button opens its menu without moving the finger.
+- The dock highlight disappears when the finger leaves the pill for the overflow button or the add button.
+- Passing over the add button no longer opens the overflow menu.
+- The overflow menu closes on a route change, the calculator opening or the dock hiding.
 
 ## [0.7.1] - 2026-12-02
 

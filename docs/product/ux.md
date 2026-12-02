@@ -221,7 +221,8 @@ continuously. Controlled by **Settings ▸ Appearance ▸ Haptic feedback**.
 | Feel | Primitive composition (API 30+) | Fallback | When triggered |
 |---|---|---|---|
 | `Tap` | `PRIMITIVE_CLICK` (`0.55f`) | `VIRTUAL_KEY` | Calculator keys, standard buttons, opening a card or row. |
-| `Tick` | `PRIMITIVE_TICK` (`0.75f`) | `CLOCK_TICK` | Sliding across dock slots, hovering speed-dial items, moving calculator caret, changing period chips. |
+| `Tick` | `PRIMITIVE_TICK` (`0.75f`) | `CLOCK_TICK` | Moving the calculator caret, changing period chips. |
+| `TickSoft` | `PRIMITIVE_TICK` (`0.45f`) | `CLOCK_TICK` | Switching dock tabs or hovering speed-dial items during a swipe (a soft pass-over). |
 | `Press` | `PRIMITIVE_TICK` (`0.45f`) | `LONG_PRESS` | Finger-down on the Overview Hero chart, entering dock drag mode or FAB hold-and-slide mode. |
 | `ToggleOn` | `CLICK (0.8f)` + `40ms` + `TICK (0.5f)` | `TOGGLE_ON` / `CONTEXT_CLICK` | Enabling a switch, selecting an entry-type pill (`Expense`, `Income`, `Split`, `Refund`, `Transfer`). |
 | `ToggleOff` | `PRIMITIVE_TICK` (`0.65f`) | `TOGGLE_OFF` / `CLOCK_TICK` | Disabling a switch, collapsing an expanded section. |
@@ -280,6 +281,9 @@ centre and the pill and FAB share the available width:
     minimum before the overflow label ellipsizes.
   - `48.dp × 48.dp` circular button (`CircleShape`), `primary` container with an
     `onPrimary` `+` icon.
+  - During a dock drag, passing over the add button clears the slot highlight and
+    enlarges the button; releasing over it runs its action (a placeholder for the
+    quick-entry fan).
   - Tapping plays `Feel.Tap` and opens `EntryEditScreen` defaulting to `EXPENSE`
     (D-041).
 - **Interactive Drag-to-Select:** long-pressing or dragging horizontally across the
@@ -315,9 +319,10 @@ centre and the pill and FAB share the available width:
     label (`titleSmall`), minimum height `48.dp`.
   - **Dual interaction:** tap toggles/selects; hold-and-slide enters drag-picker
     mode with root-coordinate hit-testing of the measured item bands, magnetic
-    hover (`1.06f`), `Feel.Tick` on hover and `Feel.Confirm` on release. A plain
+    hover (`1.06f`), `Feel.TickSoft` on hover and `Feel.Tap` on release. A plain
     long-press opens the menu without moving, and one gesture spans the pill and
-    the FAB so the finger can travel from a slot to an item and back.
+    the FAB so the finger can travel from a slot to an item and back. Touching
+    the pill, changing route or opening the calculator closes the menu.
 
 ### 7.3 Auto-hide on scroll
 

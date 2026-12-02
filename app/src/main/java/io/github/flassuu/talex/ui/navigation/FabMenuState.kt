@@ -35,9 +35,25 @@ data class SlotBounds(val left: Float, val right: Float)
  * which caused the wrong slot to be picked on long, wrapped labels).
  */
 data class DockSlotLayout(val slots: List<SlotBounds?>) {
-    fun indexAt(x: Float): Int? =
-        slots.indexOfFirst { it != null && x >= it.left && x <= it.right }
-            .takeIf { it >= 0 }
+    /**
+     * Resolves the slot under [x]. [expand] widens every zone a little so a
+     * swipe switches before the finger fully reaches the next slot; when two
+     * expanded zones overlap, the nearest centre wins.
+     */
+    fun indexAt(x: Float, expand: Float = 0f): Int? {
+        var best: Int? = null
+        var bestDistance = Float.MAX_VALUE
+        slots.forEachIndexed { index, bounds ->
+            if (bounds != null && x >= bounds.left - expand && x <= bounds.right + expand) {
+                val distance = kotlin.math.abs(x - (bounds.left + bounds.right) / 2f)
+                if (distance < bestDistance) {
+                    bestDistance = distance
+                    best = index
+                }
+            }
+        }
+        return best
+    }
 }
 
 /** The vertical band of one speed-dial item, in root pixels. */

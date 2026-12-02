@@ -20,6 +20,7 @@ enum class Feel {
     Tap,
     Press,
     Tick,
+    TickSoft,
     ToggleOn,
     ToggleOff,
     Confirm,
@@ -141,7 +142,7 @@ class AndroidHapticSink(context: Context) : HapticSink {
             VibrationEffect.Composition.PRIMITIVE_CLICK,
         )
 
-        Feel.Press, Feel.Tick, Feel.ToggleOff -> intArrayOf(
+        Feel.Press, Feel.Tick, Feel.TickSoft, Feel.ToggleOff -> intArrayOf(
             VibrationEffect.Composition.PRIMITIVE_TICK,
         )
 
@@ -192,6 +193,11 @@ class AndroidHapticSink(context: Context) : HapticSink {
             Feel.Tick -> composition.addPrimitive(
                 VibrationEffect.Composition.PRIMITIVE_TICK,
                 0.9f,
+            )
+
+            Feel.TickSoft -> composition.addPrimitive(
+                VibrationEffect.Composition.PRIMITIVE_TICK,
+                0.45f,
             )
 
             Feel.ToggleOn -> {
@@ -250,13 +256,14 @@ class AndroidHapticSink(context: Context) : HapticSink {
     }
 
     private fun legacyDuration(feel: Feel): Long = when (feel) {
-        Feel.Tap -> 15L
-        Feel.Press -> 10L
-        Feel.Tick -> 10L
+        Feel.Tap -> 34L
+        Feel.Press -> 16L
+        Feel.Tick -> 18L
+        Feel.TickSoft -> 20L
         Feel.ToggleOn -> 25L
-        Feel.ToggleOff -> 12L
-        Feel.Rise -> 20L
-        Feel.Fall -> 16L
+        Feel.ToggleOff -> 15L
+        Feel.Rise -> 26L
+        Feel.Fall -> 24L
         Feel.Confirm -> 40L
         Feel.Reject -> 50L
     }
