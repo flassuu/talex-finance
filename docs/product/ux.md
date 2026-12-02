@@ -398,34 +398,39 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
 
 1. **Connected Type Selector (`EntryTypeBar`):**
    - At the top of `EntryEditScreen`: a horizontal M3 Expressive connected
-     segmented button bar (`Expense`, `Income`, `Split`, `Transfer`, `Refund`).
+     segmented button bar (`Expense`, `Income`, `Split`, `Refund`, `Transfer`).
+   - Swiping left or right across the form switches to the next or previous
+     type; the content below the bar slides in from the direction of the change.
    - Switching type plays `Feel.ToggleOn`, morphs the selected segment from
      `CornerSmall (8.dp)` to `CornerFull (CircleShape)` on `SpatialFast`, and
-     preserves the entered amount.
+     keeps the entered amount. Tapping the active type does nothing.
+   - `Split` is a first-class type: picking any other type turns it off.
 2. **Hero Amount Trigger:**
-   - Instead of a tiny outlined text box, the amount field at the top of the entry
-     form is a prominent **Amount Card** (`displaySmall` Bold `tnum` with currency
-     badge) that opens `CalculatorSheet` on tap.
-3. **Expressive Pickers (replacing raw `OutlinedButton + DropdownMenu`):**
-   - **Account selector** (and `From -> To` accounts on Transfer): horizontal
-     scrollable pill chips or a clean bottom-sheet picker showing account icon,
-     name, currency and current balance.
-   - **Category selector:** grouped filter chips or a fast bottom-sheet grid with
-     parent/child visual hierarchy.
-   - **Date & Tags:** compact tonal capsules (`Today`, `Yesterday`, or calendar
-     picker; inline tag chips with `+ Tag`).
-4. **Spring-driven `CalculatorSheet`:**
-   - Frosted/tonal bottom sheet (`RoundedCornerShape(topStart = 28.dp, topEnd =
-     28.dp)`).
-   - **1:1 Drag & Velocity Release:** dragging the top handle tracks `1:1`
-     (`snapTo`) between Compact mode (`52.dp` key height), Expanded mode (square
-     keys), and Dismiss. Releasing the handle hands off to `SpatialDefault` seeded
-     with the finger's release velocity (`initialVelocity`) and fires `Feel.Rise`
-     or `Feel.Fall`.
-   - **Keys:** pill/circle keys with `PressIn`/`PressOut` scale (`0.92f`),
-     `Feel.Tap` on every digit/operator, `Feel.Tick` on caret tap, `Feel.Confirm`
-     on `✓` commit, and `Feel.Reject` + horizontal shake spring if an invalid
-     expression cannot be reduced.
+   - The amount field is a prominent **Amount Card** (`displaySmall` Bold `tnum`
+     with a currency badge) that opens the calculator on tap.
+   - The currency badge is tinted by type: red for spending, green for income,
+     violet for transfer and amber for a refund, at a dim alpha so it reads in
+     both themes and with dynamic colour.
+3. **Tonal fields (replacing raw `OutlinedButton + DropdownMenu`):**
+   - Every field shares one shape: a thin label above and a
+     `RoundedCornerShape(16.dp)` `surfaceContainer` row.
+   - **Account, category and date** open bottom-sheet pickers; the date adds
+     previous and next arrows in separate square shapes.
+   - **Description** is multiline and sits above the account; **Payee**, the tag
+     input and the split-line note use the same tonal input.
+   - **Tags** sit under the add-tag field, whose `+` is a square tonal button.
+4. **Spring-driven Calculator Sheet:**
+   - The sheet opens by morphing out of the dock: the panel scales up from the
+     dock height with its bottom edge anchored at the dock while the dock fades
+     out. The panel is frosted like the dock, without dimming the screen.
+   - **1:1 drag:** the handle tracks the finger in absolute root coordinates
+     between Compact and Expanded, so the resize never fights the moving handle.
+     Pulling below Compact peels the sheet away with the same reveal as the tap
+     close, controlled by the finger.
+   - Confirming writes the value at once and then plays the close.
+   - **Keys:** the app font, a bolder weight, a backspace icon, `Feel.Tap` on
+     every key, `Feel.Tick` on a caret tap, `Feel.Confirm` on `✓`, and
+     `Feel.Reject` with a shake on an invalid expression.
 
 ### 8.3 Unlock and Onboarding Wizard (Hero Moment #3)
 

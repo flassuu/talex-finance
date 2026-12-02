@@ -694,7 +694,7 @@ capital dashboard, 7.5 the entry form and spring calculator, 7.6 the secondary
 screens and the expressive Setup/Unlock flow, and 7.7 accessibility are in
 place; ADR-0039 is accepted and ADR-0040 replaces its font choice. 0.7.0 was
 released on 2026-12-01. The 7.8-7.10 dock correction and unified gesture ship
-as 0.7.1.
+as 0.7.1, and 0.7.2 refines the entry form and the calculator.
 
 ### 7.1 Design tokens, theme engine, fonts and haptics (`ui/theme`, `ui/haptics`)
 

@@ -6,18 +6,30 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-02
+
+### Added
+
+- Swipe left or right across the entry form to switch between expense, income, split, refund and transfer.
+- A date stepper with previous and next arrows beside the date.
+- The currency badge is tinted by type: red for spending, green for income, violet for transfer and amber for a refund.
+
 ### Changed
 
-- The dock can be dragged both ways: from a tab onto the overflow button and back, with the highlight following the finger.
-- The add button grows when the finger passes over it and runs its action on release, as a placeholder for the quick-entry fan.
-- The overflow button hides its label while the dock is being dragged.
-- Slot and speed-dial hit zones are slightly wider, so a swipe never falls into a gap.
-- Switches use a soft haptic, openings a stronger one, and the overflow button opens and closes with a medium one.
+- The calculator keeps the add button centred, opens by morphing out of the dock and follows the finger 1:1 while resizing.
+- The calculator panel is frosted like the dock, without dimming the screen, and the value is written as soon as you confirm.
+- The calculator keys use the app font, a bolder weight and a backspace icon.
+- The entry form uses one tonal style for every field, with a thinner label, a multiline description and tags under the add-tag field.
+- Split is a separate operation type, and notes are merged into the description.
+- The bottom save button is gone; saving stays in the top bar.
+- The overflow button opens and closes with a medium haptic, and switching tabs uses a soft one.
+- Tapping an open dock tab no longer replays its screen animation.
 
 ### Fixed
 
-- Swiping across the dock tabs works again, and holding the overflow button opens its menu without moving the finger.
-- The dock highlight disappears when the finger leaves the pill for the overflow button or the add button.
+- Dragging the calculator no longer stutters or slows down near the compact size.
+- Erasing in the calculator no longer cross-fades the whole expression.
+- The dock can be dragged both ways between a tab and the overflow button, and the highlight disappears when the finger leaves the pill.
 - Passing over the add button no longer opens the overflow menu.
 - The overflow menu closes on a route change, the calculator opening or the dock hiding.
 
