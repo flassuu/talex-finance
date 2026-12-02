@@ -315,9 +315,17 @@ private fun MainShell(slots: List<String>) {
             slots = slots,
             hazeState = hazeState,
             dockScroll = dockScroll,
-            onNavigate = navController::navigateTopLevel,
-            onQuickAdd = { navController.navigate(Routes.entryNew("EXPENSE")) },
-            calculatorOpen = calculator.isOpen,
+            onNavigate = { route ->
+                if (route != currentRoute) navController.navigateTopLevel(route)
+            },
+            onQuickAdd = {
+                if (currentRoute == Routes.ENTRY_NEW || currentRoute == Routes.ENTRY_EDIT) {
+                    calculator.requestQuickOpen()
+                } else {
+                    navController.navigate(Routes.entryNew("EXPENSE"))
+                }
+            },
+            calculatorOpen = calculator.visible,
             modifier = Modifier.fillMaxSize(),
         )
         CalculatorOverlay(

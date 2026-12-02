@@ -242,6 +242,16 @@ fun TalexFloatingDock(
     var dragActive by remember { mutableStateOf(false) }
     var dragTarget by remember { mutableStateOf<Int?>(null) }
     var plusHovered by remember { mutableStateOf(false) }
+    val dockAlpha by animateFloatAsState(
+        targetValue = if (calculatorOpen) 0f else 1f,
+        animationSpec = tween(durationMillis = 160),
+        label = "dockAlpha",
+    )
+    val dockScale by animateFloatAsState(
+        targetValue = if (calculatorOpen) 0.94f else 1f,
+        animationSpec = tween(durationMillis = 160),
+        label = "dockScale",
+    )
     // While dragging, `dragTarget == null` means "no slot highlighted" (over the
     // FAB or the add button).
     val visualIndex = if (dragActive) (dragTarget ?: -1) else activeIndex
@@ -320,6 +330,11 @@ fun TalexFloatingDock(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .graphicsLayer {
+                            alpha = dockAlpha
+                            scaleX = dockScale
+                            scaleY = dockScale
+                        }
                         .navigationBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.End,
