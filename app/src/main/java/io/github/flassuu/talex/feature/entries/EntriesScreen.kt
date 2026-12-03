@@ -1,5 +1,8 @@
 package io.github.flassuu.talex.feature.entries
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +20,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
@@ -40,14 +45,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,6 +80,7 @@ import io.github.flassuu.talex.domain.repository.CategoryRepository
 import io.github.flassuu.talex.domain.repository.EntryRepository
 import io.github.flassuu.talex.ui.component.EmptyStateCard
 import io.github.flassuu.talex.ui.component.TalexScreen
+import io.github.flassuu.talex.ui.component.TalexMorphSurface
 import io.github.flassuu.talex.ui.component.categoryDisplayName
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.entryTypeLabel
@@ -200,76 +212,80 @@ class EntriesViewModel @Inject constructor(
 fun TransactionsScreen(
     onOpenEntry: (String) -> Unit,
     onOpenTransfer: (String) -> Unit,
+    startSearch: Boolean = false,
     viewModel: EntriesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var sortMenuOpen by remember { mutableStateOf(false) }
-    var searchOpen by remember { mutableStateOf(false) }
+    var searchOpen by rememberSaveable { mutableStateOf(startSearch) }
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(searchOpen) {
+        if (searchOpen) focusRequester.requestFocus()
+    }
 
     TalexScreen(
         title = stringResource(R.string.transactions_title),
-        actions = {
-            IconButton(onClick = { sortMenuOpen = true }) {
-                Icon(
-                    imageVector = Icons.Outlined.Sort,
-                    contentDescription = stringResource(R.string.sort_action),
+        titleContent = if (searchOpen) {
+            {
+                SearchTopBar(
+                    query = state.searchQuery,
+                    onQuery = viewModel::setQuery,
+                    focusRequester = focusRequester,
                 )
             }
-            TalexMenu(expanded = sortMenuOpen, onDismissRequest = { sortMenuOpen = false }) {
-                TransactionSort.entries.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(sortLabel(option)) },
-                        onClick = {
-                            viewModel.setSort(option)
-                            sortMenuOpen = false
-                        },
+        } else {
+            null
+        },
+        navigationIcon = if (searchOpen) {
+            {
+                IconButton(
+                    onClick = {
+                        if (state.searchQuery.isNotEmpty()) {
+                            viewModel.clearQuery()
+                        } else {
+                            searchOpen = false
+                        }
+                    },
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = stringResource(R.string.back_action),
                     )
                 }
             }
-            IconButton(onClick = { searchOpen = true }) {
-                Icon(
-                    imageVector = Icons.Outlined.Search,
-                    contentDescription = stringResource(R.string.search_hint),
-                )
+        } else {
+            null
+        },
+        actions = {
+            if (!searchOpen) {
+                IconButton(onClick = { sortMenuOpen = true }) {
+                    Icon(
+                        imageVector = Icons.Outlined.Sort,
+                        contentDescription = stringResource(R.string.sort_action),
+                    )
+                }
+                TalexMenu(expanded = sortMenuOpen, onDismissRequest = { sortMenuOpen = false }) {
+                    TransactionSort.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(sortLabel(option)) },
+                            onClick = {
+                                viewModel.setSort(option)
+                                sortMenuOpen = false
+                            },
+                        )
+                    }
+                }
+                IconButton(onClick = { searchOpen = true }) {
+                    Icon(
+                        imageVector = Icons.Outlined.Search,
+                        contentDescription = stringResource(R.string.search_hint),
+                    )
+                }
             }
         },
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            if (searchOpen || state.searchQuery.isNotEmpty()) {
-                OutlinedTextField(
-                    value = state.searchQuery,
-                    onValueChange = viewModel::setQuery,
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                    placeholder = { Text(stringResource(R.string.search_hint)) },
-                    singleLine = true,
-                    shape = CircleShape,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = Color.Transparent,
-                    ),
-                    trailingIcon = {
-                        IconButton(
-                            onClick = {
-                                if (state.searchQuery.isNotEmpty()) {
-                                    viewModel.clearQuery()
-                                } else {
-                                    searchOpen = false
-                                }
-                            },
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Close,
-                                contentDescription = stringResource(R.string.clear_filter),
-                            )
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
             if (state.entries.isEmpty()) {
                 Box(
                     modifier = Modifier.fillMaxSize().padding(24.dp),
@@ -374,6 +390,68 @@ private fun entryClick(
 }
 
 @Composable
+private fun SearchTopBar(
+    query: String,
+    onQuery: (String) -> Unit,
+    focusRequester: FocusRequester,
+) {
+    var appeared by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { appeared = true }
+    val scale by animateFloatAsState(
+        targetValue = if (appeared) 1f else 0.9f,
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = 700f),
+        label = "searchScale",
+    )
+    val alpha by animateFloatAsState(
+        targetValue = if (appeared) 1f else 0f,
+        animationSpec = tween(160),
+        label = "searchAlpha",
+    )
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                this.alpha = alpha
+            },
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicTextField(
+                value = query,
+                onValueChange = onQuery,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.titleMedium.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                ),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                modifier = Modifier.weight(1f).focusRequester(focusRequester),
+                decorationBox = { inner ->
+                    if (query.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.search_placeholder),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    inner()
+                },
+            )
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                imageVector = Icons.Outlined.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
 private fun DayHeader(day: LocalDate, entries: List<Entry>) {
     val net = remember(entries) { dayNet(entries) }
     val dayLabel = remember(day) {
@@ -448,21 +526,16 @@ private fun TransactionRow(
         else -> scheme.onSurface
     }
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = segmentShape(index, count),
+    TalexMorphSurface(
+        index = index,
+        count = count,
+        modifier = modifier,
         color = scheme.surfaceContainer,
+        onClick = onClick,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(
-                    if (onClick != null) {
-                        Modifier.clickable(role = Role.Button, onClick = onClick)
-                    } else {
-                        Modifier
-                    },
-                )
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
