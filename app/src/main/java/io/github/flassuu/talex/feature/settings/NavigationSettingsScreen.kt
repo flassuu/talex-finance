@@ -156,6 +156,7 @@ private fun NavRow(
     onMoveTo: (NavZone) -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    val label = stringResource(destination.labelRes)
     val density = LocalDensity.current
     val dragThreshold = with(density) { 36.dp.toPx() }
     var dragAccum by remember(destination.route) { mutableFloatStateOf(0f) }
@@ -193,26 +194,29 @@ private fun NavRow(
         )
         Spacer(Modifier.width(12.dp))
         Text(
-            text = stringResource(destination.labelRes),
+            text = label,
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.weight(1f),
         )
         IconButton(onClick = { onMove(-1) }, enabled = canMoveUp) {
             Icon(
                 imageVector = Icons.Outlined.KeyboardArrowUp,
-                contentDescription = stringResource(R.string.settings_navigation_move_up),
+                contentDescription = stringResource(R.string.settings_navigation_move_up) +
+                    ": " + label,
             )
         }
         IconButton(onClick = { onMove(1) }, enabled = canMoveDown) {
             Icon(
                 imageVector = Icons.Outlined.KeyboardArrowDown,
-                contentDescription = stringResource(R.string.settings_navigation_move_down),
+                contentDescription = stringResource(R.string.settings_navigation_move_down) +
+                    ": " + label,
             )
         }
         IconButton(onClick = { menuOpen = true }) {
             Icon(
                 imageVector = Icons.Outlined.DragHandle,
-                contentDescription = stringResource(R.string.settings_navigation_move_zone),
+                contentDescription = stringResource(R.string.settings_navigation_move_zone) +
+                    ": " + label,
             )
         }
         TalexMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {

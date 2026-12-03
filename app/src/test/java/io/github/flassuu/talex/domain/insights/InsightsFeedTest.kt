@@ -71,8 +71,9 @@ class InsightsFeedTest {
         assertTrue(insights.motivation.any { it.kind == MotivationKind.GOAL_PROGRESS })
         val eta = insights.predictions.firstOrNull { it.kind == PredictionKind.GOAL_ETA }
         assertTrue(eta != null)
-        assertEquals(9, eta!!.months)
-        assertEquals(LocalDate.of(2027, 3, 15), eta.etaDate)
+        // The goal is two months old, so 30 000 / 2 = 15 000 per month.
+        assertEquals(6, eta!!.months)
+        assertEquals(LocalDate.of(2026, 12, 15), eta.etaDate)
     }
 
     @Test
@@ -94,7 +95,7 @@ class InsightsFeedTest {
             it.kind == MotivationKind.BUDGET_STREAK
         }
         assertTrue(streak != null)
-        assertEquals(6, streak!!.months)
+        assertEquals(13, streak!!.months)
     }
 
     @Test
@@ -175,16 +176,68 @@ class InsightsFeedTest {
         assertTrue(insights.predictions.isEmpty())
     }
 
+    @Test
+    fun recurringIncomeIsNotForecastAsAPayment() {
+        val rule = RecurringRule(
+            id = "r1",
+            accountId = "a",
+            type = EntryType.INCOME,
+            amount = Money(280_000, eur),
+            description = "Salary",
+            categoryId = null,
+            frequency = Frequency.MONTHLY,
+            anchorDate = LocalDate.of(2026, 1, 20),
+            nextDueDate = LocalDate.of(2026, 6, 20),
+            active = true,
+        )
+        val insights = compute(recurring = listOf(rule))
+        assertTrue(insights.predictions.none { it.kind == PredictionKind.RECURRING_DUE })
+    }
+
+    @Test
+    fun aBudgetOnAChildCategoryCoversItsParent() {
+        val child = Category(
+            id = "c2",
+            kind = CategoryKind.EXPENSE,
+            name = "Coffee",
+            parentId = food.id,
+            archived = false,
+        )
+        val budget = Budget(
+            id = "b1",
+            categoryId = child.id,
+            amount = Money(10_000, eur),
+            effectiveFrom = LocalDate.of(2026, 1, 1),
+        )
+        val insights = compute(
+            categories = listOf(food, child),
+            budgets = listOf(budget),
+            entries = listOf(
+                Entry(
+                    id = "e1",
+                    accountId = "a",
+                    type = EntryType.EXPENSE,
+                    amount = Money(-5_000, eur),
+                    date = LocalDate.of(2026, 6, 10),
+                    description = "coffee",
+                    categoryId = child.id,
+                ),
+            ),
+        )
+        assertTrue(insights.advice.none { it.kind == AdviceKind.UNBUDGETED_CATEGORY })
+    }
+
     private fun compute(
         entries: List<Entry> = emptyList(),
         budgets: List<Budget> = emptyList(),
         goals: List<Goal> = emptyList(),
         recurring: List<RecurringRule> = emptyList(),
         settings: InsightSettings = InsightSettings(),
+        categories: List<Category> = listOf(food),
     ): Insights = computeInsights(
         accounts = emptyList(),
         entries = entries,
-        categories = listOf(food),
+        categories = categories,
         budgets = budgets,
         valuations = emptyList(),
         base = eur,

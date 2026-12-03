@@ -84,6 +84,30 @@ class NavigationPreferencesTest {
     }
 
     @Test
+    fun movingADefaultRouteToFabStillLeavesThreeDockSlots() {
+        val setup = NavigationPreferences.sanitize(
+            listOf(RouteKeys.TRANSACTIONS, RouteKeys.ACCOUNTS),
+            listOf(RouteKeys.OVERVIEW),
+            emptyList(),
+        )
+        assertEquals(3, setup.dock.size)
+        assertTrue(RouteKeys.OVERVIEW in setup.dock)
+        assertFalse(RouteKeys.OVERVIEW in setup.fab)
+    }
+
+    @Test
+    fun aHiddenDefaultRouteIsNotPulledBackIntoTheDock() {
+        val setup = NavigationPreferences.sanitize(
+            listOf(RouteKeys.TRANSACTIONS, RouteKeys.ACCOUNTS),
+            emptyList(),
+            listOf(RouteKeys.OVERVIEW),
+        )
+        assertEquals(3, setup.dock.size)
+        assertTrue(RouteKeys.OVERVIEW in setup.hidden)
+        assertFalse(RouteKeys.OVERVIEW in setup.dock)
+    }
+
+    @Test
     fun everyRouteLivesInExactlyOneZone() {
         val setup = NavigationPreferences.sanitize(
             NavigationPreferences.DEFAULT,

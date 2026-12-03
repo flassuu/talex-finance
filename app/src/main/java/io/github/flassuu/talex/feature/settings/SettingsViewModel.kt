@@ -33,6 +33,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
@@ -124,6 +126,9 @@ class SettingsViewModel @Inject constructor(
             allowScreenshots = SecurityPreferences.allowScreenshots(context),
         ),
     )
+
+    /** Serializes insight edits so a fast second tap cannot overwrite the first. */
+    private val insightsMutex = Mutex()
 
     val uiState: StateFlow<UiState> = combine(
         settingsRepository.observeBaseCurrency(),
@@ -232,7 +237,10 @@ class SettingsViewModel @Inject constructor(
 
     private fun updateInsights(block: (InsightSettings) -> InsightSettings) {
         viewModelScope.launch {
-            settingsRepository.saveInsights(block(uiState.value.insights))
+            insightsMutex.withLock {
+                val current = settingsRepository.getInsights()
+                settingsRepository.saveInsights(block(current))
+            }
         }
     }
 

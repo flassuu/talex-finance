@@ -38,14 +38,7 @@ import io.github.flassuu.talex.R
 import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.money.convertMinor
-import io.github.flassuu.talex.domain.insights.Advice
-import io.github.flassuu.talex.domain.insights.AdviceKind
-import io.github.flassuu.talex.domain.insights.Alert
-import io.github.flassuu.talex.domain.insights.AlertKind
-import io.github.flassuu.talex.domain.insights.InsightSettings
-import io.github.flassuu.talex.domain.insights.computeInsights
 import io.github.flassuu.talex.domain.model.Account
-import io.github.flassuu.talex.domain.model.Budget
 import io.github.flassuu.talex.domain.model.AccountType
 import io.github.flassuu.talex.domain.model.CapitalRole
 import io.github.flassuu.talex.domain.model.Category
@@ -56,7 +49,6 @@ import io.github.flassuu.talex.domain.model.Valuation
 import io.github.flassuu.talex.domain.ledger.refundFactor
 import io.github.flassuu.talex.domain.ledger.refundsByOriginal
 import io.github.flassuu.talex.domain.repository.AccountRepository
-import io.github.flassuu.talex.domain.repository.BudgetRepository
 import io.github.flassuu.talex.domain.repository.CategoryRepository
 import io.github.flassuu.talex.domain.repository.EntryRepository
 import io.github.flassuu.talex.domain.repository.RateRepository
@@ -105,7 +97,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
-import io.github.flassuu.talex.domain.insights.AdviceTone
 import io.github.flassuu.talex.ui.component.MetricTile
 import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
 import io.github.flassuu.talex.ui.component.segmentShape

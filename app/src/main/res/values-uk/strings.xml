@@ -247,11 +247,22 @@
     <string name="insights_advice_section">Поради</string>
     <string name="insights_motivation_section">Мотивація</string>
     <string name="insights_predictions_section">Прогнози</string>
-    <string name="insights_feed_empty_hint">Додайте кілька операцій, бюджетів чи цілей — і Talex покаже тут закономірності.</string>
-    <string name="alert_negative_cash_flow">Грошовий потік був від’ємним %1$d місяців поспіль.</string>
+    <string name="insights_feed_empty_hint">Додайте кілька операцій, бюджетів чи цілей – і Talex покаже тут закономірності.</string>
+    <plurals name="alert_negative_cash_flow">
+        <item quantity="one">Грошовий потік був від’ємним %1$d місяць поспіль.</item>
+        <item quantity="few">Грошовий потік був від’ємним %1$d місяці поспіль.</item>
+        <item quantity="many">Грошовий потік був від’ємним %1$d місяців поспіль.</item>
+        <item quantity="other">Грошовий потік був від’ємним %1$d місяців поспіль.</item>
+    </plurals>
     <string name="alert_net_worth_decline">Чистий капітал падав %1$d місяців поспіль.</string>
-    <string name="alert_budget_exceeded">%1$d бюджетів перевищено цього місяця.</string>
+    <plurals name="alert_budget_exceeded">
+        <item quantity="one">%1$d бюджет перевищено цього місяця.</item>
+        <item quantity="few">%1$d бюджети перевищено цього місяця.</item>
+        <item quantity="many">%1$d бюджетів перевищено цього місяця.</item>
+        <item quantity="other">%1$d бюджетів перевищено цього місяця.</item>
+    </plurals>
     <string name="alert_idle_cash">%1$s давно без руху.</string>
+    <string name="alert_risky_allocation">Середній і високий ризик – %1$s капіталу, це вище за ваш ліміт.</string>
     <string name="advice_rising_category">Витрати на «%1$s» на %2$s вищі за середні за три місяці.</string>
     <string name="advice_unbudgeted_category">«%1$s» без бюджету і є топ-категорією: %2$s.</string>
     <string name="advice_savings_rate">Норма заощаджень змінилася на %1$s пунктів проти минулого місяця.</string>
@@ -278,7 +289,12 @@
         <item quantity="many">%1$d регулярних платежів на %2$s очікуються протягом 7 днів.</item>
         <item quantity="other">%1$d регулярних платежів на %2$s очікуються протягом 7 днів.</item>
     </plurals>
-    <string name="prediction_goal_eta">Такими темпами «%1$s» буде закрито за %2$d місяці.</string>
+    <plurals name="prediction_goal_eta">
+        <item quantity="one">Такими темпами «%1$s» буде закрито за %2$d місяць.</item>
+        <item quantity="few">Такими темпами «%1$s» буде закрито за %2$d місяці.</item>
+        <item quantity="many">Такими темпами «%1$s» буде закрито за %2$d місяців.</item>
+        <item quantity="other">Такими темпами «%1$s» буде закрито за %2$d місяців.</item>
+    </plurals>
     <string name="prediction_goal_eta_date">Такими темпами «%1$s» буде закрито до %2$s.</string>
     <string name="prediction_budget_forecast">Такими темпами %1$s буде на %2$s над бюджетом до кінця місяця.</string>
     <string name="reports_title">Звіти за категоріями</string>
@@ -615,7 +631,7 @@
     <string name="settings_about_hint">Версія, ліцензія та приватність</string>
     <string name="about_privacy">Talex працює офлайн і не надсилає персональних даних.</string>
     <string name="about_license_title">Ліцензія</string>
-    <string name="about_license_body">Talex — вільне програмне забезпечення під GNU General Public License v3.0. Його можна розповсюджувати й змінювати на тих самих умовах.</string>
+    <string name="about_license_body">Talex – вільне програмне забезпечення під GNU General Public License v3.0. Його можна розповсюджувати й змінювати на тих самих умовах.</string>
     <string name="about_view_license">Повний текст ліцензії</string>
     <string name="about_source">Вихідний код</string>
     <string name="about_developer">Розробник</string>

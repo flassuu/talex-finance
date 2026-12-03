@@ -9,11 +9,12 @@ schema are implemented.
 
 ## Current state
 
-- Phases 0-6 are complete (0.6.2). Phase 7 (expressive design and accessibility)
-  is implemented: theme, fonts, haptics and blur, the floating dock, the Settings
-  hub, the Overview dashboard, the entry form and calculator, the expressive
-  secondary screens and Setup/Unlock, and the accessibility pass. 0.7.0 was
-  released on 2026-12-01.
+- Phases 0-8 are complete (0.8.0). Phase 7 delivered the expressive design and
+  accessibility pass; Phase 8 added the dedicated Insights feed (alerts, advice,
+  motivation and forecasts), three navigation zones, the `Never` timeout, the
+  expanded palettes, nested categories, tag autosuggest, the shared dialog and
+  menu wrappers and the remaining quality-of-life items. 0.8.0 was built on
+  2026-12-03.
 - One `:app` module: Kotlin 2.2.20, Compose, Room 2.8.5 over SQLCipher 4.20.0,
   Argon2id via `argon2kt`, Hilt. Versions live in `gradle/libs.versions.toml`.
 - Schema v5 includes accounts, entries, categories, tags, settings, transfers,

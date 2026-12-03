@@ -189,11 +189,23 @@ private fun AdviceRow(advice: Advice) {
 
 @Composable
 private fun alertText(alert: Alert): String = when (alert.kind) {
-    AlertKind.NEGATIVE_CASH_FLOW -> stringResource(R.string.alert_negative_cash_flow, alert.months)
+    AlertKind.NEGATIVE_CASH_FLOW -> pluralStringResource(
+        R.plurals.alert_negative_cash_flow,
+        alert.months,
+        alert.months,
+    )
+
     AlertKind.NET_WORTH_DECLINE -> stringResource(R.string.alert_net_worth_decline, alert.months)
-    AlertKind.BUDGET_EXCEEDED -> stringResource(R.string.alert_budget_exceeded, alert.budgetCount)
+    AlertKind.BUDGET_EXCEEDED -> pluralStringResource(
+        R.plurals.alert_budget_exceeded,
+        alert.budgetCount,
+        alert.budgetCount,
+    )
     AlertKind.IDLE_CASH -> stringResource(R.string.alert_idle_cash, alert.accountName.orEmpty())
-    AlertKind.RISKY_ALLOCATION -> stringResource(R.string.risky_share, formatPercent(alert.share))
+    AlertKind.RISKY_ALLOCATION -> stringResource(
+        R.string.alert_risky_allocation,
+        formatFraction(alert.share),
+    )
 }
 
 @Composable
@@ -201,7 +213,7 @@ private fun adviceText(advice: Advice): String = when (advice.kind) {
     AdviceKind.RISING_CATEGORY -> stringResource(
         R.string.advice_rising_category,
         advice.categoryName.orEmpty(),
-        formatPercent(advice.percent),
+        formatFraction(advice.percent),
     )
 
     AdviceKind.UNBUDGETED_CATEGORY -> stringResource(
@@ -221,12 +233,12 @@ private fun motivationText(item: Motivation): String = when (item.kind) {
     MotivationKind.GOAL_COMPLETED -> stringResource(
         R.string.motivation_goal_completed,
         item.goalName.orEmpty(),
-        formatPercent(item.percent),
+        formatPercentPoints(item.percent),
     )
 
     MotivationKind.GOAL_PROGRESS -> stringResource(
         R.string.motivation_goal_progress,
-        formatPercent(item.percent),
+        formatPercentPoints(item.percent),
         item.goalName.orEmpty(),
     )
 
@@ -249,7 +261,7 @@ private fun motivationText(item: Motivation): String = when (item.kind) {
 
     MotivationKind.NET_WORTH_GROWTH -> stringResource(
         R.string.motivation_net_worth_growth,
-        formatPercent(item.percent),
+        formatPercentPoints(item.percent),
         item.months,
     )
 }
@@ -261,7 +273,12 @@ private fun predictionText(item: Prediction): String = when (item.kind) {
         if (item.etaDate != null) {
             stringResource(R.string.prediction_goal_eta_date, name, formatDate(item.etaDate))
         } else {
-            stringResource(R.string.prediction_goal_eta, name, item.months)
+            pluralStringResource(
+                R.plurals.prediction_goal_eta,
+                item.months,
+                name,
+                item.months,
+            )
         }
     }
 
@@ -279,8 +296,19 @@ private fun predictionText(item: Prediction): String = when (item.kind) {
     )
 }
 
-private fun formatPercent(value: Double): String =
-    String.format(Locale.getDefault(), "%.0f%%", value)
+/** A 0..1 share rendered as a percentage. */
+private fun formatFraction(value: Double): String = percentText(value * 100)
+
+/** A value already expressed in percentage points. */
+private fun formatPercentPoints(value: Double): String = percentText(value)
+
+/** Keeps one decimal below 10% so small goal progress does not read as 0%. */
+private fun percentText(value: Double): String =
+    if (value < 10.0) {
+        String.format(Locale.getDefault(), "%.1f%%", value)
+    } else {
+        String.format(Locale.getDefault(), "%.0f%%", value)
+    }
 
 private fun formatDate(date: java.time.LocalDate): String =
     date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault()))

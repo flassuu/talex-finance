@@ -16,6 +16,7 @@ import io.github.flassuu.talex.domain.model.RecurringRule
 import io.github.flassuu.talex.domain.model.Valuation
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 import kotlin.math.ceil
 import kotlin.math.roundToLong
 
@@ -39,7 +40,7 @@ data class InsightSettings(
         fun normalizeMonths(value: Int) = value.coerceIn(1, 12)
         fun normalizePercent(value: Int) = value.coerceIn(1, 100)
         fun normalizeIdleDays(value: Int) = value.coerceIn(1, 365)
-        fun normalizeAmount(value: Long) = value.coerceAtLeast(0L)
+        fun normalizeAmount(value: Long) = value.coerceIn(0L, 1_000_000_000_000L)
     }
 }
 
@@ -267,7 +268,9 @@ fun computeInsights(
         }
     }
 
-    val completedMonths = (1..6).map { YearMonth.from(today).minusMonths(it.toLong()) }
+    // Thirteen months keep the 1-12 month thresholds reachable: the decline
+    // signal compares each month-end with the previous one, so 12 declines need 13.
+    val completedMonths = (1..13).map { YearMonth.from(today).minusMonths(it.toLong()) }
     val currentMonth = YearMonth.from(today)
 
     val alerts = mutableListOf<Alert>()
@@ -328,18 +331,28 @@ fun computeInsights(
             alerts += Alert(AlertKind.RISKY_ALLOCATION, share = riskyShare)
         }
 
-        // Idle cash: a cash balance with no activity for N days.
-        val thresholdMinor = settings.idleCashThresholdMajor * pow10(base.fractionDigits)
+        // Idle cash: a cash balance with no activity for N days. The threshold is in
+        // the base currency, so the account balance is converted before comparing.
+        val thresholdFactor = pow10(base.fractionDigits)
+        val thresholdMinor = if (settings.idleCashThresholdMajor >
+            Long.MAX_VALUE / thresholdFactor
+        ) {
+            Long.MAX_VALUE
+        } else {
+            settings.idleCashThresholdMajor * thresholdFactor
+        }
         val cutoff = today.minusDays(settings.idleDays.toLong())
         val idleAccount = accounts.firstOrNull { account ->
+            val balanceBase = convert(account.balance)
             (account.type == AccountType.CHECKING ||
                 account.type == AccountType.SAVINGS ||
                 account.type == AccountType.CASH) &&
                 !account.archived &&
-                account.balance.amountMinor > 0 &&
-                account.balance.amountMinor >= thresholdMinor &&
+                balanceBase > 0 &&
+                balanceBase >= thresholdMinor &&
                 entries.none {
-                    it.accountId == account.id && it.deletedAt == null && !it.date.isBefore(cutoff)
+                    it.accountId == account.id && it.deletedAt == null &&
+                        !it.date.isBefore(cutoff) && !it.date.isAfter(today)
                 }
         }
         if (idleAccount != null) {
@@ -380,8 +393,13 @@ fun computeInsights(
             )
         }
 
-        // Top unbudgeted category in the current month.
-        val budgetedIds = budgets.filter { it.closedAt == null }.map { it.categoryId }.toSet()
+        // Top unbudgeted category in the current month. A budget on any child
+        // counts as a budget for its top-level parent.
+        val currentMonthEnd = currentMonth.atEndOfMonth()
+        val budgetedIds = budgets
+            .filter { it.closedAt == null && !it.effectiveFrom.isAfter(currentMonthEnd) }
+            .map { topIdOf(it.categoryId) }
+            .toSet()
         val topUnbudgeted = current
             .filterKeys { it !in budgetedIds }
             .maxByOrNull { it.value }
@@ -514,16 +532,26 @@ fun computeInsights(
     }
 
     if (settings.predictionsEnabled) {
-        // Goal pace: average positive contributions over the last three months.
+        // Goal pace: average positive contributions since the goal was funded,
+        // capped at three months so a brand-new goal is not projected too low.
         goals.forEach { goal ->
             val target = convert(goal.targetAmount)
             val current = convert(goal.currentAmount)
             if (target <= 0 || current >= target) return@forEach
             val since = today.minusMonths(3)
             val recentContributions = goal.contributions.filter {
-                !it.date.isBefore(since) && it.amount.amountMinor > 0
+                !it.date.isBefore(since) && !it.date.isAfter(today) && it.amount.amountMinor > 0
             }
-            val monthly = recentContributions.sumOf { convert(it.amount) } / 3
+            val firstContribution = goal.contributions
+                .filter { !it.date.isAfter(today) }
+                .minByOrNull { it.date }
+            val monthsElapsed = firstContribution?.let {
+                ChronoUnit.MONTHS.between(
+                    it.date.withDayOfMonth(1),
+                    today.withDayOfMonth(1),
+                ).toInt().coerceIn(1, 3)
+            } ?: 3
+            val monthly = recentContributions.sumOf { convert(it.amount) } / monthsElapsed
             if (monthly <= 0) return@forEach
             val remaining = target - current
             val months = ceil(remaining.toDouble() / monthly).toInt().coerceIn(1, 600)
@@ -555,10 +583,12 @@ fun computeInsights(
             }
         }
 
-        // Recurring payments due in the next seven days.
+        // Recurring expenses due in the next seven days. Income and transfers are
+        // not "payments", so only expenses contribute.
         val horizon = today.plusDays(7)
         val due = recurring.filter {
-            it.active && !it.nextDueDate.isBefore(today) && !it.nextDueDate.isAfter(horizon)
+            it.active && it.type == EntryType.EXPENSE &&
+                !it.nextDueDate.isBefore(today) && !it.nextDueDate.isAfter(horizon)
         }
         if (due.isNotEmpty()) {
             predictions += Prediction(

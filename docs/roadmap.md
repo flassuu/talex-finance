@@ -48,7 +48,7 @@ the [decision log](decisions/README.md); unresolved choices live in
 | Category reports | Drill-down of one category over time and a ranking across categories | 6 |
 | Quick add | Inline calculator in the amount field | 6 |
 | Expressive design system | Frosted blur (`Haze`), two-island floating dock with drag-to-select and `=FABs` speed-dial, semantic haptics, segmented cards, selectable fonts and AMOLED theme (ADR-0039) | 7 |
-| Navigation zones | Dock (at most three), FAB menu and Hidden zones with drag reordering; Settings stays reachable (amends ADR-0034) | 8 |
+| Navigation zones | Dock (exactly three), FAB menu and Hidden zones with drag reordering; Settings stays reachable (amends ADR-0034) | 8 |
 | Lock convenience | A Never re-lock timeout keeps the session in memory; the passphrase is still required on a cold start (amends ADR-0030) | 8 |
 | Screenshot switch | A user switch may allow screenshots; protection stays on by default (new ADR) | 8 |
 | Category and tag surfaces | Nested subcategories and a tag editor with autosuggest | 8 |

@@ -216,7 +216,7 @@ private fun ColorSchemeRow(
             )
         }
         SeedColor.entries.forEach { seed ->
-            val active = !dynamic && seed == selected
+            val active = seed == selected && (!dynamic || !dynamicSupported)
             Box(
                 modifier = Modifier
                     .size(40.dp)

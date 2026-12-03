@@ -176,43 +176,71 @@ class NavigationPreferences @Inject constructor(
             hidden: List<String>,
         ): NavigationSetup {
             val seen = mutableSetOf<String>()
-            val cleanDock = mutableListOf<String>()
+            val requestedHidden = hidden.toSet()
+            // The dock must always hold exactly three routes. Build it from the
+            // requested entries, then the defaults, then the FAB order, then any
+            // remaining destination. Hidden routes are never pulled back into the
+            // dock, so hiding a default route sticks.
+            val resolvedDock = mutableListOf<String>()
             dock.forEach { route ->
-                if (route in ALLOWED && route !in seen && cleanDock.size < SLOT_COUNT) {
-                    cleanDock.add(route)
-                    seen.add(route)
-                }
-            }
-            val cleanFab = mutableListOf<String>()
-            fab.forEach { route ->
-                if (route in ALLOWED && route !in seen) {
-                    cleanFab.add(route)
-                    seen.add(route)
-                }
-            }
-            val cleanHidden = mutableListOf<String>()
-            hidden.forEach { route ->
-                if (route in ALLOWED && route !in seen && route != RouteKeys.SETTINGS) {
-                    cleanHidden.add(route)
+                if (route in ALLOWED && route !in seen && resolvedDock.size < SLOT_COUNT) {
+                    resolvedDock.add(route)
                     seen.add(route)
                 }
             }
             DEFAULT.forEach { route ->
-                if (cleanDock.size < SLOT_COUNT && route !in seen) {
-                    cleanDock.add(route)
+                if (resolvedDock.size < SLOT_COUNT && route !in seen && route !in requestedHidden) {
+                    resolvedDock.add(route)
+                    seen.add(route)
+                }
+            }
+            fab.forEach { route ->
+                if (resolvedDock.size < SLOT_COUNT && route in ALLOWED &&
+                    route !in seen && route !in requestedHidden
+                ) {
+                    resolvedDock.add(route)
+                    seen.add(route)
+                }
+            }
+            ALLOWED.forEach { route ->
+                if (resolvedDock.size < SLOT_COUNT && route !in seen && route !in requestedHidden) {
+                    resolvedDock.add(route)
+                    seen.add(route)
+                }
+            }
+            // If every non-hidden route is somehow exhausted, fill from Hidden as
+            // a last resort so the dock still has three slots.
+            ALLOWED.forEach { route ->
+                if (resolvedDock.size < SLOT_COUNT && route !in seen) {
+                    resolvedDock.add(route)
+                    seen.add(route)
+                }
+            }
+
+            val resolvedFab = mutableListOf<String>()
+            fab.forEach { route ->
+                if (route in ALLOWED && route !in seen) {
+                    resolvedFab.add(route)
+                    seen.add(route)
+                }
+            }
+            val resolvedHidden = mutableListOf<String>()
+            hidden.forEach { route ->
+                if (route in ALLOWED && route !in seen && route != RouteKeys.SETTINGS) {
+                    resolvedHidden.add(route)
                     seen.add(route)
                 }
             }
             ALLOWED.forEach { route ->
                 if (route !in seen) {
-                    cleanFab.add(route)
+                    resolvedFab.add(route)
                     seen.add(route)
                 }
             }
             return NavigationSetup(
-                dock = cleanDock.take(SLOT_COUNT),
-                fab = cleanFab,
-                hidden = cleanHidden,
+                dock = resolvedDock.take(SLOT_COUNT),
+                fab = resolvedFab,
+                hidden = resolvedHidden,
             )
         }
     }

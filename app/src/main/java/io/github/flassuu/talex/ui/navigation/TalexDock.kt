@@ -84,6 +84,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -233,19 +234,19 @@ fun TalexFloatingDock(
     }
     val overflow = remember(slots, fabRoutes, extras) {
         val inSlots = slots.toSet()
-        val configured = fabRoutes
+        fabRoutes
             .mapNotNull { NavDestination.fromRoute(it) }
             .filter { it.route !in inSlots }
-        val resolved = if (configured.isEmpty()) {
-            NavDestination.allowed.filter { it.route !in inSlots }
-        } else {
-            configured
-        }
-        resolved.map { it.toDockDestination() } + extras
+            .map { it.toDockDestination() } + extras
     }
     val menuState = rememberFabMenuState()
     val geometry = remember { DockGeometry() }
     val haptics = LocalTalexHaptics.current
+    // The gesture handler below is keyed by the route lists; read the live
+    // callbacks so a drag ending on a tab or the add button never replays a
+    // callback captured on an earlier screen.
+    val currentOnQuickAdd by rememberUpdatedState(onQuickAdd)
+    val currentOnNavigate by rememberUpdatedState(onNavigate)
     val activeIndex = destinations.indexOfFirst { isSelected(it, currentRoute) }
     val dockVisible = dockScroll.visible || menuState.isOpen
     var dragActive by remember { mutableStateOf(false) }
@@ -408,7 +409,7 @@ fun TalexFloatingDock(
                                 geometry.dockCoordinates = it
                                 geometry.dock = it.boundsInRoot()
                             }
-                            .pointerInput(destinations, overflow.size) {
+                            .pointerInput(destinations, overflow) {
                                 val slotExpand = 14.dp.toPx()
                                 val menuExpand = 12.dp.toPx()
                                 awaitEachGesture {
@@ -535,7 +536,7 @@ fun TalexFloatingDock(
                                             when {
                                                 plusHovered -> {
                                                     haptics?.perform(Feel.Tap)
-                                                    onQuickAdd()
+                                                    currentOnQuickAdd()
                                                 }
 
                                                 mode == DockDragMode.SLOTS ||
@@ -543,7 +544,7 @@ fun TalexFloatingDock(
                                                     hoveredSlot?.let { index ->
                                                         if (index in destinations.indices) {
                                                             haptics?.perform(Feel.Tap)
-                                                            onNavigate(
+                                                            currentOnNavigate(
                                                                 destinations[index].route,
                                                             )
                                                         }
@@ -557,7 +558,7 @@ fun TalexFloatingDock(
                                                     ) {
                                                         menuState.closeMenu()
                                                         haptics?.perform(Feel.Tap)
-                                                        onNavigate(overflow[index].route)
+                                                        currentOnNavigate(overflow[index].route)
                                                     }
                                                     // Otherwise keep the menu open.
                                                 }
@@ -785,6 +786,8 @@ private fun QuickAddButton(
     // otherwise keep the first lambda, replaying a stale route after navigation.
     val currentOnClick by rememberUpdatedState(onClick)
     val currentOnLongPress by rememberUpdatedState(onLongPress)
+    val addLabel = stringResource(R.string.cd_add)
+    val quickAddLabel = stringResource(R.string.quick_add_title)
     Box(modifier = modifier.size(48.dp), contentAlignment = Alignment.Center) {
         if (!calculatorOpen) {
             Box(
@@ -796,6 +799,18 @@ private fun QuickAddButton(
                     }
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primary)
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = addLabel
+                        onClick(label = addLabel) {
+                            currentOnClick()
+                            true
+                        }
+                        onLongClick(label = quickAddLabel) {
+                            currentOnLongPress()
+                            true
+                        }
+                    }
                     .pointerInput(Unit) {
                         detectTapGestures(
                             onTap = {
@@ -812,7 +827,7 @@ private fun QuickAddButton(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Add,
-                    contentDescription = stringResource(R.string.cd_add),
+                    contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimary,
                 )
             }
