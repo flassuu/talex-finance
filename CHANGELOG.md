@@ -6,6 +6,29 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-03
+
+### Added
+
+- A dedicated Insights screen with four sections: alerts, advice, motivation and forecasts, reachable from the dock or the FAB menu.
+- Motivation for completed and in-progress goals, budget and savings streaks, current-month budget headroom and net-worth growth.
+- Forecasts for goal completion pace, month-end budget projection and recurring payments due in the next seven days.
+- A Never re-lock timeout that keeps the session in memory until a manual lock or a process restart.
+- A three-zone navigation editor with Dock, FAB menu and Hidden, drag reordering and cross-zone moves; Settings cannot be hidden.
+- A tag creator on the Tags screen and tag autosuggest in the entry form.
+- A circular (donut) breakdown in analytics.
+- A quick-entry chooser on a long-press of the centre add button.
+- Four more seed colours and a Dynamic swatch that leads the colour row on supported devices.
+- A language bottom sheet and a richer About screen with license, source and developer links.
+
+### Changed
+
+- Alerts and advice moved off the Overview; the Overview is now a pure capital dashboard.
+- Categories show nested children with an indent instead of a dash prefix.
+- Remaining drop-down menus and dialogs use the shared expressive wrappers.
+- The demo profile spans four months, includes a completed goal and a property valuation history.
+- Insights settings gain motivation and forecast switches.
+
 ## [0.7.3] - 2026-12-02
 
 ### Added
