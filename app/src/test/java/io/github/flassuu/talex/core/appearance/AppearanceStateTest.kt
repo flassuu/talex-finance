@@ -16,9 +16,9 @@ class AppearanceStateTest {
 
     @Test
     fun unknownSeedFallsBackToEmerald() {
-        assertEquals(SeedColor.EMERALD, SeedColor.fromName(null))
-        assertEquals(SeedColor.EMERALD, SeedColor.fromName("NEON"))
-        assertEquals(SeedColor.OCEAN, SeedColor.fromName("OCEAN"))
+        assertEquals(SeedColor.PURPLE, SeedColor.fromName(null))
+        assertEquals(SeedColor.PURPLE, SeedColor.fromName("NEON"))
+        assertEquals(SeedColor.BLUE, SeedColor.fromName("BLUE"))
     }
 
     @Test
@@ -33,7 +33,7 @@ class AppearanceStateTest {
         val state = AppearanceState()
         assertEquals(ThemeMode.SYSTEM, state.themeMode)
         assertTrue(state.dynamicColor)
-        assertEquals(SeedColor.EMERALD, state.seedColor)
+        assertEquals(SeedColor.PURPLE, state.seedColor)
         assertFalse(state.amoled)
         assertEquals(FontFamilyOption.EXPRESSIVE, state.font)
         assertTrue(state.frostedBlur)

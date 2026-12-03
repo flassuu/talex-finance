@@ -3,6 +3,7 @@ package io.github.flassuu.talex.feature.settings
 import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.core.appearance.AppearanceState
+import io.github.flassuu.talex.core.appearance.Density
 import io.github.flassuu.talex.core.appearance.FontFamilyOption
 import io.github.flassuu.talex.core.appearance.SeedColor
 import io.github.flassuu.talex.core.appearance.ThemeMode
@@ -30,4 +31,6 @@ class AppearanceViewModel @Inject constructor(
     fun setFrostedBlur(value: Boolean) = preferences.setFrostedBlur(value)
 
     fun setHaptics(value: Boolean) = preferences.setHaptics(value)
+
+    fun setDensity(value: Density) = preferences.setDensity(value)
 }
