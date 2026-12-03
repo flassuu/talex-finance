@@ -20,7 +20,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.view.WindowManager
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -86,6 +94,7 @@ import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
 import io.github.flassuu.talex.ui.component.formatMoney
 import io.github.flassuu.talex.ui.haptics.Feel
 import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
+import io.github.flassuu.talex.ui.theme.LocalFrostedBlurEnabled
 
 @Composable
 fun TalexApp(viewModel: AppViewModel = hiltViewModel()) {
@@ -173,6 +182,12 @@ private fun MainShell(dock: List<String>, fab: List<String>) {
     val dockScroll = rememberDockScrollState()
     val calculator = remember { CalculatorController() }
 
+    // A route change (tab, FAB item or a gesture) brings the dock back if a
+    // scroll had hidden it.
+    LaunchedEffect(currentRoute) {
+        dockScroll.show()
+    }
+
     CompositionLocalProvider(LocalCalculatorController provides calculator) {
         Box(modifier = Modifier.fillMaxSize()) {
         Box(
@@ -187,11 +202,23 @@ private fun MainShell(dock: List<String>, fab: List<String>) {
             ) {
                 composable(Routes.OVERVIEW) {
                     OverviewScreen(
-                        onOpenSearch = { navController.navigate(Routes.TRANSACTIONS) },
+                        onOpenSearch = { navController.navigate(Routes.TRANSACTIONS_SEARCH) },
                     )
                 }
                 composable(Routes.TRANSACTIONS) {
                     TransactionsScreen(
+                        startSearch = false,
+                        onOpenEntry = { entryId ->
+                            navController.navigate(Routes.entryEdit(entryId))
+                        },
+                        onOpenTransfer = { transferId ->
+                            navController.navigate(Routes.transferEdit(transferId))
+                        },
+                    )
+                }
+                composable(Routes.TRANSACTIONS_SEARCH) {
+                    TransactionsScreen(
+                        startSearch = true,
                         onOpenEntry = { entryId ->
                             navController.navigate(Routes.entryEdit(entryId))
                         },
@@ -401,11 +428,52 @@ private fun MainShell(dock: List<String>, fab: List<String>) {
                 }
             }
         }
-        CalculatorOverlay(
-            controller = calculator,
-            hazeState = hazeState,
-        )
+        if (calculator.request != null) {
+            // Render the calculator in its own window so it sits above any
+            // dialog (the amount fields in add/edit dialogs open it). The frosted
+            // blur cannot sample another window, so fall back to the opaque tonal
+            // panel here.
+            Dialog(
+                onDismissRequest = { calculator.close() },
+                properties = DialogProperties(
+                    usePlatformDefaultWidth = false,
+                    dismissOnClickOutside = false,
+                    dismissOnBackPress = false,
+                    decorFitsSystemWindows = false,
+                ),
+            ) {
+                CompositionLocalProvider(LocalFrostedBlurEnabled provides false) {
+                    NoDialogDim()
+                    CalculatorOverlay(
+                        controller = calculator,
+                        hazeState = hazeState,
+                    )
+                }
+            }
         }
+        }
+    }
+}
+
+/**
+ * Prepares the calculator's own window: no dim behind it, a transparent
+ * background and no window enter animation, so only the panel's own reveal
+ * animates and the surface never flickers on open.
+ */
+@Composable
+private fun NoDialogDim() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = (view.parent as? DialogWindowProvider)?.window
+        window?.let { w ->
+            w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            w.setDimAmount(0f)
+            w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            val params = w.attributes
+            params.windowAnimations = 0
+            w.attributes = params
+        }
+        onDispose { }
     }
 }
 

@@ -366,7 +366,9 @@ fun CalculatorOverlay(
         }
 
         LaunchedEffect(Unit) {
-            reveal.animateTo(1f, TalexMotion.SpatialDefault)
+            // A tween keeps the reveal monotonic; the old spring overshot the
+            // scale and read as a jitter on the first frame.
+            reveal.animateTo(1f, tween(durationMillis = 220))
         }
 
         BackHandler { startClosing() }
