@@ -20,14 +20,28 @@ All notable changes to Talex are documented here. The format follows
 - A quick-entry chooser on a long-press of the centre add button.
 - Four more seed colours and a Dynamic swatch that leads the colour row on supported devices.
 - A language bottom sheet and a richer About screen with license, source and developer links.
+- Compact, Cozy and Comfy density options that scale paddings across the app.
+- A colour for every category, shown as a square and reused in the analytics donut and the transaction category picker.
+- A searchable parent picker and a square colour palette in the category editor.
+- Undo when you remove a budget.
 
 ### Changed
 
+- A seed colour now tints the whole palette, including backgrounds and neutral surfaces.
 - Alerts and advice moved off the Overview; the Overview is now a pure capital dashboard.
 - Categories show nested children with an indent instead of a dash prefix.
-- Remaining drop-down menus and dialogs use the shared expressive wrappers.
+- The navigation editor reorders screens by dragging between Dock, FAB and Hidden, and the Dock always keeps three entries.
+- The account, rate, recurring, asset, goal, tag, category and budget dialogs use the tonal fields and pickers.
+- The Transactions search is a capsule that opens from the Overview search.
+- The snackbar sits above the dock at the dialog width and shows a timer bar on its bottom edge.
 - The demo profile spans four months, includes a completed goal and a property valuation history.
 - Insights settings gain motivation and forecast switches.
+
+### Fixed
+
+- Dragging a screen into Hidden works and no longer jumps.
+- The calculator opens above add and edit dialogs and no longer dims the screen.
+- Long-pressing the FAB and releasing without a choice closes the menu.
 
 ## [0.7.3] - 2026-12-02
 
