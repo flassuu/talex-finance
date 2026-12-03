@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.money.MoneyFormat
@@ -517,7 +518,7 @@ fun TransferEditScreen(
     }
 
     if (showDeleteConfirm) {
-        AlertDialog(
+        TalexDialog(
             onDismissRequest = { showDeleteConfirm = false },
             title = { Text(stringResource(R.string.delete_transfer)) },
             text = { Text(stringResource(R.string.delete_transfer_confirm)) },

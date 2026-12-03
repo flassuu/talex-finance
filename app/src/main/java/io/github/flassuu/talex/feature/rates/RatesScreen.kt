@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.domain.model.RateRefreshSchedule
 import io.github.flassuu.talex.domain.money.formatRate
@@ -187,7 +188,7 @@ fun RatesScreen(viewModel: RatesViewModel = hiltViewModel()) {
     }
 
     state.pendingIntro?.let {
-        AlertDialog(
+        TalexDialog(
             onDismissRequest = viewModel::cancelIntro,
             title = { Text(stringResource(R.string.rates_sync_intro_title)) },
             text = { Text(stringResource(R.string.rates_sync_intro_text)) },
@@ -342,7 +343,7 @@ private fun RateFormDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    TalexDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.rates_add_action)) },
         text = {
@@ -422,7 +423,7 @@ private fun HistoryDialog(
     onDelete: (io.github.flassuu.talex.domain.model.Rate) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    TalexDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.rates_history_title, quote.value)) },
         text = {

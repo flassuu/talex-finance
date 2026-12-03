@@ -14,5 +14,6 @@ object RouteKeys {
     const val ANALYTICS = "analytics"
     const val RECURRING = "recurring"
     const val CATEGORIES = "categories"
+    const val INSIGHTS = "insights"
     const val SETTINGS = "settings"
 }

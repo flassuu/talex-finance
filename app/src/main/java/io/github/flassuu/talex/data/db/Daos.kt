@@ -434,6 +434,9 @@ interface GoalDao {
 
     @Query("SELECT * FROM goal_contributions WHERE goal_id = :goalId ORDER BY date DESC, created_at DESC")
     fun observeContributions(goalId: String): Flow<List<GoalContributionEntity>>
+
+    @Query("SELECT * FROM goal_contributions ORDER BY date DESC, created_at DESC")
+    fun observeAllContributions(): Flow<List<GoalContributionEntity>>
 }
 
 @Dao

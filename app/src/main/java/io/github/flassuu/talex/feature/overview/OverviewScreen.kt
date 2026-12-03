@@ -122,7 +122,6 @@ class OverviewViewModel @Inject constructor(
     settingsRepository: SettingsRepository,
     rateRepository: RateRepository,
     valuationRepository: ValuationRepository,
-    budgetRepository: BudgetRepository,
 ) : ViewModel() {
 
     data class CategoryTotal(val category: Category, val amount: Money)
@@ -142,16 +141,11 @@ class OverviewViewModel @Inject constructor(
         val riskTotals: List<Pair<RiskTier, Money>> = emptyList(),
         /** Share of medium and high risk in capital; drives the 80/20 alert (ADR-0035). */
         val riskyShare: Double? = null,
-        /** Active alerts, with the risky-allocation one muted (shown in the risk card). */
-        val alerts: List<Alert> = emptyList(),
-        val advice: List<Advice> = emptyList(),
     )
 
     private data class Extras(
         val base: CurrencyCode?,
         val rates: Map<Pair<String, String>, String>,
-        val insightSettings: InsightSettings,
-        val budgets: List<Budget>,
     )
 
     private val accountData = combine(
@@ -162,10 +156,8 @@ class OverviewViewModel @Inject constructor(
     private val extras = combine(
         settingsRepository.observeBaseCurrency(),
         rateRepository.observeLatest(),
-        settingsRepository.observeInsights(),
-        budgetRepository.observeBudgets(),
-    ) { base, rates, insightSettings, budgets ->
-        Extras(base, rates, insightSettings, budgets)
+    ) { base, rates ->
+        Extras(base, rates)
     }
 
     val uiState: StateFlow<UiState> = combine(
@@ -182,8 +174,6 @@ class OverviewViewModel @Inject constructor(
             extra.base ?: CurrencyCode.EUR,
             extra.rates,
             LocalDate.now(),
-            extra.budgets,
-            extra.insightSettings,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
@@ -200,8 +190,6 @@ internal fun computeCapital(
     base: CurrencyCode,
     rates: Map<Pair<String, String>, String>,
     today: LocalDate,
-    budgets: List<Budget> = emptyList(),
-    insightSettings: InsightSettings = InsightSettings(),
 ): OverviewViewModel.UiState {
     val monthStart = today.withDayOfMonth(1)
 
@@ -321,18 +309,6 @@ internal fun computeCapital(
         null
     }
 
-    val insights = computeInsights(
-        accounts = accounts,
-        entries = entries,
-        categories = categories,
-        budgets = budgets,
-        valuations = valuations,
-        base = base,
-        rates = rates,
-        today = today,
-        settings = insightSettings,
-    )
-
     return OverviewViewModel.UiState(
         baseCurrency = base,
         netWorth = Money(netWorth, base),
@@ -347,8 +323,6 @@ internal fun computeCapital(
         roleTotals = roleTotals,
         riskTotals = riskTotals,
         riskyShare = riskyShare,
-        alerts = insights.alerts.filter { it.kind != AlertKind.RISKY_ALLOCATION },
-        advice = insights.advice,
     )
 }
 
@@ -395,9 +369,6 @@ fun OverviewScreen(
             contentPadding = dockContentPadding(),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            if (state.alerts.isNotEmpty()) {
-                item { AlertsBanner(state.alerts) }
-            }
             item {
                 NetWorthHero(
                     netWorth = state.netWorth,
@@ -421,41 +392,6 @@ fun OverviewScreen(
                     monthExpenses = state.monthExpenses,
                 )
             }
-            item { AdviceList(state.advice) }
-        }
-    }
-}
-
-@Composable
-private fun AlertsBanner(alerts: List<Alert>) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.errorContainer)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = Icons.Outlined.Warning,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onErrorContainer,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = stringResource(R.string.alerts_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onErrorContainer,
-            )
-        }
-        alerts.forEach { alert ->
-            Text(
-                text = alertText(alert),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onErrorContainer,
-            )
         }
     }
 }
@@ -979,115 +915,6 @@ private fun CategoryRow(
             )
         }
     }
-}
-
-@Composable
-private fun AdviceList(advice: List<Advice>) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = stringResource(R.string.advice_title),
-            style = MaterialTheme.typography.titleLarge,
-        )
-        if (advice.isEmpty()) {
-            TalexSegmentedGroup {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(segmentShape(0, 1))
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .padding(16.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.advice_good),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        } else {
-            TalexSegmentedGroup {
-                advice.forEachIndexed { index, item ->
-                    AdviceRow(advice = item, index = index, count = advice.size)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AdviceRow(advice: Advice, index: Int, count: Int) {
-    val background: Color
-    val foreground: Color
-    val icon: androidx.compose.ui.graphics.vector.ImageVector
-    when (advice.tone) {
-        AdviceTone.POSITIVE -> {
-            background = MaterialTheme.colorScheme.primaryContainer
-            foreground = MaterialTheme.colorScheme.onPrimaryContainer
-            icon = Icons.Outlined.TrendingUp
-        }
-
-        AdviceTone.WARNING -> {
-            background = MaterialTheme.colorScheme.errorContainer
-            foreground = MaterialTheme.colorScheme.onErrorContainer
-            icon = Icons.Outlined.Warning
-        }
-
-        AdviceTone.NEUTRAL -> {
-            background = MaterialTheme.colorScheme.surfaceContainer
-            foreground = MaterialTheme.colorScheme.onSurface
-            icon = Icons.Outlined.Info
-        }
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(segmentShape(index, count))
-            .background(background)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = foreground,
-            modifier = Modifier.size(20.dp),
-        )
-        Spacer(Modifier.width(12.dp))
-        Text(
-            text = adviceText(advice),
-            style = MaterialTheme.typography.bodyMedium,
-            color = foreground,
-        )
-    }
-}
-
-@Composable
-private fun alertText(alert: Alert): String = when (alert.kind) {
-    AlertKind.NEGATIVE_CASH_FLOW -> stringResource(R.string.alert_negative_cash_flow, alert.months)
-    AlertKind.NET_WORTH_DECLINE -> stringResource(R.string.alert_net_worth_decline, alert.months)
-    AlertKind.BUDGET_EXCEEDED -> stringResource(R.string.alert_budget_exceeded, alert.budgetCount)
-    AlertKind.IDLE_CASH -> stringResource(R.string.alert_idle_cash, alert.accountName.orEmpty())
-    AlertKind.RISKY_ALLOCATION -> stringResource(R.string.risky_share, formatPercent(alert.share))
-}
-
-@Composable
-private fun adviceText(advice: Advice): String = when (advice.kind) {
-    AdviceKind.RISING_CATEGORY -> stringResource(
-        R.string.advice_rising_category,
-        advice.categoryName.orEmpty(),
-        formatPercent(advice.percent),
-    )
-
-    AdviceKind.UNBUDGETED_CATEGORY -> stringResource(
-        R.string.advice_unbudgeted_category,
-        advice.categoryName.orEmpty(),
-        advice.amount?.let { formatMoney(it) }.orEmpty(),
-    )
-
-    AdviceKind.SAVINGS_RATE_TREND -> stringResource(
-        R.string.advice_savings_rate,
-        String.format(Locale.getDefault(), "%.1f", advice.points),
-    )
 }
 
 private fun formatPercent(value: Double): String =

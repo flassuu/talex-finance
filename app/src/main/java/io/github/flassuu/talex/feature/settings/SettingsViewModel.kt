@@ -16,7 +16,9 @@ import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
 import io.github.flassuu.talex.core.security.LockTimeout
 import io.github.flassuu.talex.core.security.PassphrasePolicy
+import io.github.flassuu.talex.data.preferences.NavZone
 import io.github.flassuu.talex.data.preferences.NavigationPreferences
+import io.github.flassuu.talex.data.preferences.NavigationSetup
 import io.github.flassuu.talex.data.security.SecurityPreferences
 import io.github.flassuu.talex.data.session.AppSessionManager
 import io.github.flassuu.talex.domain.insights.InsightSettings
@@ -86,7 +88,7 @@ class SettingsViewModel @Inject constructor(
         val biometricEnabled: Boolean = false,
         val hideAmounts: Boolean = false,
         val allowScreenshots: Boolean = false,
-        val navigationSlots: List<String> = NavigationPreferences.DEFAULT,
+        val navigationSetup: NavigationSetup = NavigationSetup(),
         val insights: InsightSettings = InsightSettings(),
         val isDemo: Boolean = false,
         val showDeleteDemoDialog: Boolean = false,
@@ -127,9 +129,9 @@ class SettingsViewModel @Inject constructor(
         settingsRepository.observeBaseCurrency(),
         settingsRepository.observeHideAmounts(),
         settingsRepository.observeInsights(),
-        navigationPreferences.slots,
+        navigationPreferences.setup,
         local,
-    ) { base, hideAmounts, insights, slots, state ->
+    ) { base, hideAmounts, insights, setup, state ->
         UiState(
             baseCurrency = base?.value.orEmpty(),
             language = state.language,
@@ -138,7 +140,7 @@ class SettingsViewModel @Inject constructor(
             biometricEnabled = state.biometricEnabled,
             hideAmounts = hideAmounts,
             allowScreenshots = state.allowScreenshots,
-            navigationSlots = slots,
+            navigationSetup = setup,
             insights = insights,
             isDemo = session.isDemoProfile(),
             showDeleteDemoDialog = state.showDeleteDemoDialog,
@@ -184,13 +186,21 @@ class SettingsViewModel @Inject constructor(
         local.update { it.copy(allowScreenshots = allowed) }
     }
 
-    fun setNavigationSlot(index: Int, route: String) {
-        navigationPreferences.setSlot(index, route)
+    fun moveNavigation(zone: NavZone, route: String, delta: Int) {
+        navigationPreferences.moveInZone(zone, route, delta)
+    }
+
+    fun moveNavigationToZone(route: String, target: NavZone) {
+        navigationPreferences.moveToZone(route, target)
     }
 
     fun setAlertsEnabled(enabled: Boolean) = updateInsights { it.copy(alertsEnabled = enabled) }
 
     fun setAdviceEnabled(enabled: Boolean) = updateInsights { it.copy(adviceEnabled = enabled) }
+
+    fun setMotivationEnabled(enabled: Boolean) = updateInsights { it.copy(motivationEnabled = enabled) }
+
+    fun setPredictionsEnabled(enabled: Boolean) = updateInsights { it.copy(predictionsEnabled = enabled) }
 
     fun setNegativeCashFlowMonths(value: Int) = updateInsights {
         it.copy(negativeCashFlowMonths = InsightSettings.normalizeMonths(value))

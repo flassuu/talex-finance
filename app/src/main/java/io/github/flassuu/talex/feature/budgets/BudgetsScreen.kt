@@ -51,6 +51,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.component.TalexDialog
+import io.github.flassuu.talex.ui.component.TalexMenu
 import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.money.MoneyFormat
@@ -339,7 +341,7 @@ private fun BudgetCard(
                             contentDescription = stringResource(R.string.more_actions),
                         )
                     }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    TalexMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.edit_budget)) },
                             onClick = {
@@ -424,7 +426,7 @@ private fun BudgetDialog(
     }
     val selected = options.firstOrNull { it.id == form.categoryId }
 
-    AlertDialog(
+    TalexDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(stringResource(if (form.editing) R.string.edit_budget else R.string.add_budget))
@@ -498,7 +500,7 @@ private fun CategoryField(
                 )
             }
             if (options.isNotEmpty()) {
-                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                TalexMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                     options.forEach { category ->
                         DropdownMenuItem(
                             text = { Text(categoryDisplayName(category)) },

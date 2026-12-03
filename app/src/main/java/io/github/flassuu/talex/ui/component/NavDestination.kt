@@ -8,6 +8,7 @@ import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.outlined.Settings
@@ -30,6 +31,7 @@ enum class NavDestination(
     ASSETS(RouteKeys.ASSETS, R.string.assets_title, Icons.Outlined.AccountBalance),
     ANALYTICS(RouteKeys.ANALYTICS, R.string.analytics_title, Icons.Outlined.Insights),
     RECURRING(RouteKeys.RECURRING, R.string.recurring_title, Icons.Outlined.Repeat),
+    INSIGHTS(RouteKeys.INSIGHTS, R.string.insights_title, Icons.Outlined.Notifications),
     CATEGORIES(RouteKeys.CATEGORIES, R.string.categories_title, Icons.Outlined.Category),
     SETTINGS(RouteKeys.SETTINGS, R.string.settings_title, Icons.Outlined.Settings),
     ;

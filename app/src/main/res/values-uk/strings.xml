@@ -242,6 +242,12 @@
     <string name="advice_title">Поради</string>
     <string name="insights_empty">Зараз немає на що вказати.</string>
     <string name="insights_section">Аналітика-підказки</string>
+    <string name="insights_title">Аналітика-підказки</string>
+    <string name="insights_alerts_section">Сигнали</string>
+    <string name="insights_advice_section">Поради</string>
+    <string name="insights_motivation_section">Мотивація</string>
+    <string name="insights_predictions_section">Прогнози</string>
+    <string name="insights_feed_empty_hint">Додайте кілька операцій, бюджетів чи цілей — і Talex покаже тут закономірності.</string>
     <string name="alert_negative_cash_flow">Грошовий потік був від’ємним %1$d місяців поспіль.</string>
     <string name="alert_net_worth_decline">Чистий капітал падав %1$d місяців поспіль.</string>
     <string name="alert_budget_exceeded">%1$d бюджетів перевищено цього місяця.</string>
@@ -250,6 +256,31 @@
     <string name="advice_unbudgeted_category">«%1$s» без бюджету і є топ-категорією: %2$s.</string>
     <string name="advice_savings_rate">Норма заощаджень змінилася на %1$s пунктів проти минулого місяця.</string>
     <string name="advice_good">Порад поки немає.</string>
+    <string name="motivation_goal_completed">Ви закрили «%1$s» на %2$s від цілі. Так тримати!</string>
+    <string name="motivation_goal_progress">Ви пройшли %1$s шляху до «%2$s».</string>
+    <string name="motivation_budget_headroom">Цього місяця ви на %1$s під бюджетом.</string>
+    <string name="motivation_net_worth_growth">Чистий капітал зріс на %1$s за останні %2$d місяці.</string>
+    <plurals name="motivation_budget_streak">
+        <item quantity="one">%1$d місяць поспіль у межах бюджету.</item>
+        <item quantity="few">%1$d місяці поспіль у межах бюджету.</item>
+        <item quantity="many">%1$d місяців поспіль у межах бюджету.</item>
+        <item quantity="other">%1$d місяців поспіль у межах бюджету.</item>
+    </plurals>
+    <plurals name="motivation_savings_streak">
+        <item quantity="one">Ви заощаджували %1$d місяць поспіль.</item>
+        <item quantity="few">Ви заощаджували %1$d місяці поспіль.</item>
+        <item quantity="many">Ви заощаджували %1$d місяців поспіль.</item>
+        <item quantity="other">Ви заощаджували %1$d місяців поспіль.</item>
+    </plurals>
+    <plurals name="prediction_recurring_due">
+        <item quantity="one">%1$d регулярний платіж на %2$s очікується протягом 7 днів.</item>
+        <item quantity="few">%1$d регулярні платежі на %2$s очікуються протягом 7 днів.</item>
+        <item quantity="many">%1$d регулярних платежів на %2$s очікуються протягом 7 днів.</item>
+        <item quantity="other">%1$d регулярних платежів на %2$s очікуються протягом 7 днів.</item>
+    </plurals>
+    <string name="prediction_goal_eta">Такими темпами «%1$s» буде закрито за %2$d місяці.</string>
+    <string name="prediction_goal_eta_date">Такими темпами «%1$s» буде закрито до %2$s.</string>
+    <string name="prediction_budget_forecast">Такими темпами %1$s буде на %2$s над бюджетом до кінця місяця.</string>
     <string name="reports_title">Звіти за категоріями</string>
     <string name="reports_expenses">Витрати</string>
     <string name="reports_income">Доходи</string>
@@ -267,10 +298,12 @@
     <string name="settings_section_about">Про застосунок</string>
     <string name="settings_version">Версія %1$s</string>
     <string name="settings_license">Ліцензія: GPL-3.0</string>
-    <string name="settings_insights_title">Аналітика-підказки</string>
+    <string name="settings_insights_title">Налаштування аналітики-підказок</string>
     <string name="settings_insights_hint">Обчислюється на цьому пристрої з ваших даних. Без фонових задач і мережі.</string>
     <string name="settings_alerts_enabled">Сигнали</string>
     <string name="settings_advice_enabled">Поради</string>
+    <string name="settings_motivation_enabled">Мотивація</string>
+    <string name="settings_predictions_enabled">Прогнози</string>
     <string name="settings_cash_flow_months">Місяців від’ємного потоку</string>
     <string name="settings_net_worth_months">Місяців падіння капіталу</string>
     <string name="settings_risky_percent">Ліміт ризикової частки (%)</string>
@@ -524,6 +557,7 @@
     <string name="lock_timeout_1m">1 хв</string>
     <string name="lock_timeout_5m">5 хв</string>
     <string name="lock_timeout_15m">15 хв</string>
+    <string name="lock_timeout_never">Ніколи</string>
     <string name="settings_biometric_title">Біометричний вхід</string>
     <string name="settings_biometric_hint">Використовуйте відбиток пальця або обличчя для розблокування.</string>
     <string name="settings_privacy_title">Приватність</string>
@@ -564,4 +598,28 @@
     <string name="cd_chart_cash_flow">Графік грошового потоку. Разом %1$s.</string>
     <string name="cd_chart_net_worth">Графік чистого капіталу. Останнє значення %1$s.</string>
     <string name="cd_chart_sparkline">Чистий капітал за останні %1$d днів. Останнє значення %2$s.</string>
+    <string name="cd_chart_categories">Розподіл топ-категорій за %1$d категоріями.</string>
+
+    <!-- Phase 8 -->
+    <string name="tag_created">Тег створено</string>
+    <string name="settings_navigation_title">Навігація</string>
+    <string name="settings_navigation_hint">Переміщуйте екрани між доком, меню FAB і прихованими. У доку три; Налаштування завжди доступні.</string>
+    <string name="settings_nav_zone_dock">Док</string>
+    <string name="settings_nav_zone_fab">Меню FAB</string>
+    <string name="settings_nav_zone_hidden">Приховані</string>
+    <string name="settings_nav_zone_empty">Тут порожньо</string>
+    <string name="settings_navigation_move_up">Вгору</string>
+    <string name="settings_navigation_move_down">Вниз</string>
+    <string name="settings_navigation_move_zone">Перемістити в іншу зону</string>
+    <string name="settings_about_title">Про Talex</string>
+    <string name="settings_about_hint">Версія, ліцензія та приватність</string>
+    <string name="about_privacy">Talex працює офлайн і не надсилає персональних даних.</string>
+    <string name="about_license_title">Ліцензія</string>
+    <string name="about_license_body">Talex — вільне програмне забезпечення під GNU General Public License v3.0. Його можна розповсюджувати й змінювати на тих самих умовах.</string>
+    <string name="about_view_license">Повний текст ліцензії</string>
+    <string name="about_source">Вихідний код</string>
+    <string name="about_developer">Розробник</string>
+    <string name="about_translate">Допомогти з перекладом</string>
+    <string name="about_donate">Підтримати проєкт</string>
+    <string name="about_coming_soon">Незабаром</string>
 </resources>

@@ -62,6 +62,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -216,10 +217,12 @@ private enum class DockDragMode { NONE, SLOTS, MENU }
 fun TalexFloatingDock(
     currentRoute: String?,
     slots: List<String>,
+    fabRoutes: List<String> = emptyList(),
     hazeState: HazeState,
     dockScroll: DockScrollState,
     onNavigate: (String) -> Unit,
     onQuickAdd: () -> Unit,
+    onQuickAddLongPress: () -> Unit = {},
     calculatorOpen: Boolean = false,
     modifier: Modifier = Modifier,
     extras: List<DockDestination> = dockExtras,
@@ -228,11 +231,17 @@ fun TalexFloatingDock(
         val configured = slots.mapNotNull { NavDestination.fromRoute(it) }
         if (configured.size >= 3) configured.take(3) else NavDestination.defaults
     }
-    val overflow = remember(slots, extras) {
+    val overflow = remember(slots, fabRoutes, extras) {
         val inSlots = slots.toSet()
-        NavDestination.allowed
+        val configured = fabRoutes
+            .mapNotNull { NavDestination.fromRoute(it) }
             .filter { it.route !in inSlots }
-            .map { it.toDockDestination() } + extras
+        val resolved = if (configured.isEmpty()) {
+            NavDestination.allowed.filter { it.route !in inSlots }
+        } else {
+            configured
+        }
+        resolved.map { it.toDockDestination() } + extras
     }
     val menuState = rememberFabMenuState()
     val geometry = remember { DockGeometry() }
@@ -607,6 +616,7 @@ fun TalexFloatingDock(
                             }
                             QuickAddButton(
                                 onClick = onQuickAdd,
+                                onLongPress = onQuickAddLongPress,
                                 haptics = haptics,
                                 calculatorOpen = calculatorOpen,
                                 highlighted = plusHovered,
@@ -760,6 +770,7 @@ private fun DockSlot(
 @Composable
 private fun QuickAddButton(
     onClick: () -> Unit,
+    onLongPress: () -> Unit,
     haptics: TalexHaptics?,
     calculatorOpen: Boolean,
     highlighted: Boolean,
@@ -770,27 +781,39 @@ private fun QuickAddButton(
         animationSpec = TalexMotion.SpatialFast,
         label = "plusScale",
     )
+    // Read the live callbacks: the pointerInput below is keyed by Unit and would
+    // otherwise keep the first lambda, replaying a stale route after navigation.
+    val currentOnClick by rememberUpdatedState(onClick)
+    val currentOnLongPress by rememberUpdatedState(onLongPress)
     Box(modifier = modifier.size(48.dp), contentAlignment = Alignment.Center) {
         if (!calculatorOpen) {
-            FilledIconButton(
-                onClick = {
-                    haptics?.perform(Feel.Tap)
-                    onClick()
-                },
+            Box(
                 modifier = Modifier
                     .size(48.dp)
                     .graphicsLayer {
                         scaleX = scale
                         scaleY = scale
+                    }
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary)
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onTap = {
+                                haptics?.perform(Feel.Tap)
+                                currentOnClick()
+                            },
+                            onLongPress = {
+                                haptics?.perform(Feel.Rise)
+                                currentOnLongPress()
+                            },
+                        )
                     },
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
+                contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Add,
                     contentDescription = stringResource(R.string.cd_add),
+                    tint = MaterialTheme.colorScheme.onPrimary,
                 )
             }
         }

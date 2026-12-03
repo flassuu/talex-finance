@@ -57,6 +57,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.component.TalexDialog
+import io.github.flassuu.talex.ui.component.TalexMenu
 import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.money.MoneyFormat
@@ -292,7 +294,7 @@ private fun GoalCard(
                         contentDescription = stringResource(R.string.more_actions),
                     )
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                TalexMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.edit_action)) },
                         onClick = {
@@ -350,7 +352,7 @@ private fun GoalDialog(
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    TalexDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(stringResource(if (form.id == null) R.string.add_goal else R.string.edit_goal))

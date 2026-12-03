@@ -747,6 +747,8 @@ class SettingsRepositoryImpl @Inject constructor(
             dao.observe(KEY_INS_SAVINGS_POINTS),
             dao.observe(KEY_INS_DISABLED_ALERTS),
             dao.observe(KEY_INS_DISABLED_ADVICE),
+            dao.observe(KEY_INS_MOTIVATION),
+            dao.observe(KEY_INS_PREDICTIONS),
         )
         return combine(flows) { values -> decodeInsights(values) }
             .catch { emit(InsightSettings()) }
@@ -767,6 +769,8 @@ class SettingsRepositoryImpl @Inject constructor(
                 dao.get(KEY_INS_SAVINGS_POINTS),
                 dao.get(KEY_INS_DISABLED_ALERTS),
                 dao.get(KEY_INS_DISABLED_ADVICE),
+                dao.get(KEY_INS_MOTIVATION),
+                dao.get(KEY_INS_PREDICTIONS),
             ),
         )
     }
@@ -786,6 +790,8 @@ class SettingsRepositoryImpl @Inject constructor(
             dao.put(SettingEntity(KEY_INS_SAVINGS_POINTS, settings.savingsRatePoints.toString()))
             dao.put(SettingEntity(KEY_INS_DISABLED_ALERTS, settings.disabledAlerts.sorted().joinToString(",")))
             dao.put(SettingEntity(KEY_INS_DISABLED_ADVICE, settings.disabledAdvice.sorted().joinToString(",")))
+            dao.put(SettingEntity(KEY_INS_MOTIVATION, if (settings.motivationEnabled) VALUE_TRUE else VALUE_FALSE))
+            dao.put(SettingEntity(KEY_INS_PREDICTIONS, if (settings.predictionsEnabled) VALUE_TRUE else VALUE_FALSE))
         }
     }
 
@@ -820,6 +826,8 @@ class SettingsRepositoryImpl @Inject constructor(
             ),
             disabledAlerts = csv(9),
             disabledAdvice = csv(10),
+            motivationEnabled = values.getOrNull(11) != VALUE_FALSE,
+            predictionsEnabled = values.getOrNull(12) != VALUE_FALSE,
         )
     }
 
@@ -861,6 +869,8 @@ class SettingsRepositoryImpl @Inject constructor(
         const val KEY_INS_SAVINGS_POINTS = "insights_savings_points"
         const val KEY_INS_DISABLED_ALERTS = "insights_disabled_alerts"
         const val KEY_INS_DISABLED_ADVICE = "insights_disabled_advice"
+        const val KEY_INS_MOTIVATION = "insights_motivation_enabled"
+        const val KEY_INS_PREDICTIONS = "insights_predictions_enabled"
         private const val VALUE_TRUE = "1"
         private const val VALUE_FALSE = "0"
     }
@@ -1692,6 +1702,13 @@ class GoalRepositoryImpl @Inject constructor(
             database.goalDao().deleteContribution(contributionId)
             Outcome.Success(Unit)
         }.getOrElse { Outcome.Failure(AppError.UNKNOWN) }
+    }
+
+    override fun observeAllContributions(): Flow<List<GoalContribution>> {
+        val database = provider.get() ?: return flowOf(emptyList())
+        return database.goalDao().observeAllContributions()
+            .map { rows -> rows.map { it.toDomain() } }
+            .catch { emit(emptyList()) }
     }
 
     override fun observeContributions(goalId: String): Flow<List<GoalContribution>> {

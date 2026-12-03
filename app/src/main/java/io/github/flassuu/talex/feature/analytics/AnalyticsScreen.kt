@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.ui.component.CategoryShareBar
 import io.github.flassuu.talex.ui.component.DockClearance
+import io.github.flassuu.talex.ui.component.DonutChart
 import io.github.flassuu.talex.ui.component.GroupedBarChart
 import io.github.flassuu.talex.ui.component.LineChart
 import io.github.flassuu.talex.ui.component.LocalAmountsHidden
@@ -144,6 +145,23 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
                 if (data.categories.isEmpty()) {
                     EmptyHint(stringResource(R.string.analytics_categories_empty))
                 } else {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        DonutChart(
+                            values = data.categories.take(MAX_CATEGORIES).map { it.amount.amountMinor },
+                            modifier = Modifier.size(160.dp),
+                            contentDescription = if (hidden) {
+                                chartHidden
+                            } else {
+                                stringResource(
+                                    R.string.cd_chart_categories,
+                                    data.categories.take(MAX_CATEGORIES).size,
+                                )
+                            },
+                        )
+                    }
                     val max = data.categories.maxOf { it.amount.amountMinor }.coerceAtLeast(1L)
                     data.categories.take(MAX_CATEGORIES).forEach { slice ->
                         val fraction by animateFloatAsState(

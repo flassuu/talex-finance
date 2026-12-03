@@ -53,6 +53,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.component.TalexDialog
+import io.github.flassuu.talex.ui.component.TalexMenu
 import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.money.MoneyFormat
@@ -365,7 +367,7 @@ private fun ValuationDialog(
     var showDatePicker by remember { mutableStateOf(false) }
     val selected = accounts.firstOrNull { it.id == form.accountId }
 
-    AlertDialog(
+    TalexDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.add_valuation)) },
         text = {
@@ -462,7 +464,7 @@ private fun AccountField(
                 )
             }
             if (options.isNotEmpty()) {
-                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                TalexMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                     options.forEach { account ->
                         DropdownMenuItem(
                             text = { Text(account.name + " (" + account.currency.value + ")") },

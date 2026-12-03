@@ -148,6 +148,45 @@ fun CategoryShareBar(
     }
 }
 
+/** A circular (donut) breakdown of positive category totals (8.9). */
+@Composable
+fun DonutChart(
+    values: List<Long>,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null,
+) {
+    if (values.isEmpty() || values.sum() <= 0L) return
+    val palette = listOf(
+        MaterialTheme.colorScheme.primary,
+        MaterialTheme.colorScheme.tertiary,
+        MaterialTheme.colorScheme.secondary,
+        MaterialTheme.colorScheme.error,
+        MaterialTheme.colorScheme.primaryContainer,
+        MaterialTheme.colorScheme.tertiaryContainer,
+        MaterialTheme.colorScheme.secondaryContainer,
+        MaterialTheme.colorScheme.outline,
+    )
+    Canvas(modifier = modifier.chartSemantics(contentDescription)) {
+        val total = values.sum().coerceAtLeast(1L)
+        val strokeWidth = size.minDimension * 0.18f
+        val inset = strokeWidth / 2f
+        var start = -90f
+        values.forEachIndexed { index, value ->
+            val sweep = 360f * value / total
+            drawArc(
+                color = palette[index % palette.size],
+                startAngle = start,
+                sweepAngle = sweep,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = Size(size.width - strokeWidth, size.height - strokeWidth),
+                style = Stroke(width = strokeWidth),
+            )
+            start += sweep
+        }
+    }
+}
+
 /** Attaches a TalkBack summary to a Canvas chart, or leaves it decorative. */
 private fun Modifier.chartSemantics(description: String?): Modifier =
     if (description == null) this else semantics { contentDescription = description }

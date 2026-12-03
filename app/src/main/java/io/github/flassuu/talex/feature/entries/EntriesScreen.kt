@@ -59,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.component.TalexMenu
 import io.github.flassuu.talex.domain.model.Account
 import io.github.flassuu.talex.domain.model.Category
 import io.github.flassuu.talex.domain.model.Entry
@@ -214,7 +215,7 @@ fun TransactionsScreen(
                     contentDescription = stringResource(R.string.sort_action),
                 )
             }
-            DropdownMenu(expanded = sortMenuOpen, onDismissRequest = { sortMenuOpen = false }) {
+            TalexMenu(expanded = sortMenuOpen, onDismissRequest = { sortMenuOpen = false }) {
                 TransactionSort.entries.forEach { option ->
                     DropdownMenuItem(
                         text = { Text(sortLabel(option)) },

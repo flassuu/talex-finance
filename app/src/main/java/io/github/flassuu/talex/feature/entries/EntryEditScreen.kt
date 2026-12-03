@@ -47,6 +47,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -79,6 +80,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.money.MoneyFormat
@@ -94,6 +96,7 @@ import io.github.flassuu.talex.domain.model.EntryType
 import io.github.flassuu.talex.domain.repository.AccountRepository
 import io.github.flassuu.talex.domain.repository.CategoryRepository
 import io.github.flassuu.talex.domain.repository.EntryRepository
+import io.github.flassuu.talex.domain.repository.TagRepository
 import io.github.flassuu.talex.domain.usecase.SaveEntryInput
 import io.github.flassuu.talex.domain.usecase.SaveEntryUseCase
 import io.github.flassuu.talex.domain.usecase.SaveTransferInput
@@ -135,6 +138,7 @@ class EntryEditViewModel @Inject constructor(
     private val entryRepository: EntryRepository,
     private val accountRepository: AccountRepository,
     private val categoryRepository: CategoryRepository,
+    private val tagRepository: TagRepository,
     private val saveEntry: SaveEntryUseCase,
     private val saveTransfer: SaveTransferUseCase,
 ) : ViewModel() {
@@ -183,12 +187,18 @@ class EntryEditViewModel @Inject constructor(
         val refundAmount: String = "",
         val refundError: AppError? = null,
         val refundCandidates: List<Entry> = emptyList(),
+        val existingTags: List<String> = emptyList(),
     )
 
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            tagRepository.observeTags().collect { tags ->
+                _uiState.update { it.copy(existingTags = tags.map { tag -> tag.name }) }
+            }
+        }
         viewModelScope.launch {
             val accounts = accountRepository.observeAccounts().first()
                 .filter { !it.type.isValuationBased }
@@ -308,7 +318,11 @@ class EntryEditViewModel @Inject constructor(
     fun onTagInputChange(value: String) = updateForm { it.copy(tagInput = value) }
 
     fun addTag() {
-        val tag = _uiState.value.form.tagInput.trim()
+        addTagValue(_uiState.value.form.tagInput)
+    }
+
+    fun addTagValue(value: String) {
+        val tag = value.trim()
         if (tag.isEmpty()) return
         updateForm { form ->
             if (form.tags.any { it.equals(tag, ignoreCase = true) }) {
@@ -952,6 +966,30 @@ fun EntryEditScreen(
                     )
                 }
             }
+            val suggestions = remember(form.tagInput, form.tags, state.existingTags) {
+                val query = form.tagInput.trim()
+                if (query.isEmpty()) {
+                    emptyList()
+                } else {
+                    state.existingTags
+                        .filter { it.contains(query, ignoreCase = true) }
+                        .filter { candidate -> form.tags.none { it.equals(candidate, ignoreCase = true) } }
+                        .take(5)
+                }
+            }
+            if (suggestions.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    suggestions.forEach { suggestion ->
+                        SuggestionChip(
+                            onClick = { viewModel.addTagValue(suggestion) },
+                            label = { Text(suggestion) },
+                        )
+                    }
+                }
+            }
             if (form.tags.isNotEmpty()) {
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1099,7 +1137,7 @@ fun EntryEditScreen(
     }
 
     if (showDeleteConfirm) {
-        AlertDialog(
+        TalexDialog(
             onDismissRequest = { showDeleteConfirm = false },
             title = { Text(stringResource(R.string.delete_entry)) },
             text = { Text(stringResource(R.string.delete_entry_confirm)) },
@@ -1122,7 +1160,7 @@ fun EntryEditScreen(
     }
 
     if (state.refundOpen) {
-        AlertDialog(
+        TalexDialog(
             onDismissRequest = viewModel::closeRefund,
             title = { Text(stringResource(R.string.create_refund)) },
             text = {

@@ -1,11 +1,14 @@
 package io.github.flassuu.talex.feature.settings
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -82,7 +86,14 @@ fun AppearanceSettingsScreen(
                     title = stringResource(R.string.appearance_dynamic_color),
                     subtitle = stringResource(R.string.appearance_dynamic_color_hint),
                     checked = state.dynamicColor,
-                    onCheckedChange = viewModel::setDynamicColor,
+                    onCheckedChange = { enabled ->
+                        if (enabled) {
+                            viewModel.setSeedColor(SeedColor.entries.first())
+                            viewModel.setDynamicColor(true)
+                        } else {
+                            viewModel.setDynamicColor(false)
+                        }
+                    },
                     index = 0,
                     count = 1,
                 )
@@ -98,7 +109,19 @@ fun AppearanceSettingsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                SeedColorRow(selected = state.seedColor, onSelect = viewModel::setSeedColor)
+                ColorSchemeRow(
+                    dynamicSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+                    dynamic = state.dynamicColor,
+                    selected = state.seedColor,
+                    onSelectDynamic = {
+                        viewModel.setSeedColor(SeedColor.entries.first())
+                        viewModel.setDynamicColor(true)
+                    },
+                    onSelectSeed = { seed ->
+                        viewModel.setDynamicColor(false)
+                        viewModel.setSeedColor(seed)
+                    },
+                )
             }
 
             TalexSegmentedGroup {
@@ -150,17 +173,50 @@ fun AppearanceSettingsScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SeedColorRow(
+private fun ColorSchemeRow(
+    dynamicSupported: Boolean,
+    dynamic: Boolean,
     selected: SeedColor,
-    onSelect: (SeedColor) -> Unit,
+    onSelectDynamic: () -> Unit,
+    onSelectSeed: (SeedColor) -> Unit,
 ) {
-    Row(
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (dynamicSupported) {
+            val active = dynamic
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.sweepGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primary,
+                                MaterialTheme.colorScheme.tertiary,
+                                MaterialTheme.colorScheme.secondary,
+                                MaterialTheme.colorScheme.primary,
+                            ),
+                        ),
+                    )
+                    .border(
+                        width = if (active) 3.dp else 1.dp,
+                        color = if (active) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        },
+                        shape = CircleShape,
+                    )
+                    .clickable(onClick = onSelectDynamic),
+            )
+        }
         SeedColor.entries.forEach { seed ->
-            val active = seed == selected
+            val active = !dynamic && seed == selected
             Box(
                 modifier = Modifier
                     .size(40.dp)
@@ -175,7 +231,7 @@ private fun SeedColorRow(
                         },
                         shape = CircleShape,
                     )
-                    .clickable { onSelect(seed) },
+                    .clickable { onSelectSeed(seed) },
             )
         }
     }

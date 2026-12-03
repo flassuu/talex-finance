@@ -63,7 +63,7 @@ fun InsightsSettingsScreen(
                     checked = state.insights.alertsEnabled,
                     onCheckedChange = viewModel::setAlertsEnabled,
                     index = 0,
-                    count = 2,
+                    count = 4,
                 )
                 SegmentedSwitchItem(
                     title = stringResource(R.string.settings_advice_enabled),
@@ -71,7 +71,23 @@ fun InsightsSettingsScreen(
                     checked = state.insights.adviceEnabled,
                     onCheckedChange = viewModel::setAdviceEnabled,
                     index = 1,
-                    count = 2,
+                    count = 4,
+                )
+                SegmentedSwitchItem(
+                    title = stringResource(R.string.settings_motivation_enabled),
+                    subtitle = null,
+                    checked = state.insights.motivationEnabled,
+                    onCheckedChange = viewModel::setMotivationEnabled,
+                    index = 2,
+                    count = 4,
+                )
+                SegmentedSwitchItem(
+                    title = stringResource(R.string.settings_predictions_enabled),
+                    subtitle = null,
+                    checked = state.insights.predictionsEnabled,
+                    onCheckedChange = viewModel::setPredictionsEnabled,
+                    index = 3,
+                    count = 4,
                 )
             }
 

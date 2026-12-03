@@ -10,6 +10,9 @@ enum class LockTimeout(val millis: Long) {
     ONE_MINUTE(60_000L),
     FIVE_MINUTES(300_000L),
     FIFTEEN_MINUTES(900_000L),
+
+    /** Keeps the open session in memory until a manual lock or a cold start (8.3). */
+    NEVER(Long.MAX_VALUE),
     ;
 
     companion object {

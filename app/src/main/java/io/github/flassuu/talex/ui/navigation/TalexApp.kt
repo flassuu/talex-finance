@@ -3,12 +3,22 @@ package io.github.flassuu.talex.ui.navigation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.NorthEast
+import androidx.compose.material.icons.outlined.SouthWest
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -19,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -32,6 +43,7 @@ import androidx.navigation.navArgument
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.data.session.LockState
 import io.github.flassuu.talex.domain.usecase.RecurringGeneration
 import io.github.flassuu.talex.feature.accounts.AccountDetailScreen
@@ -45,6 +57,7 @@ import io.github.flassuu.talex.feature.entries.EntryEditScreen
 import io.github.flassuu.talex.feature.entries.TransactionsScreen
 import io.github.flassuu.talex.feature.goals.GoalDetailScreen
 import io.github.flassuu.talex.feature.goals.GoalsScreen
+import io.github.flassuu.talex.feature.insights.InsightsScreen
 import io.github.flassuu.talex.feature.overview.OverviewScreen
 import io.github.flassuu.talex.feature.rates.RatesScreen
 import io.github.flassuu.talex.feature.recurring.RecurringScreen
@@ -68,6 +81,8 @@ import io.github.flassuu.talex.ui.component.CalculatorController
 import io.github.flassuu.talex.ui.component.CalculatorOverlay
 import io.github.flassuu.talex.ui.component.LocalAmountsHidden
 import io.github.flassuu.talex.ui.component.LocalCalculatorController
+import io.github.flassuu.talex.ui.component.SegmentedListItem
+import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
 import io.github.flassuu.talex.ui.component.formatMoney
 import io.github.flassuu.talex.ui.haptics.Feel
 import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
@@ -76,7 +91,7 @@ import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
 fun TalexApp(viewModel: AppViewModel = hiltViewModel()) {
     val lockState by viewModel.lockState.collectAsStateWithLifecycle()
     val summary by viewModel.recurringSummary.collectAsStateWithLifecycle()
-    val slots by viewModel.navigationSlots.collectAsStateWithLifecycle()
+    val setup by viewModel.navigationSetup.collectAsStateWithLifecycle()
     val haptics = LocalTalexHaptics.current
     var wasLocked by remember { mutableStateOf(false) }
 
@@ -95,7 +110,7 @@ fun TalexApp(viewModel: AppViewModel = hiltViewModel()) {
             val privacy: PrivacyViewModel = hiltViewModel()
             val amountsHidden by privacy.hidden.collectAsStateWithLifecycle()
             CompositionLocalProvider(LocalAmountsHidden provides amountsHidden) {
-                MainShell(slots = slots)
+                MainShell(dock = setup.dock, fab = setup.fab)
                 summary?.let {
                     RecurringSummaryDialog(
                         summary = it,
@@ -109,7 +124,7 @@ fun TalexApp(viewModel: AppViewModel = hiltViewModel()) {
 
 @Composable
 private fun RecurringSummaryDialog(summary: RecurringGeneration, onDismiss: () -> Unit) {
-    AlertDialog(
+    TalexDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.recurring_summary_title)) },
         text = {
@@ -146,11 +161,13 @@ private fun RecurringSummaryDialog(summary: RecurringGeneration, onDismiss: () -
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MainShell(slots: List<String>) {
+private fun MainShell(dock: List<String>, fab: List<String>) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+    var quickAddOpen by remember { mutableStateOf(false) }
 
     val hazeState = remember { HazeState() }
     val dockScroll = rememberDockScrollState()
@@ -261,6 +278,7 @@ private fun MainShell(slots: List<String>) {
                 }
                 composable(Routes.ANALYTICS) { AnalyticsScreen() }
                 composable(Routes.REPORTS) { CategoryReportsScreen() }
+                composable(Routes.INSIGHTS) { InsightsScreen() }
                 composable(Routes.SETTINGS) {
                     SettingsScreen(
                         onOpenAppearance = { navController.navigate(Routes.APPEARANCE) },
@@ -269,7 +287,7 @@ private fun MainShell(slots: List<String>) {
                         onOpenCategories = { navController.navigate(Routes.CATEGORIES) },
                         onOpenTags = { navController.navigate(Routes.TAGS) },
                         onOpenSecurity = { navController.navigate(Routes.SECURITY) },
-                        onOpenInsights = { navController.navigate(Routes.INSIGHTS) },
+                        onOpenInsights = { navController.navigate(Routes.INSIGHTS_SETTINGS) },
                         onOpenBackup = { navController.navigate(Routes.BACKUP) },
                         onOpenLanguage = { navController.navigate(Routes.LANGUAGE) },
                         onOpenAbout = { navController.navigate(Routes.ABOUT) },
@@ -291,7 +309,7 @@ private fun MainShell(slots: List<String>) {
                 composable(Routes.SECURITY) {
                     SecuritySettingsScreen(onBack = { navController.popBackStack() })
                 }
-                composable(Routes.INSIGHTS) {
+                composable(Routes.INSIGHTS_SETTINGS) {
                     InsightsSettingsScreen(onBack = { navController.popBackStack() })
                 }
                 composable(Routes.BACKUP) {
@@ -312,7 +330,8 @@ private fun MainShell(slots: List<String>) {
         }
         TalexFloatingDock(
             currentRoute = currentRoute,
-            slots = slots,
+            slots = dock,
+            fabRoutes = fab,
             hazeState = hazeState,
             dockScroll = dockScroll,
             onNavigate = { route ->
@@ -329,9 +348,59 @@ private fun MainShell(slots: List<String>) {
                     navController.navigate(Routes.entryNew("EXPENSE"))
                 }
             },
+            onQuickAddLongPress = { quickAddOpen = true },
             calculatorOpen = calculator.visible,
             modifier = Modifier.fillMaxSize(),
         )
+        if (quickAddOpen) {
+            ModalBottomSheet(
+                onDismissRequest = { quickAddOpen = false },
+                sheetState = rememberModalBottomSheetState(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        .padding(16.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.quick_add_title),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    TalexSegmentedGroup(modifier = Modifier.padding(top = 12.dp)) {
+                        SegmentedListItem(
+                            title = stringResource(R.string.entry_type_expense),
+                            index = 0,
+                            count = 3,
+                            leadingIcon = Icons.Outlined.SouthWest,
+                            onClick = {
+                                quickAddOpen = false
+                                navController.navigate(Routes.entryNew("EXPENSE"))
+                            },
+                        )
+                        SegmentedListItem(
+                            title = stringResource(R.string.entry_type_income),
+                            index = 1,
+                            count = 3,
+                            leadingIcon = Icons.Outlined.NorthEast,
+                            onClick = {
+                                quickAddOpen = false
+                                navController.navigate(Routes.entryNew("INCOME"))
+                            },
+                        )
+                        SegmentedListItem(
+                            title = stringResource(R.string.entry_type_transfer),
+                            index = 2,
+                            count = 3,
+                            leadingIcon = Icons.Outlined.SwapHoriz,
+                            onClick = {
+                                quickAddOpen = false
+                                navController.navigate(Routes.TRANSFER_NEW)
+                            },
+                        )
+                    }
+                }
+            }
+        }
         CalculatorOverlay(
             controller = calculator,
             hazeState = hazeState,

@@ -19,12 +19,13 @@ object Routes {
     const val GOAL_DETAIL = "goals/{goalId}"
     const val ASSETS = RouteKeys.ASSETS
     const val ANALYTICS = RouteKeys.ANALYTICS
+    const val INSIGHTS = RouteKeys.INSIGHTS
     const val SETTINGS = RouteKeys.SETTINGS
     const val APPEARANCE = "appearance"
     const val NAVIGATION = "navigation"
     const val CURRENCY = "currency"
     const val SECURITY = "security"
-    const val INSIGHTS = "insights"
+    const val INSIGHTS_SETTINGS = "insights_settings"
     const val BACKUP = "backup"
     const val LANGUAGE = "language"
     const val ABOUT = "about"

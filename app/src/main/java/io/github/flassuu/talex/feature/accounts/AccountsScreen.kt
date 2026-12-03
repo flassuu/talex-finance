@@ -65,6 +65,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.component.TalexDialog
+import io.github.flassuu.talex.ui.component.TalexMenu
 import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.money.MoneyFormat
@@ -416,7 +418,7 @@ private fun CreateAccountDialog(
     onStartingBalanceChange: (String) -> Unit,
     onConfirm: () -> Unit,
 ) {
-    AlertDialog(
+    TalexDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.add_account)) },
         text = {
@@ -484,7 +486,7 @@ private fun AccountTypeSelector(selected: AccountType, onSelect: (AccountType) -
                 text = stringResource(R.string.account_type_label) + ": " + accountTypeLabel(selected),
             )
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        TalexMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             AccountType.entries.forEach { type ->
                 DropdownMenuItem(
                     text = { Text(accountTypeLabel(type)) },

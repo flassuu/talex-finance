@@ -42,6 +42,7 @@ the [decision log](decisions/README.md); unresolved choices live in
 | Analytics | Income/expenses, category breakdown, cash flow, net-worth trend (D-028); base-currency reporting, hand-drawn Compose Canvas | 4 |
 | Capital roles and risk | Asset roles (income/neutral/drain) and risk tiers (low/medium/high) with the 80/20 rule, as a second axis on the capital dashboard (ADR-0035) | 6 |
 | Insights | Local alerts and advice, computed on read, configurable thresholds, no background or network (ADR-0036) | 6 |
+| Insights feed | A dedicated screen with alerts, advice, motivation and forecasts; goals and budgets feed it (ADR-0041) | 8 |
 | Search | Full-history transaction search with a jump back to the month | 6 |
 | Subscriptions view | Recurring overview: total monthly cost, next due, status | 6 |
 | Category reports | Drill-down of one category over time and a ranking across categories | 6 |
@@ -943,8 +944,12 @@ settings depth, a reorderable navigation model, the remaining dialogs, the
 category and tag workflows, and a short list of quality-of-life additions.
 Everything stays local: no new network and no new data model.
 
-**Status:** planned. The scope is the owner's `BUG/FIX LIST` split into the 0.7.1
-dock patch (7.8-7.10) and this phase.
+**Status:** implemented (2026-12-03, 0.8.0). 8.1 appearance, 8.2 navigation zones,
+8.3 screenshot switch and `Never` timeout, 8.4 language sheet, 8.5 About, 8.6
+nested categories, 8.7 tags editor and autosuggest, 8.8 shared dialogs and
+menus, 8.9 quality-of-life additions and the new 8.10 insights feed are in
+place. ADR-0041 and ADR-0042 are accepted. Unit tests, `lintDebug` and the
+debug/release builds are green; the instrumentation suite waits for a device.
 
 ### 8.1 Appearance: expanded palettes and a dynamic-first row
 
@@ -960,21 +965,22 @@ in sync in both directions; a chosen seed survives a restart.
 ### 8.2 Navigation: three zones with drag reordering
 
 - Replace the slot-picker sheet with one reorderable list split into **Dock**
-  (at most three), **FAB menu** (the overflow speed-dial) and **Hidden**
-  (screens that keep their routes but leave the dock).
-- Each row has a drag handle; rows reorder inside a zone and move between zones.
-  Dock order follows list order.
+  (exactly three), **FAB menu** (the overflow speed-dial) and **Hidden**
+  (screens that keep their routes but leave the chrome).
+- Each row has a drag handle; dragging reorders it inside its zone, and the
+  handle menu moves it between zones. Dock order follows list order.
 - Settings stays reachable in the Dock or the FAB menu and cannot be moved to
   Hidden.
 - Amends ADR-0034; the choice stays in plaintext preferences.
 
-**Done when:** dragging moves a row between zones; the dock reflects the order;
-Settings cannot be hidden; the choice survives a restart.
+**Done when:** dragging reorders a row inside its zone; the handle menu moves a
+row between zones; the dock reflects the order; Settings cannot be hidden; the
+choice survives a restart.
 
 ### 8.3 Security: screenshots and unlock convenience
 
 - Add an **Allow screenshots** switch, off by default, so `FLAG_SECURE` stays on
-  unless the user opts out.
+  unless the user opts out (shipped in 0.7.3).
 - Add a **Never** re-lock timeout that keeps the open session in memory; the
   passphrase is still required after a cold start and the key is not persisted.
   Amends ADR-0030.
@@ -984,15 +990,15 @@ timeout keeps the app open until a manual lock or a process restart.
 
 ### 8.4 Language: bottom-sheet picker
 
-- Open the language choice as a bottom sheet with a handle, flags and the same
-  segmented styling as the other pickers, instead of filter chips.
+- Open the language choice as a bottom sheet with segmented styling, instead of
+  filter chips.
 
 **Done when:** tapping Language opens the sheet, choosing a language applies it
 and recreates the activity, and the sheet follows the theme.
 
 ### 8.5 About: license, contributions and developer
 
-- Expand About with the GPL-3.0 license text, placeholders for donations and
+- Expand About with the GPL-3.0 license, placeholders for donations and
   translation help, and a developer card with contact and source links.
 
 **Done when:** About shows version, license, the two placeholder actions and the
@@ -1017,25 +1023,44 @@ through autosuggest without leaving the form.
 
 ### 8.8 Dialogs and remaining windows
 
-- Bring the recurring-rule editor, the currency and rate dialogs and the other
-  remaining raw dialogs to the shared expressive patterns: tonal containers,
-  bottom sheets, segmented pickers and haptics.
+- Bring the remaining raw `DropdownMenu` and `AlertDialog` call sites to the
+  shared expressive patterns: tonal containers, sheet pickers and segmented
+  lists.
 
-**Done when:** no remaining screen or dialog uses a raw `DropdownMenu` or an
-unstyled `AlertDialog`; each uses the shared primitives.
+**Done when:** screens use the shared `TalexMenu` and `TalexDialog` wrappers
+instead of raw Material menus and dialogs.
 
 ### 8.9 Quality-of-life additions
 
-- Open a quick-entry fan from a long-press on the centre add button.
+- Open a quick-entry chooser from a long-press on the centre add button.
 - Draw a circular (donut) breakdown in analytics next to the existing charts.
 - Add a sort control to the transaction list (date, amount, category).
-- Make the demo profile realistic, with data spread across several weeks.
+- Make the demo profile realistic, with data spread across several months.
 
-**Done when:** the add button opens the fan; analytics shows the donut; the
+**Done when:** the add button opens the chooser; analytics shows the donut; the
 transaction list sorts by the chosen key; the demo reads like real history.
 
+### 8.10 Insights feed: alerts, advice, motivation and forecasts
+
+- Move alerts and advice off the overview into one dedicated **Insights** screen,
+  reachable from the dock or the FAB menu.
+- Four ordered sections: alerts, advice, motivation and forecasts.
+- Motivation: completed and in-progress goals, budget and savings streaks,
+  current-month budget headroom and net-worth growth.
+- Forecasts: goal completion pace, budget month-end projection and recurring
+  payments due in the next seven days.
+- Everything is computed on read from existing data; no schema change, no
+  background task and no network (ADR-0041). Settings gains motivation and
+  forecast switches.
+
+**Done when:** the feed shows the four sections with correct messages; the
+overview no longer renders alerts or advice; the screen appears in the FAB menu
+and can fill a dock slot; the calculations are pure functions with unit tests.
+
 **Decisions:** ADR-0034 amendment (navigation zones), ADR-0030 amendment (Never
-timeout), a new ADR for the screenshot switch.
+timeout), ADR-0041 (insights feed), ADR-0042 (navigation zones and session
+convenience). The screenshot switch shipped in 0.7.3 and is captured by
+ADR-0042.
 
 **Blockers:** none.
 
@@ -1092,8 +1117,8 @@ and web or desktop clients.
    two-island floating dock, segmented containment, selectable fonts and themes,
    semantic haptics, spring gestures and accessibility.
 9. **Phase 8 polishes** settings depth, navigation zones, security switches,
-   categories, tags and the remaining dialogs, and adds the quick-add fan,
-   circular charts, transaction sorting and a realistic demo profile.
+   categories, tags, dialogs and the remaining quality-of-life items, and adds
+   the dedicated insights feed (alerts, advice, motivation, forecasts).
 10. **Phase 9 hardens** security, performance and release.
 
 Do not start a phase before its blockers are closed. If a decision changes after

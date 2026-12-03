@@ -74,7 +74,7 @@ fun CurrencyPickerDialog(
             }
         }
     }
-    AlertDialog(
+    TalexDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.currency_picker_title)) },
         text = {

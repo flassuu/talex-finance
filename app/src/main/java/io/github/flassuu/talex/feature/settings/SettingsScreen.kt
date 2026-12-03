@@ -54,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.component.TalexDialog
+import io.github.flassuu.talex.ui.component.TalexMenu
 import io.github.flassuu.talex.core.csv.TransactionCsvCodec
 import io.github.flassuu.talex.core.locale.AppLanguage
 import io.github.flassuu.talex.core.result.AppError
@@ -212,7 +214,7 @@ fun SettingsScreen(
         }
     }
     if (state.showDeleteDemoDialog) {
-        AlertDialog(
+        TalexDialog(
             onDismissRequest = viewModel::cancelDeleteDemo,
             title = { Text(stringResource(R.string.settings_demo_delete)) },
             text = { Text(stringResource(R.string.settings_demo_delete_confirm)) },
@@ -300,7 +302,7 @@ internal fun ChangePassphraseDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    TalexDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -384,7 +386,7 @@ internal fun RestoreDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    TalexDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_restore_passphrase_title)) },
         text = {
@@ -429,7 +431,7 @@ internal fun CsvMappingDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    TalexDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_csv_mapping_title)) },
         text = {
@@ -493,7 +495,7 @@ private fun CsvColumnSelector(
                 },
             )
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        TalexMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.settings_csv_not_mapped)) },
                 onClick = {
@@ -520,7 +522,7 @@ internal fun ImportPreviewDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    TalexDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_import_preview_title)) },
         text = { Text(stringResource(R.string.settings_import_preview_message, rowCount)) },
@@ -535,7 +537,7 @@ internal fun ImportPreviewDialog(
 
 @Composable
 internal fun ImportReportDialog(report: ImportReport, onDismiss: () -> Unit) {
-    AlertDialog(
+    TalexDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_import_report_title)) },
         text = {
@@ -610,6 +612,7 @@ internal fun LockTimeout.labelRes(): Int = when (this) {
     LockTimeout.ONE_MINUTE -> R.string.lock_timeout_1m
     LockTimeout.FIVE_MINUTES -> R.string.lock_timeout_5m
     LockTimeout.FIFTEEN_MINUTES -> R.string.lock_timeout_15m
+    LockTimeout.NEVER -> R.string.lock_timeout_never
 }
 
 @StringRes

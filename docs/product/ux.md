@@ -350,9 +350,10 @@ visual hierarchy (D-043):
    left; quick-action icon buttons on the right:
    - **Hide/Show amounts** (`Visibility` / `VisibilityOff`, `Feel.ToggleOn/Off`);
    - **Search history** shortcut (jumps directly to full-history search).
-2. **Proactive Alerts Banner (when active):** a high-contrast segmented alert
-   container (`errorContainer` / `tertiaryContainer`) at the top with a leading
-   signal icon and concise actionable text.
+2. **Insights entry point:** alerts, advice, motivation and forecasts live on a
+   dedicated **Insights** screen reached from the dock or the FAB menu. The
+   Overview stays a pure capital dashboard and no longer renders a banner or an
+   advice list.
 3. **Hero Card – Net Worth & 30-Day Interactive Sparkline:**
    - Large container (`RoundedCornerShape(28.dp)`, `surfaceContainerLow` with a
      subtle tonal gradient and `1.dp` `outlineVariant` border).
@@ -388,9 +389,21 @@ visual hierarchy (D-043):
    - Paired `Income` and `Expenses` summary pills for the current month.
    - Segmented list of the top 5 expense categories with inline horizontal progress
      bars and percentage of monthly spending.
-7. **Local Advice Section:**
-   - Segmented rows with tonal icon badges (`positive`, `neutral`, `warning`) for
-     the three local advice generators.
+
+### 8.1a Insights screen
+
+The Insights screen is a dedicated feed with four ordered sections, each a stack
+of tonal message rows:
+
+1. **Alerts** (`errorContainer`): the five local signals from ADR-0036.
+2. **Advice** (`surfaceContainerHigh` / warning tone): the three generators.
+3. **Motivation** (`primaryContainer`): completed and in-progress goals, budget
+   and savings streaks, current-month budget headroom and net-worth growth.
+4. **Forecasts** (`tertiaryContainer`): goal completion pace, month-end budget
+   projection and recurring payments due in the next seven days.
+
+Empty sections are hidden; a global empty state appears when nothing is active.
+Every message is computed on read and stays on the device (ADR-0041).
 
 ### 8.2 Quick Add, Entry Form and Calculator Sheet (Hero Moment #2)
 
@@ -485,7 +498,7 @@ view:
    - Three segmented groups (`2.dp` intra-group gap, `14.dp` inter-group spacing):
      - **Group 1 – Experience & Finance:**
        - **Appearance** (*Theme, Dynamic color, Pure black, Blur, Font, Haptics*) -> opens `AppearanceSettingsScreen`.
-       - **Navigation** (*Bottom dock slots*) -> opens `NavigationSettingsScreen` (or modal sheet).
+       - **Navigation** (*Dock, FAB menu and Hidden zones*) -> opens `NavigationSettingsScreen` (or modal sheet).
        - **Currency & Rates** (*Base currency, Exchange rates, Auto-refresh*) -> opens `RatesScreen` / `ChangeBaseCurrencyScreen`.
        - **Categories** (*Create, edit, unnecessary flag, archive*) -> opens `CategoriesScreen`.
        - **Tags** (*Rename and delete tags*) -> opens `TagsScreen`.
@@ -503,7 +516,7 @@ view:
      - **Theme:** 3-segment connected pill picker (`System`, `Light`, `Dark`).
      - **Dynamic color:** switch row (*Adapt theme colors from your wallpaper*).
      - **Color scheme:** horizontal row of seed color swatches (with a `Dynamic`
-       pill first when supported, followed by the 6 curated tonal seeds).
+       pill first when supported, followed by the 10 curated tonal seeds).
      - **Black theme (AMOLED):** switch row (*Use a pure black dark theme*).
      - **Font family:** 4-option connected pill/chip selector (`Expressive`,
        `Jakarta`, `Manrope`, `System`).

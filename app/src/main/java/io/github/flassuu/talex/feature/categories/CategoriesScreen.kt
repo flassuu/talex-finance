@@ -7,13 +7,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -23,6 +24,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,6 +43,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.component.TalexDialog
+import io.github.flassuu.talex.ui.component.TalexMenu
 import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
 import io.github.flassuu.talex.domain.model.Category
@@ -50,9 +54,11 @@ import io.github.flassuu.talex.domain.usecase.CreateCategoryInput
 import io.github.flassuu.talex.domain.usecase.CreateCategoryUseCase
 import io.github.flassuu.talex.domain.usecase.RenameCategoryUseCase
 import io.github.flassuu.talex.ui.component.TalexScreen
+import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.categoryDisplayName
 import io.github.flassuu.talex.ui.component.errorMessage
+import io.github.flassuu.talex.ui.component.segmentShape
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -220,15 +226,14 @@ fun CategoriesScreen(
                     onAdd = { viewModel.openCreate(CategoryKind.EXPENSE) },
                 )
             }
-            items(flatten(state.categories, CategoryKind.EXPENSE), key = { it.first.id }) { (category, depth) ->
-                CategoryRow(
-                    category = category,
-                    depth = depth,
-                    onEdit = { viewModel.openEdit(category) },
-                    onAddChild = { viewModel.openCreate(category.kind, category) },
-                    onArchive = { viewModel.setArchived(category, !category.archived) },
-                    onToggleUnnecessary = { viewModel.setUnnecessary(category, !category.unnecessary) },
-                    onDelete = { viewModel.delete(category) },
+            items(categoryGroups(state.categories, CategoryKind.EXPENSE), key = { it.parent.id }) { group ->
+                CategoryGroup(
+                    group = group,
+                    onEdit = { viewModel.openEdit(it) },
+                    onAddChild = { viewModel.openCreate(it.kind, it) },
+                    onArchive = { viewModel.setArchived(it, !it.archived) },
+                    onToggleUnnecessary = { viewModel.setUnnecessary(it, !it.unnecessary) },
+                    onDelete = { viewModel.delete(it) },
                 )
             }
             item {
@@ -237,15 +242,14 @@ fun CategoriesScreen(
                     onAdd = { viewModel.openCreate(CategoryKind.INCOME) },
                 )
             }
-            items(flatten(state.categories, CategoryKind.INCOME), key = { it.first.id }) { (category, depth) ->
-                CategoryRow(
-                    category = category,
-                    depth = depth,
-                    onEdit = { viewModel.openEdit(category) },
-                    onAddChild = { viewModel.openCreate(category.kind, category) },
-                    onArchive = { viewModel.setArchived(category, !category.archived) },
-                    onToggleUnnecessary = { viewModel.setUnnecessary(category, !category.unnecessary) },
-                    onDelete = { viewModel.delete(category) },
+            items(categoryGroups(state.categories, CategoryKind.INCOME), key = { it.parent.id }) { group ->
+                CategoryGroup(
+                    group = group,
+                    onEdit = { viewModel.openEdit(it) },
+                    onAddChild = { viewModel.openCreate(it.kind, it) },
+                    onArchive = { viewModel.setArchived(it, !it.archived) },
+                    onToggleUnnecessary = { viewModel.setUnnecessary(it, !it.unnecessary) },
+                    onDelete = { viewModel.delete(it) },
                 )
             }
         }
@@ -261,17 +265,53 @@ fun CategoriesScreen(
     }
 }
 
-private fun flatten(categories: List<Category>, kind: CategoryKind): List<Pair<Category, Int>> {
+private data class CategoryGroupData(
+    val parent: Category,
+    val children: List<Category>,
+)
+
+private fun categoryGroups(categories: List<Category>, kind: CategoryKind): List<CategoryGroupData> {
     val ofKind = categories.filter { it.kind == kind }
     val childrenByParent = ofKind.filter { it.parentId != null }.groupBy { it.parentId }
-    val result = mutableListOf<Pair<Category, Int>>()
-    ofKind.filter { it.parentId == null }.sortedBy { it.name.lowercase(Locale.ROOT) }.forEach { parent ->
-        result.add(parent to 0)
-        childrenByParent[parent.id]?.sortedBy { it.name.lowercase(Locale.ROOT) }?.forEach { child ->
-            result.add(child to 1)
+    return ofKind.filter { it.parentId == null }
+        .sortedBy { it.name.lowercase(Locale.ROOT) }
+        .map { parent ->
+            CategoryGroupData(
+                parent = parent,
+                children = childrenByParent[parent.id].orEmpty()
+                    .sortedBy { it.name.lowercase(Locale.ROOT) },
+            )
+        }
+}
+
+@Composable
+private fun CategoryGroup(
+    group: CategoryGroupData,
+    onEdit: (Category) -> Unit,
+    onAddChild: (Category) -> Unit,
+    onArchive: (Category) -> Unit,
+    onToggleUnnecessary: (Category) -> Unit,
+    onDelete: (Category) -> Unit,
+) {
+    val rows = buildList {
+        add(group.parent)
+        addAll(group.children)
+    }
+    TalexSegmentedGroup {
+        rows.forEachIndexed { index, category ->
+            CategoryRow(
+                category = category,
+                depth = if (index == 0) 0 else 1,
+                index = index,
+                count = rows.size,
+                onEdit = { onEdit(category) },
+                onAddChild = { onAddChild(category) },
+                onArchive = { onArchive(category) },
+                onToggleUnnecessary = { onToggleUnnecessary(category) },
+                onDelete = { onDelete(category) },
+            )
         }
     }
-    return result
 }
 
 @Composable
@@ -295,6 +335,8 @@ private fun SectionHeader(title: String, onAdd: () -> Unit) {
 private fun CategoryRow(
     category: Category,
     depth: Int,
+    index: Int,
+    count: Int,
     onEdit: () -> Unit,
     onAddChild: () -> Unit,
     onArchive: () -> Unit,
@@ -303,14 +345,28 @@ private fun CategoryRow(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
 
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = segmentShape(index, count),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp + if (depth > 0) 20.dp else 0.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (depth > 0) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 6.dp).size(16.dp),
+                )
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = (if (depth > 0) "– " else "") + categoryDisplayName(category),
+                    text = categoryDisplayName(category),
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 if (category.archived) {
@@ -334,7 +390,7 @@ private fun CategoryRow(
                     contentDescription = stringResource(R.string.more_actions),
                 )
             }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            TalexMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 if (depth == 0 && !category.archived) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.add_subcategory)) },
@@ -402,7 +458,7 @@ private fun CategoryDialog(
     onNameChange: (String) -> Unit,
     onConfirm: () -> Unit,
 ) {
-    AlertDialog(
+    TalexDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(

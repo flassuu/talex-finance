@@ -185,6 +185,9 @@ interface GoalRepository {
     suspend fun removeContribution(contributionId: String): Outcome<Unit>
 
     fun observeContributions(goalId: String): Flow<List<GoalContribution>>
+
+    /** Every contribution, so the insight feed can compute goal pace in one pass. */
+    fun observeAllContributions(): Flow<List<GoalContribution>> = flowOf(emptyList())
 }
 
 interface TransferRepository {

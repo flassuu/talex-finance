@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.errorMessage
@@ -55,6 +57,14 @@ fun TagsScreen(viewModel: TagsViewModel = hiltViewModel()) {
 
     TalexScreen(
         title = stringResource(R.string.tags_title),
+        actions = {
+            IconButton(onClick = viewModel::startCreate) {
+                Icon(
+                    imageVector = Icons.Outlined.Add,
+                    contentDescription = stringResource(R.string.add_action_title),
+                )
+            }
+        },
         snackbarHost = { SnackbarHost(hostState) },
     ) { padding ->
         if (state.tags.isEmpty()) {
@@ -113,8 +123,17 @@ fun TagsScreen(viewModel: TagsViewModel = hiltViewModel()) {
         )
     }
 
+    state.create?.let { create ->
+        CreateTagDialog(
+            state = create,
+            onNameChange = viewModel::onCreateNameChange,
+            onConfirm = viewModel::confirmCreate,
+            onDismiss = viewModel::cancelCreate,
+        )
+    }
+
     state.delete?.let { tag ->
-        AlertDialog(
+        TalexDialog(
             onDismissRequest = viewModel::cancelDelete,
             title = { Text(stringResource(R.string.tag_delete_title)) },
             text = { Text(stringResource(R.string.tag_delete_confirm, tag.name)) },
@@ -133,13 +152,53 @@ fun TagsScreen(viewModel: TagsViewModel = hiltViewModel()) {
 }
 
 @Composable
+private fun CreateTagDialog(
+    state: TagsViewModel.CreateState,
+    onNameChange: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    TalexDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.add_tag_action)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = state.name,
+                    onValueChange = onNameChange,
+                    label = { Text(stringResource(R.string.tag_name_label)) },
+                    singleLine = true,
+                    isError = state.error != null,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                state.error?.let { error ->
+                    Text(
+                        text = errorMessage(error),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = !state.busy && state.name.isNotBlank()) {
+                Text(stringResource(R.string.create_action))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel_action)) }
+        },
+    )
+}
+
+@Composable
 private fun RenameTagDialog(
     state: TagsViewModel.RenameState,
     onNameChange: (String) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    TalexDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.tag_rename)) },
         text = {

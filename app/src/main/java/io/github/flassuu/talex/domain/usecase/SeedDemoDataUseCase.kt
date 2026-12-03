@@ -69,21 +69,30 @@ class SeedDemoDataUseCase @Inject constructor(
         )
 
         val entries = buildList {
-            for (monthsAgo in 3L downTo 1L) {
+            // Four completed months of regular activity, varied so the charts read
+            // like real history instead of a single cluster.
+            for (monthsAgo in 4L downTo 1L) {
                 val monthStart = today.minusMonths(monthsAgo).withDayOfMonth(1)
-                add(income(280_000, monthStart))
-                add(expense(checking, 95_000, monthStart, "housing", "Rent"))
+                val variation = ((monthsAgo * 7) % 5) * 1_500
+                add(income(280_000 + variation, monthStart))
+                add(expense(checking, 95_000 + variation, monthStart, "housing", "Rent"))
                 add(expense(checking, 1_299, monthStart.plusDays(14), "entertainment", "Streaming"))
+                add(expense(checking, 22_000 + variation, monthStart.plusDays(6), "food_groceries", "Groceries"))
+                add(expense(checking, 8_000 + variation, monthStart.plusDays(20), "food_restaurants", "Dinner"))
+                add(expense(cash, 7_000 + variation, monthStart.plusDays(9), "transport", "Fuel"))
+                add(expense(checking, 4_000, monthStart.plusDays(3), "health", "Pharmacy"))
             }
-            add(expense(checking, 8_640, today.minusDays(2), "food_groceries", "Groceries"))
-            add(expense(checking, 11_230, today.minusDays(9), "food_groceries", "Groceries"))
-            add(expense(checking, 6_475, today.minusDays(16), "food_groceries", "Groceries"))
-            add(expense(checking, 9_810, today.minusDays(23), "food_groceries", "Groceries"))
-            add(expense(checking, 4_200, today.minusDays(5), "food_restaurants", "Dinner"))
-            add(expense(checking, 6_850, today.minusDays(12), "food_restaurants", "Lunch"))
-            add(expense(cash, 5_800, today.minusDays(3), "transport", "Fuel"))
-            add(expense(cash, 3_320, today.minusDays(17), "transport", "Public transport"))
-            add(expense(checking, 3_500, today.minusDays(20), "health", "Pharmacy"))
+            // The current month, always dated before today.
+            fun daysAgo(days: Long) = today.minusDays(days.coerceAtMost((today.dayOfMonth - 1).toLong()))
+            add(expense(checking, 8_640, daysAgo(2), "food_groceries", "Groceries"))
+            add(expense(checking, 11_230, daysAgo(9), "food_groceries", "Groceries"))
+            add(expense(checking, 6_475, daysAgo(16), "food_groceries", "Groceries"))
+            add(expense(checking, 9_810, daysAgo(23), "food_groceries", "Groceries"))
+            add(expense(checking, 4_200, daysAgo(5), "food_restaurants", "Dinner"))
+            add(expense(checking, 6_850, daysAgo(12), "food_restaurants", "Lunch"))
+            add(expense(cash, 5_800, daysAgo(3), "transport", "Fuel"))
+            add(expense(cash, 3_320, daysAgo(17), "transport", "Public transport"))
+            add(expense(checking, 3_500, daysAgo(20), "health", "Pharmacy"))
         }
         for (entry in entries) {
             if (saveEntry(entry) is Outcome.Failure) {
@@ -113,9 +122,31 @@ class SeedDemoDataUseCase @Inject constructor(
             )
         }
 
+        // A completed goal exercises the motivation feed.
+        val emergency = goals.create(
+            GoalInput(
+                name = "Emergency fund",
+                targetAmount = Money(50_000, currency),
+                targetDate = today.plusMonths(3),
+            ),
+        )
+        if (emergency is Outcome.Success) {
+            goals.addContribution(
+                emergency.value.id,
+                GoalContributionInput(Money(30_000, currency), today.minusMonths(2)),
+            )
+            goals.addContribution(
+                emergency.value.id,
+                GoalContributionInput(Money(20_000, currency), today.minusMonths(1)),
+            )
+        }
+
         val property = createAccount("Apartment", AccountType.PROPERTY, currency, null, today)
             ?: return Outcome.Failure(AppError.UNKNOWN)
-        valuations.add(property.id, ValuationInput(Money(18_000_000, currency), today))
+        valuations.add(property.id, ValuationInput(Money(17_400_000, currency), today.minusMonths(3)))
+        valuations.add(property.id, ValuationInput(Money(17_900_000, currency), today.minusMonths(2)))
+        valuations.add(property.id, ValuationInput(Money(18_000_000, currency), today.minusMonths(1)))
+        valuations.add(property.id, ValuationInput(Money(18_200_000, currency), today))
 
         return Outcome.Success(Unit)
     }

@@ -65,6 +65,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.component.TalexDialog
+import io.github.flassuu.talex.ui.component.TalexMenu
 import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.money.MoneyFormat
 import io.github.flassuu.talex.core.result.AppError
@@ -531,7 +533,7 @@ private fun RecurringDialog(
     val selectedCategory = categories.firstOrNull { it.id == form.categoryId }
     val kind = if (form.type == EntryType.INCOME) CategoryKind.INCOME else CategoryKind.EXPENSE
 
-    AlertDialog(
+    TalexDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -688,7 +690,7 @@ private fun SelectorField(
                 Text(text = value, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (options.isNotEmpty()) {
-                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                TalexMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                     options.forEach { (id, labelText) ->
                         DropdownMenuItem(
                             text = { Text(labelText) },

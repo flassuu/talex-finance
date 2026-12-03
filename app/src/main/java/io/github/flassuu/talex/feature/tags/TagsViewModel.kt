@@ -30,6 +30,12 @@ class TagsViewModel @Inject constructor(
         val busy: Boolean = false,
     )
 
+    data class CreateState(
+        val name: String = "",
+        val error: AppError? = null,
+        val busy: Boolean = false,
+    )
+
     data class UiMessage(
         val id: Long = System.nanoTime(),
         @StringRes val res: Int? = null,
@@ -39,12 +45,14 @@ class TagsViewModel @Inject constructor(
     data class UiState(
         val tags: List<Tag> = emptyList(),
         val rename: RenameState? = null,
+        val create: CreateState? = null,
         val delete: Tag? = null,
         val message: UiMessage? = null,
     )
 
     private data class LocalState(
         val rename: RenameState? = null,
+        val create: CreateState? = null,
         val delete: Tag? = null,
         val message: UiMessage? = null,
     )
@@ -52,11 +60,39 @@ class TagsViewModel @Inject constructor(
     private val local = MutableStateFlow(LocalState())
 
     val uiState: StateFlow<UiState> = combine(tags.observeTags(), local) { list, state ->
-        UiState(list, state.rename, state.delete, state.message)
+        UiState(list, state.rename, state.create, state.delete, state.message)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
     fun startRename(tag: Tag) = local.update {
         it.copy(rename = RenameState(tag = tag, name = tag.name))
+    }
+
+    fun startCreate() = local.update { it.copy(create = CreateState()) }
+
+    fun onCreateNameChange(value: String) = local.update { state ->
+        state.copy(create = state.create?.copy(name = value, error = null))
+    }
+
+    fun cancelCreate() = local.update { it.copy(create = null) }
+
+    fun confirmCreate() {
+        val create = local.value.create ?: return
+        if (create.busy) return
+        if (create.name.isBlank()) {
+            local.update { it.copy(create = create.copy(error = AppError.NAME_REQUIRED)) }
+            return
+        }
+        viewModelScope.launch {
+            local.update { it.copy(create = create.copy(busy = true, error = null)) }
+            when (val result = tags.findOrCreate(create.name)) {
+                is Outcome.Success -> local.update {
+                    it.copy(create = null, message = UiMessage(res = R.string.tag_created))
+                }
+                is Outcome.Failure -> local.update {
+                    it.copy(create = create.copy(busy = false, error = result.error))
+                }
+            }
+        }
     }
 
     fun onNameChange(value: String) = local.update { state ->

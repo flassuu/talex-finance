@@ -2,6 +2,7 @@ package io.github.flassuu.talex.data.preferences
 
 import io.github.flassuu.talex.core.navigation.RouteKeys
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -9,21 +10,26 @@ class NavigationPreferencesTest {
 
     @Test
     fun emptyInputFallsBackToTheDefaults() {
-        assertEquals(NavigationPreferences.DEFAULT, NavigationPreferences.sanitize(emptyList()))
+        val setup = NavigationPreferences.sanitize(emptyList(), emptyList(), emptyList())
+        assertEquals(NavigationPreferences.DEFAULT, setup.dock)
+        assertEquals(NavigationPreferences.DEFAULT_FAB, setup.fab)
+        assertTrue(setup.hidden.isEmpty())
     }
 
     @Test
-    fun keepsValidOrderAndCapsAtThree() {
+    fun keepsValidDockOrderAndCapsAtThree() {
         val routes = listOf(
             RouteKeys.SETTINGS,
             RouteKeys.GOALS,
             RouteKeys.ANALYTICS,
             RouteKeys.BUDGETS,
         )
+        val setup = NavigationPreferences.sanitize(routes, emptyList(), emptyList())
         assertEquals(
             listOf(RouteKeys.SETTINGS, RouteKeys.GOALS, RouteKeys.ANALYTICS),
-            NavigationPreferences.sanitize(routes),
+            setup.dock,
         )
+        assertTrue(RouteKeys.BUDGETS in setup.fab)
     }
 
     @Test
@@ -34,18 +40,59 @@ class NavigationPreferencesTest {
             RouteKeys.BUDGETS,
             RouteKeys.ASSETS,
         )
+        val setup = NavigationPreferences.sanitize(routes, emptyList(), emptyList())
         assertEquals(
             listOf(RouteKeys.BUDGETS, RouteKeys.ASSETS, RouteKeys.OVERVIEW),
-            NavigationPreferences.sanitize(routes),
+            setup.dock,
         )
     }
 
     @Test
     fun fillsMissingSlotsFromTheDefaults() {
+        val setup = NavigationPreferences.sanitize(
+            listOf(RouteKeys.SETTINGS),
+            emptyList(),
+            emptyList(),
+        )
         assertEquals(
             listOf(RouteKeys.SETTINGS, RouteKeys.OVERVIEW, RouteKeys.TRANSACTIONS),
-            NavigationPreferences.sanitize(listOf(RouteKeys.SETTINGS)),
+            setup.dock,
         )
+    }
+
+    @Test
+    fun settingsCannotBeHidden() {
+        val setup = NavigationPreferences.sanitize(
+            NavigationPreferences.DEFAULT,
+            emptyList(),
+            listOf(RouteKeys.SETTINGS),
+        )
+        assertFalse(RouteKeys.SETTINGS in setup.hidden)
+        assertTrue(RouteKeys.SETTINGS in setup.dock || RouteKeys.SETTINGS in setup.fab)
+    }
+
+    @Test
+    fun aHiddenRouteLeavesBothChromeZones() {
+        val setup = NavigationPreferences.sanitize(
+            NavigationPreferences.DEFAULT,
+            emptyList(),
+            listOf(RouteKeys.GOALS),
+        )
+        assertTrue(RouteKeys.GOALS in setup.hidden)
+        assertFalse(RouteKeys.GOALS in setup.dock)
+        assertFalse(RouteKeys.GOALS in setup.fab)
+    }
+
+    @Test
+    fun everyRouteLivesInExactlyOneZone() {
+        val setup = NavigationPreferences.sanitize(
+            NavigationPreferences.DEFAULT,
+            listOf(RouteKeys.GOALS),
+            listOf(RouteKeys.ASSETS),
+        )
+        val all = setup.dock + setup.fab + setup.hidden
+        assertEquals(NavigationPreferences.ALLOWED.toSet(), all.toSet())
+        assertEquals(all.size, all.toSet().size)
     }
 
     @Test
@@ -64,6 +111,7 @@ class NavigationPreferencesTest {
             RouteKeys.ASSETS,
             RouteKeys.ANALYTICS,
             RouteKeys.RECURRING,
+            RouteKeys.INSIGHTS,
             RouteKeys.CATEGORIES,
             RouteKeys.SETTINGS,
         )

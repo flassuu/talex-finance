@@ -59,6 +59,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.component.TalexDialog
+import io.github.flassuu.talex.ui.component.TalexMenu
 import io.github.flassuu.talex.core.money.MoneyFormat
 import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
@@ -328,7 +330,7 @@ fun AccountDetailScreen(
                         contentDescription = stringResource(R.string.more_actions),
                     )
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                TalexMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
                         text = {
                             Text(
@@ -533,7 +535,7 @@ fun AccountDetailScreen(
     }
 
     if (state.adjustOpen) {
-        AlertDialog(
+        TalexDialog(
             onDismissRequest = viewModel::closeAdjust,
             title = { Text(stringResource(R.string.adjust_balance)) },
             text = {
@@ -570,7 +572,7 @@ fun AccountDetailScreen(
     }
 
     if (showDeleteConfirm) {
-        AlertDialog(
+        TalexDialog(
             onDismissRequest = { showDeleteConfirm = false },
             title = { Text(stringResource(R.string.delete_account)) },
             text = { Text(stringResource(R.string.delete_account_confirm)) },
@@ -663,7 +665,7 @@ private fun EditAccountDialog(
     onReferenceCashFlowChange: (String) -> Unit,
     onConfirm: () -> Unit,
 ) {
-    AlertDialog(
+    TalexDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.edit_account)) },
         text = {

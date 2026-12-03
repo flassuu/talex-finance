@@ -62,7 +62,7 @@ fun PeriodSelector(
             TextButton(onClick = { menuOpen = true }) {
                 Text(text = period.label(), style = MaterialTheme.typography.titleMedium)
             }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            TalexMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.period_this_month)) },
                     onClick = {
@@ -126,7 +126,7 @@ private fun RangeDialog(
     val endDate = runCatching { LocalDate.parse(end.trim()) }.getOrNull()
     val range = AnalyticsPeriod.rangeOrNull(startDate, endDate)
 
-    AlertDialog(
+    TalexDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.period_custom_range)) },
         text = {

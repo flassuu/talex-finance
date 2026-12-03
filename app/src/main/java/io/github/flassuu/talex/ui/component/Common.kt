@@ -235,7 +235,7 @@ fun AccountTypeSelector(
                 text = stringResource(R.string.account_type_label) + ": " + accountTypeLabel(selected),
             )
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        TalexMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             AccountType.entries.forEach { type ->
                 DropdownMenuItem(
                     text = { Text(accountTypeLabel(type)) },

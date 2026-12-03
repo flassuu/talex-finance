@@ -23,6 +23,10 @@ enum class SeedColor(val argb: Long) {
     ROSE(0xFFB94668),
     AMBER(0xFFB86B11),
     SLATE(0xFF4A6267),
+    MINT(0xFF2E7D5B),
+    COBALT(0xFF3F51B5),
+    PLUM(0xFF8E3A59),
+    SAND(0xFF9C6B2F),
     ;
 
     companion object {
