@@ -41,6 +41,7 @@ fun TalexTopBar(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    titleContent: (@Composable () -> Unit)? = null,
     scrolled: Boolean = false,
     hazeState: HazeState? = null,
     navigationIcon: @Composable (() -> Unit)? = null,
@@ -49,21 +50,25 @@ fun TalexTopBar(
     val frosted = scrolled && hazeState != null
     TopAppBar(
         title = {
-            Column {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (subtitle != null) {
+            if (titleContent != null) {
+                titleContent()
+            } else {
+                Column {
                     Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = title,
+                        style = MaterialTheme.typography.headlineMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (subtitle != null) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         },

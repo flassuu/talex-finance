@@ -83,6 +83,9 @@
     <string name="add_subcategory">Додати підкатегорію</string>
     <string name="category_name_label">Назва</string>
     <string name="category_parent_label">Підкатегорія %1$s</string>
+    <string name="category_parent_optional">Батьківська категорія (необов’язково)</string>
+    <string name="category_parent_none">Немає</string>
+    <string name="category_color_label">Колір</string>
     <string name="category_archived_label">Архівна</string>
     <string name="category_unnecessary_label">Враховується як втрата</string>
     <string name="mark_unnecessary">Позначити як непотрібне</string>
@@ -118,6 +121,7 @@
 
     <!-- Transactions -->
     <string name="search_hint">Пошук за описом, отримувачем або нотатками</string>
+    <string name="search_placeholder">Пошук операцій</string>
     <string name="search_empty">Немає збігів</string>
     <string name="search_empty_hint">Спробуйте інше слово або очистіть пошук.</string>
     <string name="transactions_empty">Ще немає операцій</string>
@@ -315,7 +319,7 @@
     <string name="settings_version">Версія %1$s</string>
     <string name="settings_license">Ліцензія: GPL-3.0</string>
     <string name="settings_insights_title">Налаштування аналітики-підказок</string>
-    <string name="settings_insights_hint">Обчислюється на цьому пристрої з ваших даних. Без фонових задач і мережі.</string>
+    <string name="settings_insights_hint">Пороги та сигнали</string>
     <string name="settings_alerts_enabled">Сигнали</string>
     <string name="settings_advice_enabled">Поради</string>
     <string name="settings_motivation_enabled">Мотивація</string>
@@ -332,6 +336,8 @@
     <string name="add_budget">Додати бюджет</string>
     <string name="edit_budget">Редагувати бюджет</string>
     <string name="remove_budget">Видалити бюджет</string>
+    <string name="budget_removed">Бюджет видалено</string>
+    <string name="undo_action">Скасувати</string>
     <string name="budget_limit_label">Місячний ліміт</string>
     <string name="budgets_empty">Ще немає бюджетів</string>
     <string name="budgets_empty_hint">Встановіть місячний ліміт для категорії витрат, щоб відстежувати витрати.</string>
@@ -349,6 +355,7 @@
     <string name="goal_progress">%1$s з %2$s</string>
     <string name="goal_target_amount">Ціль: %1$s</string>
     <string name="goal_target_date">Цільова дата: %1$s</string>
+    <string name="goal_target_date_label">Цільова дата</string>
     <string name="goal_no_target_date">Без цільової дати</string>
     <string name="goal_not_found">Ціль не знайдено</string>
     <string name="goals_empty">Ще немає цілей</string>
@@ -419,7 +426,8 @@
     <!-- Settings, backup and CSV -->
     <string name="settings_base_currency">Основна валюта</string>
     <string name="settings_language_title">Мова</string>
-    <string name="settings_language_hint">Використовувати системну мову або вибрати мову застосунку.</string>
+    <string name="settings_language_hint">Мова застосунку</string>
+    <string name="choose_language">Виберіть мову</string>
     <string name="settings_bottom_bar_title">Нижня панель</string>
     <string name="settings_bottom_bar_hint">Оберіть три екрани для нижньої панелі. Центральна кнопка додавання й «Ще» залишаються фіксованими.</string>
     <string name="settings_slot_label">Слот %1$d</string>
@@ -427,7 +435,7 @@
     <string name="language_english">English</string>
     <string name="language_ukrainian">Українська</string>
     <string name="settings_backup_title">Резервне копіювання</string>
-    <string name="settings_backup_hint">Резервна копія – один зашифрований файл. Зберігайте його в надійному місці; пароль – єдиний ключ.</string>
+    <string name="settings_backup_hint">Шифрована копія та CSV</string>
     <string name="settings_export_backup">Експортувати зашифровану копію</string>
     <string name="settings_restore_backup">Відновити з копії</string>
     <string name="settings_csv_title">Експорт та імпорт CSV</string>
@@ -619,7 +627,8 @@
     <!-- Phase 8 -->
     <string name="tag_created">Тег створено</string>
     <string name="settings_navigation_title">Навігація</string>
-    <string name="settings_navigation_hint">Переміщуйте екрани між доком, меню FAB і прихованими. У доку три; Налаштування завжди доступні.</string>
+    <string name="settings_navigation_hint">Док, FAB і приховані зони</string>
+    <string name="settings_navigation_drag_hint">Перетягніть за ручку, щоб змінити порядок. Порядок задає док і FAB.</string>
     <string name="settings_nav_zone_dock">Док</string>
     <string name="settings_nav_zone_fab">Меню FAB</string>
     <string name="settings_nav_zone_hidden">Приховані</string>
@@ -627,8 +636,9 @@
     <string name="settings_navigation_move_up">Вгору</string>
     <string name="settings_navigation_move_down">Вниз</string>
     <string name="settings_navigation_move_zone">Перемістити в іншу зону</string>
+    <string name="settings_navigation_reset">Скинути до типових</string>
     <string name="settings_about_title">Про Talex</string>
-    <string name="settings_about_hint">Версія, ліцензія та приватність</string>
+    <string name="settings_about_hint">Версія, ліцензія та посилання</string>
     <string name="about_privacy">Talex працює офлайн і не надсилає персональних даних.</string>
     <string name="about_license_title">Ліцензія</string>
     <string name="about_license_body">Talex – вільне програмне забезпечення під GNU General Public License v3.0. Його можна розповсюджувати й змінювати на тих самих умовах.</string>
@@ -636,6 +646,35 @@
     <string name="about_source">Вихідний код</string>
     <string name="about_developer">Розробник</string>
     <string name="about_translate">Допомогти з перекладом</string>
+    <string name="about_translate_hint">Перекладіть Talex своєю мовою</string>
+    <string name="about_support_title">Підтримати проєкт</string>
+    <string name="about_support_hint">Пригостіть мене кавою</string>
+    <string name="about_developer_role">Розробник</string>
+    <string name="about_license_hint">GNU General Public License v3.0</string>
+    <string name="about_license_sheet_title">GNU General Public License</string>
+    <string name="about_license_sheet_body">Версія 3, 29 червня 2007\n\nCopyright © 2007 Free Software Foundation, Inc.\n\nДозволяється копіювати та розповсюджувати дослівні копії цього документа ліцензії, але змінювати його не можна.\n\nTalex — вільне програмне забезпечення: його можна розповсюджувати та/або змінювати на умовах GNU General Public License, опублікованої Free Software Foundation, версії 3 або будь-якої пізнішої.\n\nTalex розповсюджується з надією, що він буде корисним, але БЕЗ ЖОДНИХ ГАРАНТІЙ; навіть без неявної гарантії ПРИДАТНОСТІ ДЛЯ ПРОДАЖУ чи ПРИДАТНОСТІ ДЛЯ ПЕВНОЇ МЕТИ. Докладніше див. GNU General Public License.</string>
     <string name="about_donate">Підтримати проєкт</string>
     <string name="about_coming_soon">Незабаром</string>
+    <string name="appearance_color_dynamic">Динамічна</string>
+    <string name="appearance_color_red">Червоний</string>
+    <string name="appearance_color_rose">Рожевий</string>
+    <string name="appearance_color_purple">Фіолетовий</string>
+    <string name="appearance_color_indigo">Індиго</string>
+    <string name="appearance_color_blue">Синій</string>
+    <string name="appearance_color_cyan">Блакитний</string>
+    <string name="appearance_color_teal">Бірюзовий</string>
+    <string name="appearance_color_green">Зелений</string>
+    <string name="appearance_color_chartreuse">Салатовий</string>
+    <string name="appearance_color_yellow">Жовтий</string>
+    <string name="appearance_color_orange">Помаранчевий</string>
+    <string name="appearance_density">Щільність</string>
+    <string name="appearance_density_hint">Відступи між рядками, картками та списками</string>
+    <string name="appearance_density_comfy">Просторо</string>
+    <string name="appearance_density_cozy">Зручно</string>
+    <string name="appearance_density_compact">Компактно</string>
+    <string name="settings_appearance_hint">Тема, колір і рух</string>
+    <string name="settings_currency_hint">Базова валюта та курси</string>
+    <string name="settings_categories_hint">Створення, редагування й архів</string>
+    <string name="settings_tags_hint">Перейменування й видалення</string>
+    <string name="settings_security_group_hint">Пароль, біометрія та блокування</string>
 </resources>

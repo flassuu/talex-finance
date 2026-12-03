@@ -6,15 +6,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,9 +38,12 @@ fun CurrencySelector(
     label: String = stringResource(R.string.account_currency_label),
 ) {
     var showDialog by remember { mutableStateOf(false) }
-    OutlinedButton(onClick = { showDialog = true }, modifier = modifier) {
-        Text("$label: ${selected.value} – ${selected.displayName()}")
-    }
+    TalexPickerField(
+        label = label,
+        value = "${selected.value} – ${selected.displayName()}",
+        onClick = { showDialog = true },
+        modifier = modifier,
+    )
     if (showDialog) {
         CurrencyPickerDialog(
             selected = selected,
@@ -79,30 +79,32 @@ fun CurrencyPickerDialog(
         title = { Text(stringResource(R.string.currency_picker_title)) },
         text = {
             Column {
-                OutlinedTextField(
+                TalexTextField(
                     value = query,
                     onValueChange = { query = it },
-                    label = { Text(stringResource(R.string.currency_search_label)) },
+                    label = stringResource(R.string.currency_search_label),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
-                LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
-                    items(filtered, key = { it.value }) { code ->
-                        ListItem(
-                            headlineContent = { Text(code.value) },
-                            supportingContent = {
-                                Text(
-                                    code.displayName(Locale.getDefault()) +
-                                        " · " + code.symbol,
-                                )
+                TalexSegmentedGroup(
+                    modifier = Modifier
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    filtered.forEachIndexed { index, code ->
+                        SegmentedListItem(
+                            title = code.value,
+                            subtitle = code.displayName(Locale.getDefault()) + " · " + code.symbol,
+                            index = index,
+                            count = filtered.size,
+                            trailingContent = if (code == selected) {
+                                { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(20.dp)) }
+                            } else {
+                                null
                             },
-                            trailingContent = {
-                                if (code == selected) {
-                                    Icon(imageVector = Icons.Outlined.Check, contentDescription = null)
-                                }
-                            },
-                            modifier = Modifier.clickable { onSelect(code) },
+                            showChevron = false,
+                            onClick = { onSelect(code) },
                         )
                     }
                 }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -25,6 +26,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -40,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -271,6 +274,7 @@ fun TalexTextField(
     singleLine: Boolean = true,
     minLines: Int = 1,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    onFocusChanged: ((Boolean) -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(16.dp)
     Column(modifier) {
@@ -299,6 +303,13 @@ fun TalexTextField(
                 .then(
                     if (isError) {
                         Modifier.border(1.dp, MaterialTheme.colorScheme.error, shape)
+                    } else {
+                        Modifier
+                    },
+                )
+                .then(
+                    if (onFocusChanged != null) {
+                        Modifier.onFocusChanged { onFocusChanged(it.isFocused) }
                     } else {
                         Modifier
                     },
@@ -362,6 +373,8 @@ fun <T> TalexPickerSheet(
     onDismiss: () -> Unit,
     isEnabled: (T) -> Boolean = { true },
     emptyText: String? = null,
+    leadingContent: (@Composable (T) -> Unit)? = null,
+    trailingContent: (@Composable (T) -> Unit)? = null,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -397,7 +410,20 @@ fun <T> TalexPickerSheet(
                             title = label(item),
                             index = index,
                             count = items.size,
-                            trailingText = if (isSelected(item)) "✓" else null,
+                            leadingContent = leadingContent?.let { content -> { content(item) } },
+                            trailingContent = trailingContent?.let { content -> { content(item) } }
+                                ?: if (isSelected(item)) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                            showChevron = false,
                             onClick = if (isEnabled(item)) {
                                 { onSelect(item) }
                             } else {

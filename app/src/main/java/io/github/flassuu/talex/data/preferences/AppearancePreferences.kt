@@ -3,6 +3,7 @@ package io.github.flassuu.talex.data.preferences
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.flassuu.talex.core.appearance.AppearanceState
+import io.github.flassuu.talex.core.appearance.Density
 import io.github.flassuu.talex.core.appearance.FontFamilyOption
 import io.github.flassuu.talex.core.appearance.SeedColor
 import io.github.flassuu.talex.core.appearance.ThemeMode
@@ -40,6 +41,8 @@ class AppearancePreferences @Inject constructor(
 
     fun setHaptics(value: Boolean) = persist(_state.value.withHaptics(value))
 
+    fun setDensity(value: Density) = persist(_state.value.withDensity(value))
+
     private fun load(): AppearanceState = AppearanceState(
         themeMode = ThemeMode.fromName(prefs.getString(KEY_THEME_MODE, null)),
         dynamicColor = prefs.getBoolean(KEY_DYNAMIC_COLOR, true),
@@ -48,6 +51,7 @@ class AppearancePreferences @Inject constructor(
         font = FontFamilyOption.fromName(prefs.getString(KEY_FONT, null)),
         frostedBlur = prefs.getBoolean(KEY_FROSTED_BLUR, true),
         haptics = prefs.getBoolean(KEY_HAPTICS, true),
+        density = Density.fromName(prefs.getString(KEY_DENSITY, null)),
     )
 
     private fun persist(value: AppearanceState) {
@@ -59,6 +63,7 @@ class AppearancePreferences @Inject constructor(
             .putString(KEY_FONT, value.font.name)
             .putBoolean(KEY_FROSTED_BLUR, value.frostedBlur)
             .putBoolean(KEY_HAPTICS, value.haptics)
+            .putString(KEY_DENSITY, value.density.name)
             .apply()
         _state.value = value
     }
@@ -72,5 +77,6 @@ class AppearancePreferences @Inject constructor(
         private const val KEY_FONT = "font"
         private const val KEY_FROSTED_BLUR = "frosted_blur"
         private const val KEY_HAPTICS = "haptics"
+        private const val KEY_DENSITY = "density"
     }
 }

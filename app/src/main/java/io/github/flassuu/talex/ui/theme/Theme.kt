@@ -1,6 +1,5 @@
 package io.github.flassuu.talex.ui.theme
 
-import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
@@ -13,12 +12,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import io.github.flassuu.talex.core.appearance.AppearanceState
+import io.github.flassuu.talex.core.appearance.LocalTalexPaddings
 import io.github.flassuu.talex.core.appearance.ThemeMode
+import io.github.flassuu.talex.core.appearance.rememberTalexPaddings
 
 /**
  * The Material 3 Expressive theme. Theme mode, seed color, dynamic color,
- * AMOLED, font family and frosted blur come from [appearance] and update the
- * whole app immediately (ADR-0039).
+ * AMOLED, font family, density and frosted blur come from [appearance].
+ *
+ * A seed tints the whole tonal palette (accents, neutrals, backgrounds and
+ * every surface container), not just the accent roles. Dynamic color still uses
+ * the platform palette.
  */
 @Composable
 fun TalexTheme(
@@ -47,7 +51,11 @@ fun TalexTheme(
         )
     }
     val typography = remember(appearance.font) { talexTypography(appearance.font) }
-    CompositionLocalProvider(LocalFrostedBlurEnabled provides appearance.frostedBlur) {
+    val paddings = rememberTalexPaddings(appearance.density)
+    CompositionLocalProvider(
+        LocalFrostedBlurEnabled provides appearance.frostedBlur,
+        LocalTalexPaddings provides paddings,
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = typography,
@@ -62,7 +70,7 @@ private fun talexColorScheme(
     darkTheme: Boolean,
     dynamicColor: Boolean,
     amoled: Boolean,
-    context: Context,
+    context: android.content.Context,
 ): ColorScheme {
     val scheme = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)

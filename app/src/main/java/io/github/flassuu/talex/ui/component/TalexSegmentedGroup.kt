@@ -1,7 +1,13 @@
 package io.github.flassuu.talex.ui.component
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -24,9 +30,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +48,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.flassuu.talex.core.appearance.LocalTalexPaddings
 
 /** The corner geometry of one item inside a segmented stack (`product/ux.md` 4.2). */
 fun segmentShape(index: Int, count: Int): Shape = when {
@@ -73,6 +83,50 @@ fun TalexSegmentedGroup(
     )
 }
 
+/**
+ * A row surface whose corners round out on press or hover, matching the
+ * settings list. Used by the transaction, account, budget and goal rows so the
+ * whole app reacts to touch the same way.
+ */
+@Composable
+fun TalexMorphSurface(
+    index: Int,
+    count: Int,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.surfaceContainer,
+    onClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val hovered by interaction.collectIsHoveredAsState()
+    val active = pressed || hovered
+    val restTop = if (count <= 1 || index == 0) 20.dp else 4.dp
+    val restBottom = if (count <= 1 || index == count - 1) 20.dp else 4.dp
+    val topStart by animateDpAsState(if (active) 24.dp else restTop, label = "morphTopStart")
+    val topEnd by animateDpAsState(if (active) 24.dp else restTop, label = "morphTopEnd")
+    val bottomStart by animateDpAsState(if (active) 24.dp else restBottom, label = "morphBottomStart")
+    val bottomEnd by animateDpAsState(if (active) 24.dp else restBottom, label = "morphBottomEnd")
+    val shape = RoundedCornerShape(topStart, topEnd, bottomStart, bottomEnd)
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            modifier = modifier.fillMaxWidth(),
+            shape = shape,
+            color = color,
+            interactionSource = interaction,
+            content = { content() },
+        )
+    } else {
+        Surface(
+            modifier = modifier.fillMaxWidth().hoverable(interaction),
+            shape = shape,
+            color = color,
+            content = { content() },
+        )
+    }
+}
+
 /** A settings-style row inside a [TalexSegmentedGroup]. */
 @Composable
 fun SegmentedListItem(
@@ -82,21 +136,52 @@ fun SegmentedListItem(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     leadingIcon: ImageVector? = null,
+    leadingContent: (@Composable () -> Unit)? = null,
     trailingText: String? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
+    showChevron: Boolean = onClick != null,
 ) {
-    val shape = segmentShape(index, count)
+    val paddings = LocalTalexPaddings.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val hovered by interaction.collectIsHoveredAsState()
+    val active = pressed || hovered
+    val restTop = if (count <= 1 || index == 0) 20.dp else 4.dp
+    val restBottom = if (count <= 1 || index == count - 1) 20.dp else 4.dp
+    val topStart by animateDpAsState(if (active) 24.dp else restTop, label = "itemTopStart")
+    val topEnd by animateDpAsState(if (active) 24.dp else restTop, label = "itemTopEnd")
+    val bottomStart by animateDpAsState(if (active) 24.dp else restBottom, label = "itemBottomStart")
+    val bottomEnd by animateDpAsState(if (active) 24.dp else restBottom, label = "itemBottomEnd")
+    val shape = RoundedCornerShape(topStart, topEnd, bottomStart, bottomEnd)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.hoverable(interaction) else Modifier)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        interactionSource = interaction,
+                        indication = LocalIndication.current,
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .heightIn(min = 56.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(
+                horizontal = paddings.medium,
+                vertical = paddings.small + paddings.tiny,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (leadingIcon != null) {
+        if (leadingContent != null) {
+            leadingContent()
+            Spacer(Modifier.width(14.dp))
+        } else if (leadingIcon != null) {
             Icon(
                 imageVector = leadingIcon,
                 contentDescription = null,
@@ -122,7 +207,10 @@ fun SegmentedListItem(
                 )
             }
         }
-        if (trailingText != null) {
+        if (trailingContent != null) {
+            Spacer(Modifier.width(8.dp))
+            trailingContent()
+        } else if (trailingText != null) {
             Spacer(Modifier.width(8.dp))
             Text(
                 text = trailingText,
@@ -130,7 +218,7 @@ fun SegmentedListItem(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (onClick != null) {
+        if (showChevron && onClick != null) {
             Spacer(Modifier.width(6.dp))
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
@@ -203,11 +291,12 @@ fun MetricTile(
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     valueStyle: TextStyle = MaterialTheme.typography.headlineSmall,
 ) {
+    val paddings = LocalTalexPaddings.current
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
             .background(containerColor)
-            .padding(16.dp),
+            .padding(paddings.medium),
     ) {
         Text(
             text = title,
@@ -257,12 +346,13 @@ fun EmptyStateCard(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
+    val paddings = LocalTalexPaddings.current
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(24.dp),
+            .padding(paddings.large),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -298,6 +388,7 @@ fun SegmentedSwitchItem(
     count: Int,
     modifier: Modifier = Modifier,
 ) {
+    val paddings = LocalTalexPaddings.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -309,7 +400,7 @@ fun SegmentedSwitchItem(
                 onValueChange = onCheckedChange,
             )
             .heightIn(min = 48.dp)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = paddings.medium, vertical = paddings.small),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -334,12 +425,13 @@ fun TalexSettingCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val paddings = LocalTalexPaddings.current
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(16.dp),
+            .padding(paddings.medium),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content,
     )

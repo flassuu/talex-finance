@@ -15,23 +15,24 @@ enum class ThemeMode {
     }
 }
 
-/** Curated tonal seed colors (ADR-0039, `product/ux.md` 2.1). */
+/** Curated tonal seed colors, adapted from Tomato's palette (ADR-0039). */
 enum class SeedColor(val argb: Long) {
-    EMERALD(0xFF1F6F54),
-    OCEAN(0xFF1B6CA8),
-    VIOLET(0xFF6750A4),
-    ROSE(0xFFB94668),
-    AMBER(0xFFB86B11),
-    SLATE(0xFF4A6267),
-    MINT(0xFF2E7D5B),
-    COBALT(0xFF3F51B5),
-    PLUM(0xFF8E3A59),
-    SAND(0xFF9C6B2F),
+    RED(0xFFFFA79B),
+    ROSE(0xFFFFB2BD),
+    PURPLE(0xFFD7BBFC),
+    INDIGO(0xFFC5C0FF),
+    BLUE(0xFFB0C6FF),
+    CYAN(0xFF86D1EA),
+    TEAL(0xFF82D5C7),
+    GREEN(0xFF9CD59F),
+    CHARTREUSE(0xFFC3CD7C),
+    YELLOW(0xFFE8C16C),
+    ORANGE(0xFFFFB68D),
     ;
 
     companion object {
         fun fromName(value: String?): SeedColor =
-            entries.firstOrNull { it.name == value } ?: EMERALD
+            entries.firstOrNull { it.name == value } ?: PURPLE
     }
 }
 
@@ -56,11 +57,12 @@ enum class FontFamilyOption {
 data class AppearanceState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
-    val seedColor: SeedColor = SeedColor.EMERALD,
+    val seedColor: SeedColor = SeedColor.PURPLE,
     val amoled: Boolean = false,
     val font: FontFamilyOption = FontFamilyOption.EXPRESSIVE,
     val frostedBlur: Boolean = true,
     val haptics: Boolean = true,
+    val density: Density = Density.COMFY,
 ) {
     fun withThemeMode(value: ThemeMode): AppearanceState = copy(themeMode = value)
 
@@ -75,4 +77,6 @@ data class AppearanceState(
     fun withFrostedBlur(value: Boolean): AppearanceState = copy(frostedBlur = value)
 
     fun withHaptics(value: Boolean): AppearanceState = copy(haptics = value)
+
+    fun withDensity(value: Density): AppearanceState = copy(density = value)
 }

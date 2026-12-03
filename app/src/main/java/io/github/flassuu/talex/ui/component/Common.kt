@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.core.appearance.LocalTalexPaddings
 import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.domain.model.AccountType
 import io.github.flassuu.talex.domain.model.CapitalRole
@@ -39,17 +40,24 @@ val DockClearance = 104.dp
 
 /**
  * Standard padding for a scrollable screen inside the dock shell. The extra
- * bottom space lets the last row scroll above the floating dock.
+ * bottom space lets the last row scroll above the floating dock. The horizontal
+ * and vertical values follow the selected density.
  */
+@Composable
 fun dockContentPadding(
-    horizontal: Dp = 16.dp,
-    vertical: Dp = 16.dp,
-): PaddingValues = PaddingValues(
-    start = horizontal,
-    top = vertical,
-    end = horizontal,
-    bottom = vertical + DockClearance,
-)
+    horizontal: Dp? = null,
+    vertical: Dp? = null,
+): PaddingValues {
+    val paddings = LocalTalexPaddings.current
+    val h = horizontal ?: paddings.medium
+    val v = vertical ?: paddings.medium
+    return PaddingValues(
+        start = h,
+        top = v,
+        end = h,
+        bottom = v + DockClearance,
+    )
+}
 
 @Composable
 fun TalexScreen(
@@ -57,12 +65,14 @@ fun TalexScreen(
     navigationIcon: @Composable (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     snackbarHost: @Composable () -> Unit = {},
+    titleContent: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
         topBar = {
             TalexTopBar(
                 title = title,
+                titleContent = titleContent,
                 navigationIcon = navigationIcon,
                 actions = actions,
             )
@@ -198,12 +208,13 @@ fun entryTypeLabel(type: EntryType): String = stringResource(
     },
 )
 
-/** Seeded defaults are stored with a stable key and shown translated; custom categories show their name. */
+/**
+ * Categories store their name explicitly, so a renamed or seeded category is
+ * shown exactly as stored. Seeded names are written in the language active when
+ * the profile was created instead of being translated on every render.
+ */
 @Composable
-fun categoryDisplayName(category: Category): String {
-    val res = category.stableKey?.let(::defaultCategoryRes)
-    return if (res != null) stringResource(res) else category.name
-}
+fun categoryDisplayName(category: Category): String = category.name
 
 private fun defaultCategoryRes(key: String): Int? = when (key) {
     "food" -> R.string.category_food
@@ -230,11 +241,11 @@ fun AccountTypeSelector(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier = modifier) {
-        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = stringResource(R.string.account_type_label) + ": " + accountTypeLabel(selected),
-            )
-        }
+        TalexPickerField(
+            label = stringResource(R.string.account_type_label),
+            value = accountTypeLabel(selected),
+            onClick = { expanded = true },
+        )
         TalexMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             AccountType.entries.forEach { type ->
                 DropdownMenuItem(
