@@ -1,10 +1,14 @@
 package io.github.flassuu.talex.data.repository
 
+import android.content.Context
 import androidx.room.withTransaction
+import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.flassuu.talex.core.csv.Csv
 import io.github.flassuu.talex.core.csv.CsvParseException
 import io.github.flassuu.talex.core.csv.TransactionCsvCodec
 import io.github.flassuu.talex.core.id.UuidV7
+import io.github.flassuu.talex.core.locale.AppLanguage
+import io.github.flassuu.talex.core.locale.LanguagePreferences
 import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.result.AppError
@@ -421,6 +425,7 @@ class AccountRepositoryImpl @Inject constructor(
 @Singleton
 class CategoryRepositoryImpl @Inject constructor(
     private val provider: DatabaseProvider,
+    @ApplicationContext private val context: Context,
 ) : CategoryRepository {
 
     override fun observeCategories(): Flow<List<Category>> {
@@ -467,6 +472,32 @@ class CategoryRepositoryImpl @Inject constructor(
         return try {
             database.categoryDao().getById(id) ?: return Outcome.Failure(AppError.CATEGORY_NOT_FOUND)
             database.categoryDao().updateName(id, trimmed, System.currentTimeMillis())
+            Outcome.Success(Unit)
+        } catch (t: Throwable) {
+            Outcome.Failure(AppError.UNKNOWN)
+        }
+    }
+
+    override suspend fun updateParent(id: String, parentId: String?): Outcome<Unit> {
+        val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
+        val category = database.categoryDao().getById(id)
+            ?: return Outcome.Failure(AppError.CATEGORY_NOT_FOUND)
+        if (parentId != null) {
+            if (parentId == id) return Outcome.Failure(AppError.CATEGORY_PARENT_INVALID)
+            val parent = database.categoryDao().getById(parentId)
+                ?: return Outcome.Failure(AppError.CATEGORY_NOT_FOUND)
+            if (parent.kind != category.kind) {
+                return Outcome.Failure(AppError.CATEGORY_KIND_MISMATCH)
+            }
+            if (parent.parentId != null) {
+                return Outcome.Failure(AppError.CATEGORY_PARENT_INVALID)
+            }
+            if (category.parentId == null && database.categoryDao().countChildren(id) > 0) {
+                return Outcome.Failure(AppError.CATEGORY_HAS_CHILDREN)
+            }
+        }
+        return try {
+            database.categoryDao().setParent(id, parentId, System.currentTimeMillis())
             Outcome.Success(Unit)
         } catch (t: Throwable) {
             Outcome.Failure(AppError.UNKNOWN)
@@ -548,21 +579,44 @@ class CategoryRepositoryImpl @Inject constructor(
         val parentKey: String? = null,
     )
 
-    private fun defaultCategories(): List<DefaultCategory> = listOf(
-        DefaultCategory(CategoryKind.EXPENSE, "food", "Food"),
-        DefaultCategory(CategoryKind.EXPENSE, "food_groceries", "Groceries", "food"),
-        DefaultCategory(CategoryKind.EXPENSE, "food_restaurants", "Restaurants", "food"),
-        DefaultCategory(CategoryKind.EXPENSE, "transport", "Transport"),
-        DefaultCategory(CategoryKind.EXPENSE, "housing", "Housing"),
-        DefaultCategory(CategoryKind.EXPENSE, "health", "Health"),
-        DefaultCategory(CategoryKind.EXPENSE, "shopping", "Shopping"),
-        DefaultCategory(CategoryKind.EXPENSE, "entertainment", "Entertainment"),
-        DefaultCategory(CategoryKind.EXPENSE, "other_expense", "Other"),
-        DefaultCategory(CategoryKind.INCOME, "salary", "Salary"),
-        DefaultCategory(CategoryKind.INCOME, "bonus", "Bonus"),
-        DefaultCategory(CategoryKind.INCOME, "gift", "Gift"),
-        DefaultCategory(CategoryKind.INCOME, "other_income", "Other"),
-    )
+    private fun defaultCategories(): List<DefaultCategory> {
+        val language = LanguagePreferences.get(context)
+        val ukrainian = language == AppLanguage.UKRAINIAN ||
+            (language == AppLanguage.SYSTEM && java.util.Locale.getDefault().language == "uk")
+        return if (ukrainian) {
+            listOf(
+                DefaultCategory(CategoryKind.EXPENSE, "food", "Їжа"),
+                DefaultCategory(CategoryKind.EXPENSE, "food_groceries", "Продукти", "food"),
+                DefaultCategory(CategoryKind.EXPENSE, "food_restaurants", "Ресторани", "food"),
+                DefaultCategory(CategoryKind.EXPENSE, "transport", "Транспорт"),
+                DefaultCategory(CategoryKind.EXPENSE, "housing", "Житло"),
+                DefaultCategory(CategoryKind.EXPENSE, "health", "Здоров’я"),
+                DefaultCategory(CategoryKind.EXPENSE, "shopping", "Покупки"),
+                DefaultCategory(CategoryKind.EXPENSE, "entertainment", "Розваги"),
+                DefaultCategory(CategoryKind.EXPENSE, "other_expense", "Інше"),
+                DefaultCategory(CategoryKind.INCOME, "salary", "Зарплата"),
+                DefaultCategory(CategoryKind.INCOME, "bonus", "Бонус"),
+                DefaultCategory(CategoryKind.INCOME, "gift", "Подарунок"),
+                DefaultCategory(CategoryKind.INCOME, "other_income", "Інше"),
+            )
+        } else {
+            listOf(
+                DefaultCategory(CategoryKind.EXPENSE, "food", "Food"),
+                DefaultCategory(CategoryKind.EXPENSE, "food_groceries", "Groceries", "food"),
+                DefaultCategory(CategoryKind.EXPENSE, "food_restaurants", "Restaurants", "food"),
+                DefaultCategory(CategoryKind.EXPENSE, "transport", "Transport"),
+                DefaultCategory(CategoryKind.EXPENSE, "housing", "Housing"),
+                DefaultCategory(CategoryKind.EXPENSE, "health", "Health"),
+                DefaultCategory(CategoryKind.EXPENSE, "shopping", "Shopping"),
+                DefaultCategory(CategoryKind.EXPENSE, "entertainment", "Entertainment"),
+                DefaultCategory(CategoryKind.EXPENSE, "other_expense", "Other"),
+                DefaultCategory(CategoryKind.INCOME, "salary", "Salary"),
+                DefaultCategory(CategoryKind.INCOME, "bonus", "Bonus"),
+                DefaultCategory(CategoryKind.INCOME, "gift", "Gift"),
+                DefaultCategory(CategoryKind.INCOME, "other_income", "Other"),
+            )
+        }
+    }
 
     companion object {
         const val MAX_NAME_LENGTH = 60

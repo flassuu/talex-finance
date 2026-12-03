@@ -97,6 +97,7 @@ import io.github.flassuu.talex.domain.repository.AccountRepository
 import io.github.flassuu.talex.domain.repository.CategoryRepository
 import io.github.flassuu.talex.domain.repository.EntryRepository
 import io.github.flassuu.talex.domain.repository.TagRepository
+import io.github.flassuu.talex.data.preferences.CategoryColorPreferences
 import io.github.flassuu.talex.domain.usecase.SaveEntryInput
 import io.github.flassuu.talex.domain.usecase.SaveEntryUseCase
 import io.github.flassuu.talex.domain.usecase.SaveTransferInput
@@ -120,6 +121,7 @@ import io.github.flassuu.talex.ui.motion.TalexMotion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -139,6 +141,7 @@ class EntryEditViewModel @Inject constructor(
     private val accountRepository: AccountRepository,
     private val categoryRepository: CategoryRepository,
     private val tagRepository: TagRepository,
+    private val colorPreferences: CategoryColorPreferences,
     private val saveEntry: SaveEntryUseCase,
     private val saveTransfer: SaveTransferUseCase,
 ) : ViewModel() {
@@ -188,6 +191,7 @@ class EntryEditViewModel @Inject constructor(
         val refundError: AppError? = null,
         val refundCandidates: List<Entry> = emptyList(),
         val existingTags: List<String> = emptyList(),
+        val colors: Map<String, Long> = emptyMap(),
     )
 
     private val _uiState = MutableStateFlow(UiState())
@@ -197,6 +201,21 @@ class EntryEditViewModel @Inject constructor(
         viewModelScope.launch {
             tagRepository.observeTags().collect { tags ->
                 _uiState.update { it.copy(existingTags = tags.map { tag -> tag.name }) }
+            }
+        }
+        viewModelScope.launch {
+            combine(
+                categoryRepository.observeCategories(),
+                colorPreferences.colors,
+            ) { categories, overrides ->
+                categories.associate { category ->
+                    category.id to (
+                        overrides[category.id]
+                            ?: colorPreferences.defaultFor(category.id)
+                        )
+                }
+            }.collect { colors ->
+                _uiState.update { it.copy(colors = colors) }
             }
         }
         viewModelScope.launch {
@@ -1038,6 +1057,12 @@ fun EntryEditScreen(
             isSelected = { it.id == form.accountId },
             label = { it.name + " (" + it.currency.value + ")" },
             isEnabled = { !it.archived },
+            trailingContent = { account ->
+                Text(
+                    text = formatMoney(account.balance),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            },
             onSelect = {
                 viewModel.onAccountChange(it.id)
                 showAccountPicker = false
@@ -1067,6 +1092,7 @@ fun EntryEditScreen(
         CategoryPickerDialog(
             kind = kind,
             categories = state.categories,
+            colors = state.colors,
             selectedId = if (pickerIndex != null) {
                 form.lines.getOrNull(pickerIndex)?.categoryId
             } else {
@@ -1302,6 +1328,7 @@ private fun OptionRow(
 private fun CategoryPickerDialog(
     kind: CategoryKind,
     categories: List<Category>,
+    colors: Map<String, Long>,
     selectedId: String?,
     onSelect: (String?) -> Unit,
     onDismiss: () -> Unit,
@@ -1312,14 +1339,24 @@ private fun CategoryPickerDialog(
         title = stringResource(R.string.entry_category_label),
         items = items,
         isSelected = { (category, _) -> category?.id == selectedId },
-        label = { (category, depth) ->
+        label = { (category, _) ->
             if (category == null) {
                 stringResource(R.string.category_none)
             } else {
-                (if (depth > 0) "– " else "") + categoryDisplayName(category)
+                categoryDisplayName(category)
             }
         },
         isEnabled = { (category, _) -> category == null || !category.archived },
+        leadingContent = { (category, _) ->
+            category?.let { cat ->
+                Box(
+                    modifier = Modifier
+                        .size(16.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Color(colors[cat.id] ?: 0xFFBDBDBD)),
+                )
+            }
+        },
         onSelect = { (category, _) -> onSelect(category?.id) },
         onDismiss = onDismiss,
     )

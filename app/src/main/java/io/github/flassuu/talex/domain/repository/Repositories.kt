@@ -211,6 +211,10 @@ interface CategoryRepository {
 
     suspend fun rename(id: String, name: String): Outcome<Unit>
 
+    /** Moves a category between top-level and one level of subcategories. */
+    suspend fun updateParent(id: String, parentId: String?): Outcome<Unit> =
+        Outcome.Failure(AppError.UNKNOWN)
+
     suspend fun setArchived(id: String, archived: Boolean): Outcome<Unit>
 
     /** Marks spending in this category as lost money (ADR-0024). */

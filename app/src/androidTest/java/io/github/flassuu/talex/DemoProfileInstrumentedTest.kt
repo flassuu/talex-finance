@@ -54,7 +54,7 @@ class DemoProfileInstrumentedTest {
     )
 
     private val accounts = AccountRepositoryImpl(provider)
-    private val categories = CategoryRepositoryImpl(provider)
+    private val categories = CategoryRepositoryImpl(provider, context)
     private val entries = EntryRepositoryImpl(provider)
     private val budgets = BudgetRepositoryImpl(provider)
     private val goals = GoalRepositoryImpl(provider)

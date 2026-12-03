@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -153,10 +154,11 @@ fun CategoryShareBar(
 fun DonutChart(
     values: List<Long>,
     modifier: Modifier = Modifier,
+    colors: List<Color> = emptyList(),
     contentDescription: String? = null,
 ) {
     if (values.isEmpty() || values.sum() <= 0L) return
-    val palette = listOf(
+    val themePalette = listOf(
         MaterialTheme.colorScheme.primary,
         MaterialTheme.colorScheme.tertiary,
         MaterialTheme.colorScheme.secondary,
@@ -166,6 +168,7 @@ fun DonutChart(
         MaterialTheme.colorScheme.secondaryContainer,
         MaterialTheme.colorScheme.outline,
     )
+    val palette = colors.ifEmpty { themePalette }
     Canvas(modifier = modifier.chartSemantics(contentDescription)) {
         val total = values.sum().coerceAtLeast(1L)
         val strokeWidth = size.minDimension * 0.18f

@@ -164,6 +164,9 @@ interface CategoryDao {
     @Query("UPDATE categories SET name = :name, stable_key = NULL, updated_at = :updatedAt WHERE id = :id")
     suspend fun updateName(id: String, name: String, updatedAt: Long)
 
+    @Query("UPDATE categories SET parent_id = :parentId, updated_at = :updatedAt WHERE id = :id")
+    suspend fun setParent(id: String, parentId: String?, updatedAt: Long)
+
     @Query("UPDATE categories SET archived = :archived, updated_at = :updatedAt WHERE id = :id")
     suspend fun setArchived(id: String, archived: Boolean, updatedAt: Long)
 

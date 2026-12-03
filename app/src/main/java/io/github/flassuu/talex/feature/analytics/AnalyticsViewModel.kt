@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.core.money.CurrencyCode
+import io.github.flassuu.talex.data.preferences.CategoryColorPreferences
 import io.github.flassuu.talex.domain.repository.AccountRepository
 import io.github.flassuu.talex.domain.repository.CategoryRepository
 import io.github.flassuu.talex.domain.repository.EntryRepository
@@ -26,11 +27,13 @@ class AnalyticsViewModel @Inject constructor(
     settingsRepository: SettingsRepository,
     rateRepository: RateRepository,
     valuationRepository: ValuationRepository,
+    colorPreferences: CategoryColorPreferences,
 ) : ViewModel() {
 
     data class UiState(
         val period: AnalyticsPeriod = AnalyticsPeriod.current(),
         val data: AnalyticsData? = null,
+        val colors: Map<String, Long> = emptyMap(),
     )
 
     private val period = MutableStateFlow<AnalyticsPeriod>(AnalyticsPeriod.current())
@@ -43,7 +46,16 @@ class AnalyticsViewModel @Inject constructor(
     private val ledgerData = combine(
         entryRepository.observeAllWithLines(),
         categoryRepository.observeCategories(),
-    ) { entries, categories -> entries to categories }
+        colorPreferences.colors,
+    ) { entries, categories, overrides ->
+        Triple(
+            entries,
+            categories,
+            categories.associate {
+                it.id to (overrides[it.id] ?: colorPreferences.defaultFor(it.id))
+            },
+        )
+    }
 
     val uiState: StateFlow<UiState> = combine(
         period,
@@ -51,7 +63,7 @@ class AnalyticsViewModel @Inject constructor(
         ledgerData,
         settingsRepository.observeBaseCurrency(),
         rateRepository.observeAll(),
-    ) { selectedPeriod, (accounts, valuations), (entries, categories), base, rates ->
+    ) { selectedPeriod, (accounts, valuations), (entries, categories, colors), base, rates ->
         UiState(
             period = selectedPeriod,
             data = computeAnalytics(
@@ -63,6 +75,7 @@ class AnalyticsViewModel @Inject constructor(
                 base = base ?: CurrencyCode.EUR,
                 period = selectedPeriod,
             ),
+            colors = colors,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 

@@ -1,26 +1,37 @@
 package io.github.flassuu.talex.feature.categories
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -35,6 +46,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -43,10 +58,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.component.showTalexSnackbar
+import io.github.flassuu.talex.ui.component.TalexSnackbarHost
 import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.ui.component.TalexMenu
+import io.github.flassuu.talex.ui.component.TalexMoreMenuButton
 import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
+import io.github.flassuu.talex.data.preferences.CategoryColorPreferences
 import io.github.flassuu.talex.domain.model.Category
 import io.github.flassuu.talex.domain.model.CategoryKind
 import io.github.flassuu.talex.domain.repository.CategoryRepository
@@ -55,6 +74,8 @@ import io.github.flassuu.talex.domain.usecase.CreateCategoryUseCase
 import io.github.flassuu.talex.domain.usecase.RenameCategoryUseCase
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
+import io.github.flassuu.talex.ui.component.SegmentedListItem
+import io.github.flassuu.talex.ui.component.TalexTextField
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.categoryDisplayName
 import io.github.flassuu.talex.ui.component.errorMessage
@@ -74,6 +95,7 @@ class CategoriesViewModel @Inject constructor(
     private val categoryRepository: CategoryRepository,
     private val createCategory: CreateCategoryUseCase,
     private val renameCategory: RenameCategoryUseCase,
+    private val colorPreferences: CategoryColorPreferences,
 ) : ViewModel() {
 
     data class FormState(
@@ -82,6 +104,7 @@ class CategoriesViewModel @Inject constructor(
         val name: String = "",
         val parentId: String? = null,
         val parentName: String? = null,
+        val color: Long = CategoryColorPreferences.random(),
         val error: AppError? = null,
     )
 
@@ -96,6 +119,8 @@ class CategoriesViewModel @Inject constructor(
         val categories: List<Category> = emptyList(),
         val form: FormState? = null,
         val message: Message? = null,
+        val parents: List<Category> = emptyList(),
+        val colors: Map<String, Long> = emptyMap(),
     )
 
     private val local = MutableStateFlow(Local())
@@ -103,8 +128,21 @@ class CategoriesViewModel @Inject constructor(
     val uiState: StateFlow<UiState> = combine(
         categoryRepository.observeCategories(),
         local,
-    ) { categories, l ->
-        UiState(categories, l.form, l.message)
+        colorPreferences.colors,
+    ) { categories, l, colors ->
+        val form = l.form
+        val parents = if (form == null) {
+            emptyList()
+        } else {
+            categories.filter {
+                it.kind == form.kind && it.parentId == null && !it.archived && it.id != form.id &&
+                    !(form.id != null && it.parentId == form.id)
+            }
+        }
+        val resolvedColors = categories.associate {
+            it.id to (colors[it.id] ?: colorPreferences.defaultFor(it.id))
+        }
+        UiState(categories, form, l.message, parents, resolvedColors)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
     fun openCreate(kind: CategoryKind, parent: Category? = null) {
@@ -113,6 +151,7 @@ class CategoriesViewModel @Inject constructor(
                 kind = kind,
                 parentId = parent?.id,
                 parentName = parent?.name,
+                color = CategoryColorPreferences.random(),
             ),
         )
     }
@@ -124,6 +163,8 @@ class CategoriesViewModel @Inject constructor(
                 kind = category.kind,
                 name = category.name,
                 parentId = category.parentId,
+                color = colorPreferences.colors.value[category.id]
+                    ?: colorPreferences.defaultFor(category.id),
             ),
         )
     }
@@ -134,18 +175,49 @@ class CategoriesViewModel @Inject constructor(
         l.form?.let { l.copy(form = it.copy(name = value, error = null)) } ?: l
     }
 
+    fun onParentChange(id: String?) = local.update { l ->
+        val form = l.form ?: return@update l
+        val parent = uiState.value.parents.firstOrNull { it.id == id }
+        l.copy(form = form.copy(parentId = parent?.id, parentName = parent?.name))
+    }
+
+    fun onColorChange(value: Long) = local.update { l ->
+        l.form?.let { l.copy(form = it.copy(color = value)) } ?: l
+    }
+
     fun save() {
         val form = local.value.form ?: return
         viewModelScope.launch {
-            val result: Outcome<*> = if (form.id == null) {
-                createCategory(CreateCategoryInput(form.kind, form.name, form.parentId))
+            if (form.id == null) {
+                when (val result = createCategory(
+                    CreateCategoryInput(form.kind, form.name, form.parentId),
+                )) {
+                    is Outcome.Success -> {
+                        colorPreferences.set(result.value.id, form.color)
+                        local.update { it.copy(form = null, message = null) }
+                    }
+
+                    is Outcome.Failure -> local.update { l ->
+                        l.form?.let { l.copy(form = it.copy(error = result.error)) } ?: l
+                    }
+                }
             } else {
-                renameCategory(form.id, form.name)
-            }
-            when (result) {
-                is Outcome.Success -> local.update { it.copy(form = null, message = null) }
-                is Outcome.Failure -> local.update { l ->
-                    l.form?.let { l.copy(form = it.copy(error = result.error)) } ?: l
+                val parentResult = categoryRepository.updateParent(form.id, form.parentId)
+                if (parentResult is Outcome.Failure) {
+                    local.update { l ->
+                        l.form?.let { l.copy(form = it.copy(error = parentResult.error)) } ?: l
+                    }
+                    return@launch
+                }
+                when (val result = renameCategory(form.id, form.name)) {
+                    is Outcome.Success -> {
+                        colorPreferences.set(form.id, form.color)
+                        local.update { it.copy(form = null, message = null) }
+                    }
+
+                    is Outcome.Failure -> local.update { l ->
+                        l.form?.let { l.copy(form = it.copy(error = result.error)) } ?: l
+                    }
                 }
             }
         }
@@ -201,7 +273,7 @@ fun CategoriesScreen(
 
     LaunchedEffect(state.message) {
         val message = state.message ?: return@LaunchedEffect
-        val result = snackbarHostState.showSnackbar(
+        val result = snackbarHostState.showTalexSnackbar(
             message = messageText ?: "",
             actionLabel = if (message.error == AppError.CATEGORY_IN_USE) viewTransactionsLabel else null,
         )
@@ -213,7 +285,7 @@ fun CategoriesScreen(
 
     TalexScreen(
         title = stringResource(R.string.categories_title),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { TalexSnackbarHost(snackbarHostState) },
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
@@ -229,6 +301,7 @@ fun CategoriesScreen(
             items(categoryGroups(state.categories, CategoryKind.EXPENSE), key = { it.parent.id }) { group ->
                 CategoryGroup(
                     group = group,
+                    colors = state.colors,
                     onEdit = { viewModel.openEdit(it) },
                     onAddChild = { viewModel.openCreate(it.kind, it) },
                     onArchive = { viewModel.setArchived(it, !it.archived) },
@@ -245,6 +318,7 @@ fun CategoriesScreen(
             items(categoryGroups(state.categories, CategoryKind.INCOME), key = { it.parent.id }) { group ->
                 CategoryGroup(
                     group = group,
+                    colors = state.colors,
                     onEdit = { viewModel.openEdit(it) },
                     onAddChild = { viewModel.openCreate(it.kind, it) },
                     onArchive = { viewModel.setArchived(it, !it.archived) },
@@ -258,8 +332,12 @@ fun CategoriesScreen(
     state.form?.let { form ->
         CategoryDialog(
             form = form,
+            parents = state.parents,
+            colors = state.colors,
             onDismiss = viewModel::closeForm,
             onNameChange = viewModel::onNameChange,
+            onParentChange = viewModel::onParentChange,
+            onColorChange = viewModel::onColorChange,
             onConfirm = viewModel::save,
         )
     }
@@ -287,6 +365,7 @@ private fun categoryGroups(categories: List<Category>, kind: CategoryKind): List
 @Composable
 private fun CategoryGroup(
     group: CategoryGroupData,
+    colors: Map<String, Long>,
     onEdit: (Category) -> Unit,
     onAddChild: (Category) -> Unit,
     onArchive: (Category) -> Unit,
@@ -297,10 +376,17 @@ private fun CategoryGroup(
         add(group.parent)
         addAll(group.children)
     }
+    val parentColor = colors[group.parent.id]?.let { Color(it) }
+        ?: MaterialTheme.colorScheme.primary
     TalexSegmentedGroup {
         rows.forEachIndexed { index, category ->
             CategoryRow(
                 category = category,
+                color = if (index == 0) {
+                    parentColor
+                } else {
+                    parentColor.copy(alpha = (0.55f + index * 0.12f).coerceAtMost(1f))
+                },
                 depth = if (index == 0) 0 else 1,
                 index = index,
                 count = rows.size,
@@ -334,6 +420,7 @@ private fun SectionHeader(title: String, onAdd: () -> Unit) {
 @Composable
 private fun CategoryRow(
     category: Category,
+    color: Color,
     depth: Int,
     index: Int,
     count: Int,
@@ -353,7 +440,8 @@ private fun CategoryRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp + if (depth > 0) 20.dp else 0.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                .heightIn(min = 56.dp)
+                .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (depth > 0) {
@@ -361,13 +449,20 @@ private fun CategoryRow(
                     imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(end = 6.dp).size(16.dp),
+                    modifier = Modifier.padding(end = 4.dp).size(16.dp),
                 )
             }
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(color),
+            )
+            Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = categoryDisplayName(category),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.titleMedium,
                 )
                 if (category.archived) {
                     Text(
@@ -384,13 +479,17 @@ private fun CategoryRow(
                     )
                 }
             }
-            IconButton(onClick = { menuOpen = true }) {
-                Icon(
-                    imageVector = Icons.Outlined.MoreVert,
-                    contentDescription = stringResource(R.string.more_actions),
+            Box {
+                TalexMoreMenuButton(onClick = { menuOpen = true })
+                TalexMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.edit_action)) },
+                    leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                    onClick = {
+                        menuOpen = false
+                        onEdit()
+                    },
                 )
-            }
-            TalexMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 if (depth == 0 && !category.archived) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.add_subcategory)) },
@@ -400,13 +499,6 @@ private fun CategoryRow(
                         },
                     )
                 }
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.rename_action)) },
-                    onClick = {
-                        menuOpen = false
-                        onEdit()
-                    },
-                )
                 DropdownMenuItem(
                     text = {
                         Text(
@@ -446,18 +538,42 @@ private fun CategoryRow(
                         onDelete()
                     },
                 )
+                }
             }
         }
     }
 }
 
+private fun shade(color: Color, amount: Float): Color = Color(
+    red = color.red + (1f - color.red) * amount,
+    green = color.green + (1f - color.green) * amount,
+    blue = color.blue + (1f - color.blue) * amount,
+    alpha = 1f,
+)
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun CategoryDialog(
     form: CategoriesViewModel.FormState,
+    parents: List<Category>,
+    colors: Map<String, Long>,
     onDismiss: () -> Unit,
     onNameChange: (String) -> Unit,
+    onParentChange: (String?) -> Unit,
+    onColorChange: (Long) -> Unit,
     onConfirm: () -> Unit,
 ) {
+    var parentQuery by remember { mutableStateOf(form.parentName.orEmpty()) }
+    var parentFocused by remember { mutableStateOf(false) }
+    val filteredParents = remember(parentQuery, parents) {
+        if (parentQuery.isBlank()) parents else parents.filter {
+            it.name.contains(parentQuery.trim(), ignoreCase = true)
+        }
+    }
+    val parentColor = form.parentId?.let { colors[it] }?.let { Color(it) }
+    val swatches = parentColor?.let { base -> List(6) { i -> shade(base, 0.14f * i) } }
+        ?: io.github.flassuu.talex.core.appearance.SeedColor.entries.map { Color(it.argb) }
+
     TalexDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -468,21 +584,98 @@ private fun CategoryDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                form.parentName?.let { parent ->
-                    Text(
-                        text = stringResource(R.string.category_parent_label, parent),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                OutlinedTextField(
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TalexTextField(
                     value = form.name,
                     onValueChange = onNameChange,
-                    label = { Text(stringResource(R.string.category_name_label)) },
+                    label = stringResource(R.string.category_name_label),
                     singleLine = true,
                     isError = form.error == AppError.NAME_REQUIRED || form.error == AppError.NAME_TOO_LONG,
                     modifier = Modifier.fillMaxWidth(),
+                )
+                TalexTextField(
+                    value = parentQuery,
+                    onValueChange = { parentQuery = it },
+                    label = stringResource(R.string.category_parent_optional),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    onFocusChanged = { parentFocused = it },
+                )
+                if (parentFocused) {
+                    val count = 1 + filteredParents.size
+                    TalexSegmentedGroup(
+                        modifier = Modifier
+                            .heightIn(max = 200.dp)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        SegmentedListItem(
+                            title = stringResource(R.string.category_parent_none),
+                            index = 0,
+                            count = count,
+                            leadingContent = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .border(
+                                            1.dp,
+                                            MaterialTheme.colorScheme.outlineVariant,
+                                            RoundedCornerShape(6.dp),
+                                        ),
+                                )
+                            },
+                            trailingContent = if (form.parentId == null) {
+                                { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(20.dp)) }
+                            } else {
+                                null
+                            },
+                            showChevron = false,
+                            onClick = {
+                                onParentChange(null)
+                                parentQuery = ""
+                                parentFocused = false
+                            },
+                        )
+                        filteredParents.forEachIndexed { index, parent ->
+                            SegmentedListItem(
+                                title = parent.name,
+                                index = index + 1,
+                                count = count,
+                                leadingContent = {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(Color(colors[parent.id] ?: 0xFFBDBDBD)),
+                                    )
+                                },
+                                trailingContent = if (form.parentId == parent.id) {
+                                    { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(20.dp)) }
+                                } else {
+                                    null
+                                },
+                                showChevron = false,
+                                onClick = {
+                                    onParentChange(parent.id)
+                                    parentQuery = parent.name
+                                    parentFocused = false
+                                },
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.category_color_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                ColorPalette(
+                    swatches = swatches,
+                    selected = form.color,
+                    onSelect = onColorChange,
                 )
                 form.error?.let { error ->
                     Text(
@@ -505,3 +698,56 @@ private fun CategoryDialog(
         },
     )
 }
+
+@Composable
+private fun ColorPalette(
+    swatches: List<Color>,
+    selected: Long,
+    onSelect: (Long) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        swatches.chunked(6).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                row.forEach { candidate ->
+                    val active = selected == candidate.toArgb().toLong()
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .aspectRatio(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(candidate)
+                            .border(
+                                width = if (active) 2.dp else 1.dp,
+                                color = if (active) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                            )
+                            .clickable { onSelect(candidate.toArgb().toLong()) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (active) {
+                            Icon(
+                                imageVector = Icons.Outlined.Check,
+                                contentDescription = null,
+                                tint = contrastOn(candidate),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+                repeat(6 - row.size) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+private fun contrastOn(color: Color): Color =
+    if (color.luminance() > 0.5f) Color(0xE6000000) else Color(0xE6FFFFFF)

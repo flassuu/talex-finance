@@ -141,7 +141,7 @@ class Phase3RepositoryInstrumentedTest {
             CategoryEntity(id = "fun", kind = "EXPENSE", name = "Fun", createdAt = 0, updatedAt = 0),
         )
         val provider = DatabaseProvider().apply { set(database) }
-        val categories = CategoryRepositoryImpl(provider)
+        val categories = CategoryRepositoryImpl(provider, context)
 
         assertTrue(categories.setUnnecessary("fun", true) is Outcome.Success)
         assertEquals(true, categories.get("fun")?.unnecessary)

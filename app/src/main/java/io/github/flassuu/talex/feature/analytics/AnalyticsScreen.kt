@@ -151,6 +151,9 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
                     ) {
                         DonutChart(
                             values = data.categories.take(MAX_CATEGORIES).map { it.amount.amountMinor },
+                            colors = data.categories.take(MAX_CATEGORIES).map { slice ->
+                                Color(state.colors[slice.category.id] ?: 0xFFBDBDBD)
+                            },
                             modifier = Modifier.size(160.dp),
                             contentDescription = if (hidden) {
                                 chartHidden

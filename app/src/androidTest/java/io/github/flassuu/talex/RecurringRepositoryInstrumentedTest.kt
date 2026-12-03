@@ -60,7 +60,7 @@ class RecurringRepositoryInstrumentedTest {
         val generate = GenerateRecurringUseCase(
             recurringRepository,
             AccountRepositoryImpl(provider),
-            CategoryRepositoryImpl(provider),
+            CategoryRepositoryImpl(provider, context),
             EntryRepositoryImpl(provider),
         )
 

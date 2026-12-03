@@ -56,7 +56,7 @@ class EntryRepositoryInstrumentedTest {
         val provider = DatabaseProvider().apply { set(database) }
         val useCase = SaveEntryUseCase(
             AccountRepositoryImpl(provider),
-            CategoryRepositoryImpl(provider),
+            CategoryRepositoryImpl(provider, context),
             EntryRepositoryImpl(provider),
         )
 
@@ -97,7 +97,7 @@ class EntryRepositoryInstrumentedTest {
         val provider = DatabaseProvider().apply { set(database) }
         val useCase = SaveEntryUseCase(
             AccountRepositoryImpl(provider),
-            CategoryRepositoryImpl(provider),
+            CategoryRepositoryImpl(provider, context),
             EntryRepositoryImpl(provider),
         )
 
