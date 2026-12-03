@@ -30,10 +30,13 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +56,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.ui.component.TalexMenu
+import io.github.flassuu.talex.ui.component.TalexMorphSurface
+import io.github.flassuu.talex.ui.component.TalexMoreMenuButton
+import io.github.flassuu.talex.ui.component.TalexPickerField
+import io.github.flassuu.talex.ui.component.TalexPickerSheet
+import io.github.flassuu.talex.ui.component.HeroAmountCard
+import io.github.flassuu.talex.ui.component.TalexSnackbarHost
+import io.github.flassuu.talex.ui.component.showTalexSnackbar
 import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.money.MoneyFormat
@@ -106,12 +116,16 @@ class BudgetsViewModel @Inject constructor(
         val error: AppError? = null,
     )
 
+    /** The last removed budget, kept only so the snackbar can undo it. */
+    data class Undo(val categoryId: String, val amount: Money, val nonce: Long)
+
     data class UiState(
         val statuses: List<BudgetStatus> = emptyList(),
         val categories: List<Category> = emptyList(),
         val baseCurrency: CurrencyCode = CurrencyCode.EUR,
         val month: YearMonth = YearMonth.now(),
         val form: FormState? = null,
+        val undo: Undo? = null,
     )
 
     private data class Computed(
@@ -128,6 +142,7 @@ class BudgetsViewModel @Inject constructor(
     )
 
     private val form = MutableStateFlow<FormState?>(null)
+    private val undoState = MutableStateFlow<Undo?>(null)
     private val selectedMonth = MutableStateFlow(YearMonth.now())
 
     private val data = combine(
@@ -158,8 +173,8 @@ class BudgetsViewModel @Inject constructor(
         )
     }
 
-    val uiState: StateFlow<UiState> = combine(computed, form) { c, f ->
-        UiState(c.statuses, c.categories, c.baseCurrency, c.month, f)
+    val uiState: StateFlow<UiState> = combine(computed, form, undoState) { c, f, u ->
+        UiState(c.statuses, c.categories, c.baseCurrency, c.month, f, u)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
     fun setMonth(month: YearMonth) {
@@ -208,9 +223,27 @@ class BudgetsViewModel @Inject constructor(
     }
 
     fun remove(status: BudgetStatus) {
+        undoState.value = Undo(
+            categoryId = status.budget.categoryId,
+            amount = status.budget.amount,
+            nonce = System.nanoTime(),
+        )
         viewModelScope.launch {
             budgetRepository.removeBudget(status.budget.categoryId, LocalDate.now())
         }
+    }
+
+    /** Re-adds the budget the snackbar's Undo refers to. */
+    fun undoRemove() {
+        val undo = undoState.value ?: return
+        undoState.value = null
+        viewModelScope.launch {
+            budgetRepository.setLimit(undo.categoryId, undo.amount, LocalDate.now())
+        }
+    }
+
+    fun clearUndo() {
+        undoState.value = null
     }
 
     private fun amountText(money: Money): String =
@@ -226,9 +259,26 @@ fun BudgetsScreen(viewModel: BudgetsViewModel = hiltViewModel()) {
     val categoryById = state.categories.associateBy { it.id }
     val form = state.form
     val editable = state.month == YearMonth.now()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val removedMessage = stringResource(R.string.budget_removed)
+    val undoLabel = stringResource(R.string.undo_action)
+
+    LaunchedEffect(state.undo?.nonce) {
+        if (state.undo == null) return@LaunchedEffect
+        val result = snackbarHostState.showTalexSnackbar(
+            message = removedMessage,
+            actionLabel = undoLabel,
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            viewModel.undoRemove()
+        } else {
+            viewModel.clearUndo()
+        }
+    }
 
     TalexScreen(
         title = stringResource(R.string.budgets_title),
+        snackbarHost = { TalexSnackbarHost(snackbarHostState) },
         actions = {
             if (editable) {
                 IconButton(onClick = viewModel::openCreate) {
@@ -290,6 +340,7 @@ fun BudgetsScreen(viewModel: BudgetsViewModel = hiltViewModel()) {
             form = form,
             categories = state.categories.filter { !it.archived },
             statuses = state.statuses,
+            currency = state.baseCurrency,
             onDismiss = viewModel::closeForm,
             onCategoryChange = viewModel::onCategoryChange,
             onAmountChange = viewModel::onAmountChange,
@@ -322,11 +373,7 @@ private fun BudgetCard(
         MaterialTheme.colorScheme.primary
     }
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = segmentShape(index, count),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
+    TalexMorphSurface(index = index, count = count) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -335,12 +382,8 @@ private fun BudgetCard(
                     modifier = Modifier.weight(1f),
                 )
                 if (editable) {
-                    IconButton(onClick = { menuOpen = true }) {
-                        Icon(
-                            imageVector = Icons.Outlined.MoreVert,
-                            contentDescription = stringResource(R.string.more_actions),
-                        )
-                    }
+                    Box {
+                    TalexMoreMenuButton(onClick = { menuOpen = true }, bleedRight = 18.dp)
                     TalexMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.edit_budget)) },
@@ -356,6 +399,7 @@ private fun BudgetCard(
                                 onRemove()
                             },
                         )
+                    }
                     }
                 }
             }
@@ -415,6 +459,7 @@ private fun BudgetDialog(
     form: BudgetsViewModel.FormState,
     categories: List<Category>,
     statuses: List<BudgetStatus>,
+    currency: CurrencyCode,
     onDismiss: () -> Unit,
     onCategoryChange: (String) -> Unit,
     onAmountChange: (String) -> Unit,
@@ -425,6 +470,7 @@ private fun BudgetDialog(
         it.kind == CategoryKind.EXPENSE && (form.editing || it.id !in used)
     }
     val selected = options.firstOrNull { it.id == form.categoryId }
+    var showPicker by remember { mutableStateOf(false) }
 
     TalexDialog(
         onDismissRequest = onDismiss,
@@ -436,21 +482,19 @@ private fun BudgetDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                CategoryField(
+                TalexPickerField(
                     label = stringResource(R.string.entry_category_label),
-                    selected = selected,
-                    options = options,
+                    value = selected?.let { categoryDisplayName(it) }
+                        ?: stringResource(R.string.category_none),
                     enabled = !form.editing,
-                    onSelect = onCategoryChange,
+                    onClick = { showPicker = true },
                 )
-                OutlinedTextField(
+                HeroAmountCard(
                     value = form.amount,
+                    currency = currency,
+                    label = stringResource(R.string.budget_limit_label),
                     onValueChange = onAmountChange,
-                    label = { Text(stringResource(R.string.budget_limit_label)) },
-                    singleLine = true,
                     isError = form.error == AppError.AMOUNT_INVALID,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
                 )
                 form.error?.let { error ->
                     Text(
@@ -472,46 +516,18 @@ private fun BudgetDialog(
             }
         },
     )
-}
 
-@Composable
-private fun CategoryField(
-    label: String,
-    selected: Category?,
-    options: List<Category>,
-    enabled: Boolean,
-    onSelect: (String) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Column {
-        Text(text = label, style = MaterialTheme.typography.labelLarge)
-        Spacer(Modifier.height(4.dp))
-        Box {
-            OutlinedButton(
-                onClick = { if (enabled) expanded = true },
-                enabled = enabled,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = selected?.let { categoryDisplayName(it) }
-                        ?: stringResource(R.string.category_none),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (options.isNotEmpty()) {
-                TalexMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    options.forEach { category ->
-                        DropdownMenuItem(
-                            text = { Text(categoryDisplayName(category)) },
-                            onClick = {
-                                onSelect(category.id)
-                                expanded = false
-                            },
-                        )
-                    }
-                }
-            }
-        }
+    if (showPicker) {
+        TalexPickerSheet(
+            title = stringResource(R.string.entry_category_label),
+            items = options,
+            isSelected = { it.id == form.categoryId },
+            label = { categoryDisplayName(it) },
+            onSelect = {
+                onCategoryChange(it.id)
+                showPicker = false
+            },
+            onDismiss = { showPicker = false },
+        )
     }
 }
