@@ -46,73 +46,170 @@ class NavigationPreferences @Inject constructor(
         get() = _slots
     private val _slots = MutableStateFlow(_setup.value.dock)
 
-    fun setSetup(dock: List<String>, fab: List<String>, hidden: List<String>) {
-        persist(sanitize(dock, fab, hidden))
+    /** Restores the shipped dock and FAB order and clears Hidden. */
+    fun reset() {
+        persist(DEFAULT, DEFAULT_FAB, emptyList())
     }
 
-    /** Moves [route] by [delta] positions inside [zone] (drag reordering). */
-    fun moveInZone(zone: NavZone, route: String, delta: Int) {
+    /**
+     * Replaces the persisted setup with the given zone lists. The values are
+     * normalized by [sanitize], which keeps the dock at exactly three routes,
+     * every route in exactly one zone and Settings out of Hidden.
+     */
+    fun set(dock: List<String>, fab: List<String>, hidden: List<String>) {
+        persist(dock, fab, hidden)
+    }
+
+    /**
+     * Applies a drag reported by a reorderable list: [fromRoute] is inserted at
+     * the position of [toRoute], matching the library's
+     * `add(toIndex, removeAt(fromIndex))` semantics.
+     */
+    fun moveDrag(fromRoute: String, toRoute: String) {
+        if (fromRoute == toRoute) return
         val current = _setup.value
-        when (zone) {
+        val fromZone = zoneOf(current, fromRoute) ?: return
+        val toZone = zoneOf(current, toRoute) ?: return
+        if (toZone == NavZone.HIDDEN && fromRoute == RouteKeys.SETTINGS) return
+        val fromIndex = routesFor(current, fromZone).indexOf(fromRoute)
+        val toIndex = routesFor(current, toZone).indexOf(toRoute)
+        if (fromIndex < 0 || toIndex < 0) return
+        val dock = current.dock.toMutableList()
+        val fab = current.fab.toMutableList()
+        val hidden = current.hidden.toMutableList()
+        when (fromZone) {
+            NavZone.DOCK -> dock.removeAt(fromIndex)
+            NavZone.FAB -> fab.removeAt(fromIndex)
+            NavZone.HIDDEN -> hidden.removeAt(fromIndex)
+        }
+        when (toZone) {
             NavZone.DOCK -> {
-                val list = current.dock.toMutableList()
-                val index = list.indexOf(route)
-                val target = index + delta
-                if (index >= 0 && target in list.indices) {
-                    list[index] = list[target]
-                    list[target] = route
-                    persist(sanitize(list, current.fab, current.hidden))
+                if (dock.size >= SLOT_COUNT) {
+                    val displaced = dock.removeAt(toIndex.coerceIn(0, dock.lastIndex))
+                    fab.add(0, displaced)
                 }
+                dock.add(toIndex.coerceIn(0, dock.size), fromRoute)
             }
 
             NavZone.FAB -> {
-                val list = current.fab.toMutableList()
-                val index = list.indexOf(route)
-                val target = index + delta
-                if (index >= 0 && target in list.indices) {
-                    list[index] = list[target]
-                    list[target] = route
-                    persist(sanitize(current.dock, list, current.hidden))
-                }
+                refillDock(dock, fab, hidden, fromRoute)
+                fab.add(toIndex.coerceIn(0, fab.size), fromRoute)
             }
 
             NavZone.HIDDEN -> {
-                val list = current.hidden.toMutableList()
-                val index = list.indexOf(route)
-                val target = index + delta
-                if (index >= 0 && target in list.indices) {
-                    list[index] = list[target]
-                    list[target] = route
-                    persist(sanitize(current.dock, current.fab, list))
-                }
+                refillDock(dock, fab, hidden, fromRoute)
+                hidden.add(toIndex.coerceIn(0, hidden.size), fromRoute)
             }
         }
+        persist(dock, fab, hidden)
     }
 
-    /** Moves [route] to the end of [target]; the dock swaps out its last entry. */
-    fun moveToZone(route: String, target: NavZone) {
+    private fun zoneOf(setup: NavigationSetup, route: String): NavZone? = when {
+        route in setup.dock -> NavZone.DOCK
+        route in setup.fab -> NavZone.FAB
+        route in setup.hidden -> NavZone.HIDDEN
+        else -> null
+    }
+
+    private fun routesFor(setup: NavigationSetup, zone: NavZone): List<String> = when (zone) {
+        NavZone.DOCK -> setup.dock
+        NavZone.FAB -> setup.fab
+        NavZone.HIDDEN -> setup.hidden
+    }
+
+    /**
+     * Moves [route] to [targetZone] at [targetIndex]. Dragging out of the dock
+     * refills the freed slot from the FAB (or Hidden) order, so the dock always
+     * keeps exactly three slots and the moved route is never pulled back.
+     */
+    fun move(route: String, targetZone: NavZone, targetIndex: Int) {
         if (route !in ALLOWED) return
-        if (route == RouteKeys.SETTINGS && target == NavZone.HIDDEN) return
+        if (route == RouteKeys.SETTINGS && targetZone == NavZone.HIDDEN) return
         val current = _setup.value
         val dock = current.dock.toMutableList()
         val fab = current.fab.toMutableList()
         val hidden = current.hidden.toMutableList()
+        val sourceZone = when {
+            route in dock -> NavZone.DOCK
+            route in fab -> NavZone.FAB
+            route in hidden -> NavZone.HIDDEN
+            else -> null
+        }
+        val sourceIndex = when (sourceZone) {
+            NavZone.DOCK -> dock.indexOf(route)
+            NavZone.FAB -> fab.indexOf(route)
+            NavZone.HIDDEN -> hidden.indexOf(route)
+            null -> -1
+        }
         dock.remove(route)
         fab.remove(route)
         hidden.remove(route)
-        when (target) {
+        var index = targetIndex
+        if (sourceZone == targetZone && sourceIndex in 0 until index) index -= 1
+
+        when (targetZone) {
             NavZone.DOCK -> {
                 if (dock.size >= SLOT_COUNT) {
-                    val displaced = dock.removeAt(dock.lastIndex)
+                    val displaced = dock.removeAt(index.coerceIn(0, dock.lastIndex))
                     fab.add(0, displaced)
                 }
-                dock.add(route)
+                dock.add(index.coerceIn(0, dock.size), route)
             }
 
-            NavZone.FAB -> fab.add(route)
-            NavZone.HIDDEN -> hidden.add(route)
+            NavZone.FAB -> {
+                refillDock(dock, fab, hidden, route)
+                fab.add(index.coerceIn(0, fab.size), route)
+            }
+
+            NavZone.HIDDEN -> {
+                refillDock(dock, fab, hidden, route)
+                hidden.add(index.coerceIn(0, hidden.size), route)
+            }
         }
-        persist(sanitize(dock, fab, hidden))
+        persist(dock, fab, hidden)
+    }
+
+    /** Appends [route] to [target]; kept for the accessibility actions. */
+    fun moveToZone(route: String, target: NavZone) {
+        val list = when (target) {
+            NavZone.DOCK -> _setup.value.dock
+            NavZone.FAB -> _setup.value.fab
+            NavZone.HIDDEN -> _setup.value.hidden
+        }
+        move(route, target, list.size)
+    }
+
+    /** Moves [route] by [delta] inside [zone] (accessibility actions). */
+    fun moveInZone(zone: NavZone, route: String, delta: Int) {
+        val list = when (zone) {
+            NavZone.DOCK -> _setup.value.dock
+            NavZone.FAB -> _setup.value.fab
+            NavZone.HIDDEN -> _setup.value.hidden
+        }
+        val index = list.indexOf(route)
+        if (index < 0) return
+        val target = (index + delta).coerceIn(0, list.lastIndex)
+        if (target == index) return
+        move(route, zone, target)
+    }
+
+    private fun refillDock(
+        dock: MutableList<String>,
+        fab: MutableList<String>,
+        hidden: MutableList<String>,
+        movingRoute: String,
+    ) {
+        while (dock.size < SLOT_COUNT) {
+            val candidate = fab.firstOrNull { it != movingRoute }
+                ?: hidden.firstOrNull { it != movingRoute && it != RouteKeys.SETTINGS }
+                ?: ALLOWED.firstOrNull {
+                    it != movingRoute && it !in dock && it !in fab && it !in hidden
+                }
+                ?: break
+            fab.remove(candidate)
+            hidden.remove(candidate)
+            dock.add(candidate)
+        }
     }
 
     private fun load(): NavigationSetup {
@@ -123,8 +220,8 @@ class NavigationPreferences @Inject constructor(
         return sanitize(dock, fab, hidden)
     }
 
-    private fun persist(setup: NavigationSetup) {
-        val sanitized = sanitize(setup.dock, setup.fab, setup.hidden)
+    private fun persist(dock: List<String>, fab: List<String>, hidden: List<String>) {
+        val sanitized = sanitize(dock, fab, hidden)
         prefs.edit()
             .putString(KEY_DOCK, sanitized.dock.joinToString(","))
             .putString(KEY_FAB, sanitized.fab.joinToString(","))
@@ -160,15 +257,18 @@ class NavigationPreferences @Inject constructor(
             RouteKeys.RECURRING,
             RouteKeys.INSIGHTS,
             RouteKeys.CATEGORIES,
+            RouteKeys.REPORTS,
+            RouteKeys.TAGS,
             RouteKeys.SETTINGS,
         )
 
         val DEFAULT_FAB: List<String> = ALLOWED.filter { it !in DEFAULT }
 
         /**
-         * Keeps the dock at exactly three distinct allowed routes, removes
-         * duplicates across zones, fills every missing route into the FAB menu
-         * and keeps Settings out of Hidden.
+         * Keeps every route in exactly one zone, the dock at exactly three and
+         * Settings out of Hidden. The requested order is preserved: the dock is
+         * filled from its own list, then the FAB order, then anything left.
+         * Hidden routes are never pulled back into the dock.
          */
         fun sanitize(
             dock: List<String>,
@@ -177,19 +277,9 @@ class NavigationPreferences @Inject constructor(
         ): NavigationSetup {
             val seen = mutableSetOf<String>()
             val requestedHidden = hidden.toSet()
-            // The dock must always hold exactly three routes. Build it from the
-            // requested entries, then the defaults, then the FAB order, then any
-            // remaining destination. Hidden routes are never pulled back into the
-            // dock, so hiding a default route sticks.
             val resolvedDock = mutableListOf<String>()
             dock.forEach { route ->
                 if (route in ALLOWED && route !in seen && resolvedDock.size < SLOT_COUNT) {
-                    resolvedDock.add(route)
-                    seen.add(route)
-                }
-            }
-            DEFAULT.forEach { route ->
-                if (resolvedDock.size < SLOT_COUNT && route !in seen && route !in requestedHidden) {
                     resolvedDock.add(route)
                     seen.add(route)
                 }
@@ -204,14 +294,6 @@ class NavigationPreferences @Inject constructor(
             }
             ALLOWED.forEach { route ->
                 if (resolvedDock.size < SLOT_COUNT && route !in seen && route !in requestedHidden) {
-                    resolvedDock.add(route)
-                    seen.add(route)
-                }
-            }
-            // If every non-hidden route is somehow exhausted, fill from Hidden as
-            // a last resort so the dock still has three slots.
-            ALLOWED.forEach { route ->
-                if (resolvedDock.size < SLOT_COUNT && route !in seen) {
                     resolvedDock.add(route)
                     seen.add(route)
                 }

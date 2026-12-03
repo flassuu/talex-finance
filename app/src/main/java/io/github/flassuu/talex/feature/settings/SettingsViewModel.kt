@@ -199,6 +199,22 @@ class SettingsViewModel @Inject constructor(
         navigationPreferences.moveToZone(route, target)
     }
 
+    fun moveNavigationTo(route: String, target: NavZone, index: Int) {
+        navigationPreferences.move(route, target, index)
+    }
+
+    fun moveNavigationDrag(fromRoute: String, toRoute: String) {
+        navigationPreferences.moveDrag(fromRoute, toRoute)
+    }
+
+    fun resetNavigation() {
+        navigationPreferences.reset()
+    }
+
+    fun setNavigation(dock: List<String>, fab: List<String>, hidden: List<String>) {
+        navigationPreferences.set(dock, fab, hidden)
+    }
+
     fun setAlertsEnabled(enabled: Boolean) = updateInsights { it.copy(alertsEnabled = enabled) }
 
     fun setAdviceEnabled(enabled: Boolean) = updateInsights { it.copy(adviceEnabled = enabled) }

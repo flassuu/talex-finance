@@ -110,11 +110,8 @@ data class DockDestination(
 private fun NavDestination.toDockDestination(): DockDestination =
     DockDestination(route = route, labelRes = labelRes, icon = icon)
 
-/** Destinations that live outside [NavDestination] but belong in the menu. */
-val dockExtras: List<DockDestination> = listOf(
-    DockDestination(Routes.REPORTS, R.string.reports_title, Icons.Outlined.BarChart),
-    DockDestination(Routes.TAGS, R.string.tags_title, Icons.AutoMirrored.Outlined.Label),
-)
+/** Extra destinations that live outside [NavDestination]. */
+val dockExtras: List<DockDestination> = emptyList()
 
 /**
  * Hides the dock on downward scroll and restores it on upward scroll
@@ -358,14 +355,13 @@ fun TalexFloatingDock(
                             horizontalAlignment = Alignment.End,
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            overflow.asReversed().forEachIndexed { visualIndexItem, destination ->
-                                val overflowIndex = overflow.lastIndex - visualIndexItem
+                            overflow.forEachIndexed { overflowIndex, destination ->
                                 AnimatedVisibility(
                                     visible = menuState.isOpen,
                                     enter = fadeIn(
                                         animationSpec = tween(
                                             durationMillis = 140,
-                                            delayMillis = overflowIndex * 40,
+                                            delayMillis = (overflow.lastIndex - overflowIndex) * 40,
                                         ),
                                     ) + slideInVertically(
                                         initialOffsetY = { it / 2 },
@@ -539,6 +535,23 @@ fun TalexFloatingDock(
                                                     currentOnQuickAdd()
                                                 }
 
+                                                mode == DockDragMode.MENU -> {
+                                                    val index = hoveredMenu
+                                                    if (index != null &&
+                                                        index in overflow.indices
+                                                    ) {
+                                                        menuState.closeMenu()
+                                                        haptics?.perform(Feel.Tap)
+                                                        currentOnNavigate(overflow[index].route)
+                                                    } else {
+                                                        // Released over the FAB (or back at the
+                                                        // start) without picking a band: close the
+                                                        // preview so it never gets stuck open.
+                                                        menuState.closeMenu()
+                                                        haptics?.perform(Feel.Fall)
+                                                    }
+                                                }
+
                                                 mode == DockDragMode.SLOTS ||
                                                     (mode == DockDragMode.NONE && !startOnFab) -> {
                                                     hoveredSlot?.let { index ->
@@ -551,16 +564,19 @@ fun TalexFloatingDock(
                                                     }
                                                 }
 
-                                                mode == DockDragMode.MENU -> {
-                                                    val index = hoveredMenu
-                                                    if (index != null &&
-                                                        index in overflow.indices
+                                                startOnFab && !moved -> {
+                                                    // A hold on the FAB peeks the overflow menu;
+                                                    // releasing without a choice closes it. A quick
+                                                    // tap is left to the FAB's own tap handler.
+                                                    val held =
+                                                        change.uptimeMillis - down.uptimeMillis
+                                                    if (held >=
+                                                        viewConfiguration.longPressTimeoutMillis &&
+                                                        menuState.isOpen
                                                     ) {
                                                         menuState.closeMenu()
-                                                        haptics?.perform(Feel.Tap)
-                                                        currentOnNavigate(overflow[index].route)
+                                                        haptics?.perform(Feel.Fall)
                                                     }
-                                                    // Otherwise keep the menu open.
                                                 }
                                             }
                                             dragActive = false

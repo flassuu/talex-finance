@@ -120,6 +120,7 @@ dependencies {
     implementation(libs.argon2kt)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.haze)
+    implementation(libs.reorderable)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 

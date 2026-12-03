@@ -5,6 +5,7 @@ import io.github.flassuu.talex.core.navigation.RouteKeys
 object Routes {
     const val OVERVIEW = RouteKeys.OVERVIEW
     const val TRANSACTIONS = RouteKeys.TRANSACTIONS
+    const val TRANSACTIONS_SEARCH = "transactions_search"
     const val TRANSACTIONS_FILTERED = "transactions_filtered/{categoryId}"
     const val ACCOUNTS = RouteKeys.ACCOUNTS
     const val ACCOUNT_DETAIL = "accounts/{accountId}"
@@ -31,8 +32,8 @@ object Routes {
     const val ABOUT = "about"
     const val RATES = "rates"
     const val CHANGE_BASE_CURRENCY = "change_base_currency"
-    const val TAGS = "tags"
-    const val REPORTS = "reports"
+    const val TAGS = RouteKeys.TAGS
+    const val REPORTS = RouteKeys.REPORTS
 
     fun accountDetail(accountId: String): String = "accounts/$accountId"
 

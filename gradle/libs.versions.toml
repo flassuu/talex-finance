@@ -22,6 +22,7 @@ sqlcipher = "4.20.0"
 argon2kt = "1.6.0"
 biometric = "1.1.0"
 haze = "1.6.10"
+reorderable = "3.1.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -54,6 +55,7 @@ net-zetetic-sqlcipher = { group = "net.zetetic", name = "sqlcipher-android", ver
 argon2kt = { group = "com.lambdapioneer.argon2kt", name = "argon2kt", version.ref = "argon2kt" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 haze = { group = "dev.chrisbanes.haze", name = "haze", version.ref = "haze" }
+reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
