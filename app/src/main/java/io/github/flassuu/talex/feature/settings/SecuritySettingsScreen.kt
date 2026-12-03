@@ -27,6 +27,8 @@ import android.view.WindowManager
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.component.showTalexSnackbar
+import io.github.flassuu.talex.ui.component.TalexSnackbarHost
 import io.github.flassuu.talex.core.security.LockTimeout
 import io.github.flassuu.talex.ui.component.DockClearance
 import io.github.flassuu.talex.ui.component.SegmentedListItem
@@ -50,7 +52,7 @@ fun SecuritySettingsScreen(
     }
     LaunchedEffect(state.message?.id) {
         messageText?.let {
-            hostState.showSnackbar(it)
+            hostState.showTalexSnackbar(it)
             viewModel.clearMessage()
         }
     }
@@ -63,7 +65,7 @@ fun SecuritySettingsScreen(
                 onBack = onBack,
             )
         },
-        snackbarHost = { SnackbarHost(hostState) },
+        snackbarHost = { TalexSnackbarHost(hostState) },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
         Column(

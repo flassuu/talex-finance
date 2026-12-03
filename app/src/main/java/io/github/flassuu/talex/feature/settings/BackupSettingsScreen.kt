@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.component.showTalexSnackbar
+import io.github.flassuu.talex.ui.component.TalexSnackbarHost
 import io.github.flassuu.talex.ui.component.DockClearance
 import io.github.flassuu.talex.ui.component.TalexLargeTopBar
 import io.github.flassuu.talex.ui.component.TalexSettingCard
@@ -44,7 +46,7 @@ fun BackupSettingsScreen(
     }
     LaunchedEffect(state.message?.id) {
         messageText?.let {
-            hostState.showSnackbar(it)
+            hostState.showTalexSnackbar(it)
             viewModel.clearMessage()
         }
     }
@@ -73,7 +75,7 @@ fun BackupSettingsScreen(
                 onBack = onBack,
             )
         },
-        snackbarHost = { SnackbarHost(hostState) },
+        snackbarHost = { TalexSnackbarHost(hostState) },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
         Column(

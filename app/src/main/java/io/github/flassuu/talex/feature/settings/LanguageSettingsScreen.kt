@@ -4,18 +4,16 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,13 +26,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.core.locale.AppLanguage
+import io.github.flassuu.talex.core.appearance.LocalTalexPaddings
 import io.github.flassuu.talex.ui.component.DockClearance
+import io.github.flassuu.talex.ui.component.FlagIcon
 import io.github.flassuu.talex.ui.component.SegmentedListItem
 import io.github.flassuu.talex.ui.component.TalexLargeTopBar
 import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
-import io.github.flassuu.talex.ui.component.TalexSettingCard
+import io.github.flassuu.talex.ui.component.TalexSheet
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LanguageSettingsScreen(
     onBack: () -> Unit,
@@ -42,6 +41,7 @@ fun LanguageSettingsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val activity = LocalActivity.current
+    val paddings = LocalTalexPaddings.current
     var sheetOpen by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -59,63 +59,63 @@ fun LanguageSettingsScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = paddings.medium)
                 .padding(bottom = DockClearance),
         ) {
-            TalexSettingCard {
-                Text(
-                    text = stringResource(R.string.settings_language_title),
-                    style = MaterialTheme.typography.titleMedium,
+            TalexSegmentedGroup {
+                SegmentedListItem(
+                    title = stringResource(state.language.labelRes()),
+                    subtitle = stringResource(R.string.settings_language_hint),
+                    index = 0,
+                    count = 1,
+                    leadingContent = { FlagIcon(state.language) },
+                    trailingContent = {
+                        Icon(
+                            imageVector = Icons.Outlined.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
+                    showChevron = false,
+                    onClick = { sheetOpen = true },
                 )
-                Text(
-                    text = stringResource(R.string.settings_language_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TalexSegmentedGroup(modifier = Modifier.padding(top = 4.dp)) {
-                    SegmentedListItem(
-                        title = stringResource(state.language.labelRes()),
-                        index = 0,
-                        count = 1,
-                        leadingIcon = Icons.Outlined.Language,
-                        onClick = { sheetOpen = true },
-                    )
-                }
             }
         }
     }
 
     if (sheetOpen) {
-        ModalBottomSheet(
-            onDismissRequest = { sheetOpen = false },
-            sheetState = rememberModalBottomSheetState(),
+        TalexSheet(
+            onDismiss = { sheetOpen = false },
+            title = stringResource(R.string.choose_language),
+            fullHeight = true,
         ) {
-            Column(
-                modifier = Modifier
-                    .navigationBarsPadding()
-                    .padding(16.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.settings_language_title),
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                TalexSegmentedGroup(modifier = Modifier.padding(top = 12.dp)) {
-                    AppLanguage.entries.forEachIndexed { index, language ->
-                        SegmentedListItem(
-                            title = stringResource(language.labelRes()),
-                            index = index,
-                            count = AppLanguage.entries.size,
-                            leadingIcon = Icons.Outlined.Language,
-                            trailingText = if (state.language == language) "✓" else null,
-                            onClick = {
-                                sheetOpen = false
-                                if (state.language != language) {
-                                    viewModel.setLanguage(language)
-                                    activity?.recreate()
-                                }
-                            },
-                        )
-                    }
+            TalexSegmentedGroup {
+                AppLanguage.entries.forEachIndexed { index, language ->
+                    SegmentedListItem(
+                        title = stringResource(language.labelRes()),
+                        index = index,
+                        count = AppLanguage.entries.size,
+                        leadingContent = { FlagIcon(language) },
+                        trailingContent = if (state.language == language) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Outlined.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        showChevron = false,
+                        onClick = {
+                            sheetOpen = false
+                            if (state.language != language) {
+                                viewModel.setLanguage(language)
+                                activity?.recreate()
+                            }
+                        },
+                    )
                 }
             }
         }

@@ -1,6 +1,7 @@
 package io.github.flassuu.talex.feature.settings
 
 import androidx.annotation.StringRes
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -18,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CurrencyExchange
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Insights
@@ -30,6 +33,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -54,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.component.showTalexSnackbar
+import io.github.flassuu.talex.ui.component.TalexSnackbarHost
 import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.ui.component.TalexMenu
 import io.github.flassuu.talex.core.csv.TransactionCsvCodec
@@ -63,8 +69,10 @@ import io.github.flassuu.talex.core.security.LockTimeout
 import io.github.flassuu.talex.domain.repository.ImportReport
 import io.github.flassuu.talex.ui.component.SegmentedListItem
 import io.github.flassuu.talex.ui.component.DockClearance
+import io.github.flassuu.talex.ui.component.FlagIcon
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
+import io.github.flassuu.talex.ui.component.TalexSheet
 import io.github.flassuu.talex.ui.component.errorMessage
 
 /**
@@ -87,19 +95,21 @@ fun SettingsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val hostState = remember { SnackbarHostState() }
+    val activity = LocalActivity.current
+    var languageSheetOpen by remember { mutableStateOf(false) }
     val messageText = state.message?.let { message ->
         message.successRes?.let { stringResource(it) } ?: message.error?.let { errorMessage(it) }
     }
     LaunchedEffect(state.message?.id) {
         messageText?.let {
-            hostState.showSnackbar(it)
+            hostState.showTalexSnackbar(it)
             viewModel.clearMessage()
         }
     }
 
     TalexScreen(
         title = stringResource(R.string.settings_title),
-        snackbarHost = { SnackbarHost(hostState) },
+        snackbarHost = { TalexSnackbarHost(hostState) },
     ) { padding ->
         Column(
             modifier = Modifier
@@ -188,7 +198,8 @@ fun SettingsScreen(
                         R.string.settings_language_title,
                         R.string.settings_language_hint,
                         Icons.Outlined.Language,
-                        onOpenLanguage,
+                        { languageSheetOpen = true },
+                        showChevron = false,
                     ),
                     HubItem(
                         R.string.settings_about_title,
@@ -229,6 +240,44 @@ fun SettingsScreen(
                 }
             },
         )
+    }
+
+    if (languageSheetOpen) {
+        TalexSheet(
+            onDismiss = { languageSheetOpen = false },
+            title = stringResource(R.string.choose_language),
+            fullHeight = true,
+        ) {
+            TalexSegmentedGroup {
+                AppLanguage.entries.forEachIndexed { index, language ->
+                    SegmentedListItem(
+                        title = stringResource(language.labelRes()),
+                        index = index,
+                        count = AppLanguage.entries.size,
+                        leadingContent = { FlagIcon(language) },
+                        trailingContent = if (state.language == language) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Outlined.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        showChevron = false,
+                        onClick = {
+                            languageSheetOpen = false
+                            if (state.language != language) {
+                                viewModel.setLanguage(language)
+                                activity?.recreate()
+                            }
+                        },
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -275,6 +324,7 @@ private data class HubItem(
     @StringRes val subtitleRes: Int,
     val icon: ImageVector,
     val onClick: () -> Unit,
+    val showChevron: Boolean = true,
 )
 
 @Composable
@@ -287,6 +337,7 @@ private fun HubGroup(items: List<HubItem>) {
                 leadingIcon = item.icon,
                 index = index,
                 count = items.size,
+                showChevron = item.showChevron,
                 onClick = item.onClick,
             )
         }

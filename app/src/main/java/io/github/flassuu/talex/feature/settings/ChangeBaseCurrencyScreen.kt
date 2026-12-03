@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.component.showTalexSnackbar
+import io.github.flassuu.talex.ui.component.TalexSnackbarHost
 import io.github.flassuu.talex.ui.component.CurrencySelector
 import io.github.flassuu.talex.ui.component.DockClearance
 import io.github.flassuu.talex.ui.component.TalexScreen
@@ -51,14 +53,14 @@ fun ChangeBaseCurrencyScreen(
     }
     LaunchedEffect(state.message?.id) {
         messageText?.let {
-            hostState.showSnackbar(it)
+            hostState.showTalexSnackbar(it)
             viewModel.clearMessage()
         }
     }
 
     TalexScreen(
         title = stringResource(R.string.base_change_title),
-        snackbarHost = { SnackbarHost(hostState) },
+        snackbarHost = { TalexSnackbarHost(hostState) },
         navigationIcon = {
             IconButton(onClick = onBack) {
                 Icon(

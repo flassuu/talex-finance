@@ -34,9 +34,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -50,6 +55,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.core.locale.AppLanguage
+import io.github.flassuu.talex.core.locale.LanguagePreferences
 import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.MoneyFormat
 import io.github.flassuu.talex.core.result.AppError
@@ -68,6 +75,7 @@ import io.github.flassuu.talex.ui.component.TalexSettingCard
 import io.github.flassuu.talex.ui.component.errorMessage
 import io.github.flassuu.talex.ui.haptics.Feel
 import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
+import io.github.flassuu.talex.ui.component.TalexSegmentedPicker
 import io.github.flassuu.talex.ui.motion.shakeOnError
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -219,6 +227,9 @@ class SetupViewModel @Inject constructor(
 fun SetupScreen(viewModel: SetupViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val haptics = LocalTalexHaptics.current
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    var language by remember { mutableStateOf(LanguagePreferences.get(context)) }
 
     LaunchedEffect(state.step) {
         if (state.step != SetupViewModel.Step.PASSPHRASE) haptics?.perform(Feel.ToggleOn)
@@ -242,6 +253,18 @@ fun SetupScreen(viewModel: SetupViewModel = hiltViewModel()) {
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                TalexSegmentedPicker(
+                    options = AppLanguage.entries,
+                    selected = language,
+                    label = { languageLabel(it) },
+                    onSelect = { chosen ->
+                        language = chosen
+                        LanguagePreferences.set(context, chosen)
+                        activity?.recreate()
+                    },
+                    modifier = Modifier.widthIn(max = 480.dp),
+                )
+                Spacer(Modifier.height(20.dp))
                 SetupBrand(step = state.step)
                 Spacer(Modifier.height(32.dp))
                 when (state.step) {
@@ -254,6 +277,15 @@ fun SetupScreen(viewModel: SetupViewModel = hiltViewModel()) {
         }
     }
 }
+
+@Composable
+private fun languageLabel(language: AppLanguage): String = stringResource(
+    when (language) {
+        AppLanguage.SYSTEM -> R.string.language_system
+        AppLanguage.ENGLISH -> R.string.language_english
+        AppLanguage.UKRAINIAN -> R.string.language_ukrainian
+    },
+)
 
 @Composable
 private fun SetupBrand(step: SetupViewModel.Step) {
