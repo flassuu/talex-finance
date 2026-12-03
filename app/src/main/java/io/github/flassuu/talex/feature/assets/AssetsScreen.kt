@@ -55,6 +55,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.ui.component.TalexMenu
+import io.github.flassuu.talex.ui.component.TalexTextField
+import io.github.flassuu.talex.ui.component.TalexPickerField
 import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.money.MoneyFormat
@@ -381,18 +383,20 @@ private fun ValuationDialog(
                     options = accounts,
                     onSelect = onAccountChange,
                 )
-                OutlinedTextField(
+                TalexTextField(
                     value = form.amount,
                     onValueChange = onAmountChange,
-                    label = { Text(stringResource(R.string.valuation_amount_label)) },
+                    label = stringResource(R.string.valuation_amount_label),
                     singleLine = true,
                     isError = form.error == AppError.AMOUNT_INVALID,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text(form.date.toString())
-                }
+                TalexPickerField(
+                    label = stringResource(R.string.entry_date_label),
+                    value = form.date.toString(),
+                    onClick = { showDatePicker = true },
+                )
                 form.error?.let { error ->
                     Text(
                         text = errorMessage(error),
@@ -451,29 +455,22 @@ private fun AccountField(
     onSelect: (String) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Column {
-        Text(text = label, style = MaterialTheme.typography.labelLarge)
-        Spacer(Modifier.height(4.dp))
-        Box {
-            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = selected?.let { it.name + " (" + it.currency.value + ")" }
-                        ?: label,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (options.isNotEmpty()) {
-                TalexMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    options.forEach { account ->
-                        DropdownMenuItem(
-                            text = { Text(account.name + " (" + account.currency.value + ")") },
-                            onClick = {
-                                onSelect(account.id)
-                                expanded = false
-                            },
-                        )
-                    }
+    Box {
+        TalexPickerField(
+            label = label,
+            value = selected?.let { it.name + " (" + it.currency.value + ")" } ?: label,
+            onClick = { expanded = true },
+        )
+        if (options.isNotEmpty()) {
+            TalexMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                options.forEach { account ->
+                    DropdownMenuItem(
+                        text = { Text(account.name + " (" + account.currency.value + ")") },
+                        onClick = {
+                            onSelect(account.id)
+                            expanded = false
+                        },
+                    )
                 }
             }
         }

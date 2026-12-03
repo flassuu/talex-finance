@@ -25,18 +25,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.rounded.Autorenew
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -50,6 +45,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -67,6 +64,17 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.ui.component.TalexMenu
+import io.github.flassuu.talex.ui.component.EntryTypeBar
+import io.github.flassuu.talex.ui.component.EntryTypeOption
+import io.github.flassuu.talex.ui.component.HeroAmountCard
+import io.github.flassuu.talex.ui.component.TalexTextField
+import io.github.flassuu.talex.ui.component.TalexPickerField
+import io.github.flassuu.talex.ui.component.TalexSegmentedPicker
+import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
+import io.github.flassuu.talex.ui.component.SegmentedSwitchItem
+import io.github.flassuu.talex.ui.component.TalexPickerSheet
+import io.github.flassuu.talex.ui.component.formatMoney
+import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.money.MoneyFormat
 import io.github.flassuu.talex.core.result.AppError
@@ -80,6 +88,7 @@ import io.github.flassuu.talex.domain.model.RecurringInput
 import io.github.flassuu.talex.domain.model.RecurringRule
 import io.github.flassuu.talex.domain.repository.AccountRepository
 import io.github.flassuu.talex.domain.repository.CategoryRepository
+import io.github.flassuu.talex.data.preferences.CategoryColorPreferences
 import io.github.flassuu.talex.domain.repository.RecurringRepository
 import io.github.flassuu.talex.ui.component.EmptyStateCard
 import io.github.flassuu.talex.ui.component.TalexScreen
@@ -112,6 +121,7 @@ class RecurringViewModel @Inject constructor(
     private val recurringRepository: RecurringRepository,
     accountRepository: AccountRepository,
     categoryRepository: CategoryRepository,
+    private val colorPreferences: CategoryColorPreferences,
 ) : ViewModel() {
 
     data class FormState(
@@ -141,6 +151,7 @@ class RecurringViewModel @Inject constructor(
         val activeCount: Int = 0,
         val activeExpenseTotals: List<Money> = emptyList(),
         val activeIncomeTotals: List<Money> = emptyList(),
+        val colors: Map<String, Long> = emptyMap(),
     )
 
     private val local = MutableStateFlow(Local())
@@ -149,8 +160,9 @@ class RecurringViewModel @Inject constructor(
         recurringRepository.observeRules(),
         accountRepository.observeAccounts(),
         categoryRepository.observeCategories(),
+        colorPreferences.colors,
         local,
-    ) { rules, accounts, categories, l ->
+    ) { rules, accounts, categories, overrides, l ->
         UiState(
             rules = rules,
             accounts = accounts.filter { !it.type.isValuationBased }.associateBy { it.id },
@@ -158,6 +170,9 @@ class RecurringViewModel @Inject constructor(
             form = l.form,
             message = l.message,
             activeCount = rules.count { it.active },
+            colors = categories.associate {
+                it.id to (overrides[it.id] ?: colorPreferences.defaultFor(it.id))
+            },
             activeExpenseTotals = rules
                 .filter { it.active && it.type == EntryType.EXPENSE }
                 .groupBy { it.amount.currency }
@@ -405,6 +420,7 @@ fun RecurringScreen(viewModel: RecurringViewModel = hiltViewModel()) {
             form = form,
             accounts = state.accounts.values.filter { !it.archived },
             categories = state.categories.values.filter { !it.archived },
+            colors = state.colors,
             onDismiss = viewModel::closeForm,
             onAccountChange = viewModel::onAccountChange,
             onTypeChange = viewModel::onTypeChange,
@@ -517,6 +533,7 @@ private fun RecurringDialog(
     form: RecurringViewModel.FormState,
     accounts: List<Account>,
     categories: List<Category>,
+    colors: Map<String, Long>,
     onDismiss: () -> Unit,
     onAccountChange: (String) -> Unit,
     onTypeChange: (EntryType) -> Unit,
@@ -529,9 +546,18 @@ private fun RecurringDialog(
     onConfirm: () -> Unit,
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
+    var showAccountPicker by remember { mutableStateOf(false) }
+    var showCategoryPicker by remember { mutableStateOf(false) }
     val selectedAccount = accounts.firstOrNull { it.id == form.accountId }
     val selectedCategory = categories.firstOrNull { it.id == form.categoryId }
     val kind = if (form.type == EntryType.INCOME) CategoryKind.INCOME else CategoryKind.EXPENSE
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val accentBase = if (form.type == EntryType.INCOME) {
+        if (isDark) Color(0xFF7BD88F) else Color(0xFF2E7D32)
+    } else {
+        if (isDark) Color(0xFFFF8A80) else Color(0xFFB71C1C)
+    }
+    val amountAccent = accentBase.copy(alpha = 0.22f) to accentBase
 
     TalexDialog(
         onDismissRequest = onDismiss,
@@ -547,76 +573,66 @@ private fun RecurringDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = form.type == EntryType.EXPENSE,
-                        onClick = { onTypeChange(EntryType.EXPENSE) },
-                        label = { Text(stringResource(R.string.entry_type_expense)) },
-                    )
-                    FilterChip(
-                        selected = form.type == EntryType.INCOME,
-                        onClick = { onTypeChange(EntryType.INCOME) },
-                        label = { Text(stringResource(R.string.entry_type_income)) },
-                    )
-                }
-                OutlinedTextField(
-                    value = form.amount,
-                    onValueChange = onAmountChange,
-                    label = { Text(stringResource(R.string.entry_amount_label)) },
-                    singleLine = true,
-                    isError = form.error == AppError.AMOUNT_INVALID,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
+                EntryTypeBar(
+                    options = listOf(
+                        EntryTypeOption(R.string.entry_type_expense, form.type == EntryType.EXPENSE) {
+                            onTypeChange(EntryType.EXPENSE)
+                        },
+                        EntryTypeOption(R.string.entry_type_income, form.type == EntryType.INCOME) {
+                            onTypeChange(EntryType.INCOME)
+                        },
+                    ),
                 )
-                SelectorField(
+                HeroAmountCard(
+                    value = form.amount,
+                    currency = selectedAccount?.currency ?: CurrencyCode.EUR,
+                    label = stringResource(R.string.entry_amount_label),
+                    onValueChange = onAmountChange,
+                    isError = form.error == AppError.AMOUNT_INVALID,
+                    accentContainer = amountAccent.first,
+                    accentContent = amountAccent.second,
+                )
+                TalexPickerField(
                     label = stringResource(R.string.entry_account_label),
                     value = selectedAccount?.let { it.name + " (" + it.currency.value + ")" }
                         ?: stringResource(R.string.entry_account_label),
-                    options = accounts.map { it.id to (it.name + " (" + it.currency.value + ")") },
-                    onSelect = { id -> id?.let(onAccountChange) },
+                    onClick = { showAccountPicker = true },
                 )
-                OutlinedTextField(
+                TalexTextField(
                     value = form.description,
                     onValueChange = onDescriptionChange,
-                    label = { Text(stringResource(R.string.entry_description_label)) },
+                    label = stringResource(R.string.entry_description_label),
                     singleLine = true,
                     isError = form.error == AppError.DESCRIPTION_REQUIRED,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                SelectorField(
+                TalexPickerField(
                     label = stringResource(R.string.entry_category_label),
                     value = selectedCategory?.let { categoryDisplayName(it) }
                         ?: stringResource(R.string.category_none),
-                    options = listOf<Pair<String?, String>>(null to stringResource(R.string.category_none)) +
-                        categories.filter { it.kind == kind }
-                            .map { it.id to categoryDisplayName(it) },
-                    onSelect = onCategoryChange,
+                    onClick = { showCategoryPicker = true },
                 )
-                Text(
-                    text = stringResource(R.string.recurring_frequency_label),
-                    style = MaterialTheme.typography.labelLarge,
+                TalexSegmentedPicker(
+                    options = Frequency.entries,
+                    selected = form.frequency,
+                    label = { frequencyLabel(it) },
+                    onSelect = onFrequencyChange,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Frequency.entries.forEach { frequency ->
-                        FilterChip(
-                            selected = form.frequency == frequency,
-                            onClick = { onFrequencyChange(frequency) },
-                            label = { Text(frequencyLabel(frequency)) },
-                        )
-                    }
-                }
                 SelectorField(
                     label = stringResource(R.string.recurring_anchor_label),
                     value = form.anchorDate.toString(),
                     options = emptyList(),
                     onClick = { showDatePicker = true },
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(R.string.recurring_active_label),
-                        modifier = Modifier.weight(1f),
+                TalexSegmentedGroup {
+                    SegmentedSwitchItem(
+                        title = stringResource(R.string.recurring_active_label),
+                        subtitle = null,
+                        checked = form.active,
+                        onCheckedChange = onActiveChange,
+                        index = 0,
+                        count = 1,
                     )
-                    Switch(checked = form.active, onCheckedChange = onActiveChange)
                 }
                 form.error?.let { error ->
                     Text(
@@ -666,6 +682,51 @@ private fun RecurringDialog(
             DatePicker(state = pickerState)
         }
     }
+
+    if (showAccountPicker) {
+        TalexPickerSheet(
+            title = stringResource(R.string.entry_account_label),
+            items = accounts,
+            isSelected = { it.id == form.accountId },
+            label = { it.name + " (" + it.currency.value + ")" },
+            trailingContent = { account ->
+                Text(
+                    text = formatMoney(account.balance),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            },
+            onSelect = {
+                onAccountChange(it.id)
+                showAccountPicker = false
+            },
+            onDismiss = { showAccountPicker = false },
+        )
+    }
+
+    if (showCategoryPicker) {
+        val items = listOf<Category?>(null) + categories.filter { it.kind == kind }
+        TalexPickerSheet(
+            title = stringResource(R.string.entry_category_label),
+            items = items,
+            isSelected = { (it?.id) == form.categoryId },
+            label = { category -> category?.let { categoryDisplayName(it) } ?: stringResource(R.string.category_none) },
+            leadingContent = { category ->
+                category?.let {
+                    Box(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(Color(colors[it.id] ?: 0xFFBDBDBD)),
+                    )
+                }
+            },
+            onSelect = {
+                onCategoryChange(it?.id)
+                showCategoryPicker = false
+            },
+            onDismiss = { showCategoryPicker = false },
+        )
+    }
 }
 
 @Composable
@@ -677,29 +738,24 @@ private fun SelectorField(
     onClick: (() -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Column {
-        Text(text = label, style = MaterialTheme.typography.labelLarge)
-        Spacer(Modifier.height(4.dp))
-        Box {
-            OutlinedButton(
-                onClick = {
-                    if (onClick != null) onClick() else expanded = true
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(text = value, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (options.isNotEmpty()) {
-                TalexMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    options.forEach { (id, labelText) ->
-                        DropdownMenuItem(
-                            text = { Text(labelText) },
-                            onClick = {
-                                onSelect(id)
-                                expanded = false
-                            },
-                        )
-                    }
+    Box {
+        TalexPickerField(
+            label = label,
+            value = value,
+            onClick = {
+                if (onClick != null) onClick() else expanded = true
+            },
+        )
+        if (options.isNotEmpty()) {
+            TalexMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                options.forEach { (id, labelText) ->
+                    DropdownMenuItem(
+                        text = { Text(labelText) },
+                        onClick = {
+                            onSelect(id)
+                            expanded = false
+                        },
+                    )
                 }
             }
         }

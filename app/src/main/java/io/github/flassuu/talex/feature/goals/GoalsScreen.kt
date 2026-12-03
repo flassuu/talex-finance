@@ -59,6 +59,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.ui.component.TalexMenu
+import io.github.flassuu.talex.ui.component.TalexMorphSurface
+import io.github.flassuu.talex.ui.component.TalexMoreMenuButton
+import io.github.flassuu.talex.ui.component.TalexTextField
+import io.github.flassuu.talex.ui.component.TalexPickerField
+import io.github.flassuu.talex.ui.component.HeroAmountCard
+import io.github.flassuu.talex.ui.component.TalexSegmentedPicker
 import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.money.MoneyFormat
@@ -269,13 +275,9 @@ private fun GoalCard(
         label = "goalProgress",
     )
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = segmentShape(index, count),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
+    TalexMorphSurface(index = index, count = count, onClick = onOpen) {
         Column(
-            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen).padding(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -283,17 +285,8 @@ private fun GoalCard(
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
-                Text(
-                    text = "${(fraction * 100).roundToInt()}%",
-                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(
-                        imageVector = Icons.Outlined.MoreVert,
-                        contentDescription = stringResource(R.string.more_actions),
-                    )
-                }
+                Box {
+                TalexMoreMenuButton(onClick = { menuOpen = true }, bleedRight = 18.dp)
                 TalexMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.edit_action)) },
@@ -310,6 +303,7 @@ private fun GoalCard(
                         },
                     )
                 }
+                }
             }
             Spacer(Modifier.height(10.dp))
             LinearProgressIndicator(
@@ -319,16 +313,32 @@ private fun GoalCard(
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             )
             Spacer(Modifier.height(10.dp))
-            Text(
-                text = stringResource(
-                    R.string.goal_progress,
-                    formatMoney(goal.currentAmount),
-                    formatMoney(goal.targetAmount),
-                ),
-                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                modifier = Modifier.amountSemantics(),
-            )
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(
+                        R.string.goal_progress,
+                        formatMoney(goal.currentAmount),
+                        formatMoney(goal.targetAmount),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                    modifier = Modifier.weight(1f).amountSemantics(),
+                )
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                ) {
+                    Text(
+                        text = "${(fraction * 100).roundToInt()}%",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+            }
             goal.targetDate?.let { date ->
+                Spacer(Modifier.height(4.dp))
                 Text(
                     text = stringResource(R.string.goal_target_date, date.toString()),
                     style = MaterialTheme.typography.bodySmall,
@@ -362,44 +372,34 @@ private fun GoalDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedTextField(
+                TalexTextField(
                     value = form.name,
                     onValueChange = onNameChange,
-                    label = { Text(stringResource(R.string.goal_name_label)) },
+                    label = stringResource(R.string.goal_name_label),
                     singleLine = true,
                     isError = form.error == AppError.NAME_REQUIRED || form.error == AppError.NAME_TOO_LONG,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                HeroAmountCard(
                     value = form.target,
+                    currency = form.currency,
+                    label = stringResource(R.string.goal_target_label),
                     onValueChange = onTargetChange,
-                    label = { Text(stringResource(R.string.goal_target_label)) },
-                    singleLine = true,
                     isError = form.error == AppError.AMOUNT_INVALID,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
                 )
-                Text(
-                    text = stringResource(R.string.goal_currency_label),
-                    style = MaterialTheme.typography.labelLarge,
+                TalexSegmentedPicker(
+                    options = CurrencyCode.common,
+                    selected = form.currency,
+                    label = { it.value },
+                    onSelect = { if (form.id == null) onCurrencyChange(it) },
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CurrencyCode.common.forEach { code ->
-                        FilterChip(
-                            selected = code == form.currency,
-                            onClick = { onCurrencyChange(code) },
-                            label = { Text(code.value) },
-                            enabled = form.id == null,
-                        )
-                    }
-                }
-                OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = form.targetDate?.let {
-                            stringResource(R.string.goal_target_date, it.toString())
-                        } ?: stringResource(R.string.goal_no_target_date),
-                    )
-                }
+                TalexPickerField(
+                    label = stringResource(R.string.goal_target_date_label),
+                    value = form.targetDate?.let {
+                        stringResource(R.string.goal_target_date, it.toString())
+                    } ?: stringResource(R.string.goal_no_target_date),
+                    onClick = { showDatePicker = true },
+                )
                 form.error?.let { error ->
                     Text(
                         text = errorMessage(error),

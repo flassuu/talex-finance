@@ -56,6 +56,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.ui.component.TalexDialog
+import io.github.flassuu.talex.ui.component.TalexTextField
+import io.github.flassuu.talex.ui.component.TalexPickerField
 import io.github.flassuu.talex.core.money.MoneyFormat
 import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
@@ -360,10 +362,10 @@ private fun ContributionDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedTextField(
+                TalexTextField(
                     value = form.amount,
                     onValueChange = onAmountChange,
-                    label = { Text(stringResource(R.string.contribution_amount_label)) },
+                    label = stringResource(R.string.contribution_amount_label),
                     singleLine = true,
                     isError = form.error == AppError.AMOUNT_INVALID,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -374,13 +376,15 @@ private fun ContributionDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text(form.date.toString())
-                }
-                OutlinedTextField(
+                TalexPickerField(
+                    label = stringResource(R.string.entry_date_label),
+                    value = form.date.toString(),
+                    onClick = { showDatePicker = true },
+                )
+                TalexTextField(
                     value = form.note,
                     onValueChange = onNoteChange,
-                    label = { Text(stringResource(R.string.contribution_note_label)) },
+                    label = stringResource(R.string.contribution_note_label),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )

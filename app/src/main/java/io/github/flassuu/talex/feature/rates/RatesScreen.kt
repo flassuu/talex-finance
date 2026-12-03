@@ -1,9 +1,8 @@
 package io.github.flassuu.talex.feature.rates
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,28 +14,29 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.component.showTalexSnackbar
+import io.github.flassuu.talex.ui.component.TalexSnackbarHost
 import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.domain.model.RateRefreshSchedule
@@ -53,8 +55,11 @@ import io.github.flassuu.talex.ui.component.CurrencySelector
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.errorMessage
+import io.github.flassuu.talex.ui.component.TalexMenu
+import io.github.flassuu.talex.ui.component.TalexPickerField
+import io.github.flassuu.talex.ui.component.TalexSettingCard
+import io.github.flassuu.talex.ui.component.TalexTextField
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RatesScreen(viewModel: RatesViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -65,14 +70,14 @@ fun RatesScreen(viewModel: RatesViewModel = hiltViewModel()) {
     }
     LaunchedEffect(state.message?.id) {
         messageText?.let {
-            hostState.showSnackbar(it)
+            hostState.showTalexSnackbar(it)
             viewModel.clearMessage()
         }
     }
 
     TalexScreen(
         title = stringResource(R.string.rates_title),
-        snackbarHost = { SnackbarHost(hostState) },
+        snackbarHost = { TalexSnackbarHost(hostState) },
         actions = {
             IconButton(onClick = viewModel::openAdd, enabled = !state.busy) {
                 Icon(
@@ -206,7 +211,6 @@ fun RatesScreen(viewModel: RatesViewModel = hiltViewModel()) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SyncCard(
     state: RatesViewModel.UiState,
@@ -214,66 +218,67 @@ private fun SyncCard(
     onCustomDays: (String) -> Unit,
     onPrecision: (String) -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.rates_sync_title),
-                style = MaterialTheme.typography.titleMedium,
+    var scheduleOpen by remember { mutableStateOf(false) }
+    TalexSettingCard {
+        Text(
+            text = stringResource(R.string.rates_sync_title),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Text(
+            text = stringResource(R.string.rates_sync_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Box {
+            TalexPickerField(
+                label = stringResource(R.string.rates_schedule_label),
+                value = scheduleLabel(state.sync.schedule),
+                onClick = { scheduleOpen = true },
             )
-            Text(
-                text = stringResource(R.string.rates_sync_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = stringResource(R.string.rates_schedule_label),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TalexMenu(expanded = scheduleOpen, onDismissRequest = { scheduleOpen = false }) {
                 RateRefreshSchedule.entries.forEach { schedule ->
-                    FilterChip(
-                        selected = state.sync.schedule == schedule,
-                        onClick = { onSchedule(schedule) },
-                        label = { Text(scheduleLabel(schedule)) },
+                    DropdownMenuItem(
+                        text = { Text(scheduleLabel(schedule)) },
+                        onClick = {
+                            onSchedule(schedule)
+                            scheduleOpen = false
+                        },
                     )
                 }
             }
-            if (state.sync.schedule == RateRefreshSchedule.CUSTOM) {
-                OutlinedTextField(
-                    value = state.customDaysInput,
-                    onValueChange = onCustomDays,
-                    label = { Text(stringResource(R.string.rates_custom_days_label)) },
-                    singleLine = true,
-                    isError = state.customDaysInvalid,
-                    supportingText = {
-                        if (state.customDaysInvalid) {
-                            Text(stringResource(R.string.rates_custom_days_invalid))
-                        }
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            Text(
-                text = stringResource(R.string.rates_precision_label),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            OutlinedTextField(
-                value = state.precisionInput,
-                onValueChange = onPrecision,
-                label = { Text(stringResource(R.string.rates_precision_label)) },
+        }
+        if (state.sync.schedule == RateRefreshSchedule.CUSTOM) {
+            TalexTextField(
+                value = state.customDaysInput,
+                onValueChange = onCustomDays,
+                label = stringResource(R.string.rates_custom_days_label),
                 singleLine = true,
-                isError = state.precisionInvalid,
-                supportingText = {
-                    if (state.precisionInvalid) {
-                        Text(stringResource(R.string.rates_precision_invalid))
-                    }
-                },
+                isError = state.customDaysInvalid,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(),
+            )
+            if (state.customDaysInvalid) {
+                Text(
+                    text = stringResource(R.string.rates_custom_days_invalid),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+        TalexTextField(
+            value = state.precisionInput,
+            onValueChange = onPrecision,
+            label = stringResource(R.string.rates_precision_label),
+            singleLine = true,
+            isError = state.precisionInvalid,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (state.precisionInvalid) {
+            Text(
+                text = stringResource(R.string.rates_precision_invalid),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
             )
         }
     }
@@ -288,7 +293,11 @@ private fun RateRow(
     onEdit: () -> Unit,
     onHistory: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -348,7 +357,11 @@ private fun RateFormDialog(
         title = { Text(stringResource(R.string.rates_add_action)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.rates_form_hint, base.value))
+                Text(
+                    text = stringResource(R.string.rates_form_hint, base.value),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -379,18 +392,19 @@ private fun RateFormDialog(
                         }
                     }
                 }
-                OutlinedTextField(
+                TalexTextField(
                     value = form.rate,
                     onValueChange = onRateChange,
-                    label = { Text(stringResource(R.string.rates_rate_label, base.value)) },
+                    label = stringResource(R.string.rates_rate_label, base.value),
                     singleLine = true,
                     isError = form.error != null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                TalexTextField(
                     value = form.date,
                     onValueChange = onDateChange,
-                    label = { Text(stringResource(R.string.rates_date_label)) },
+                    label = stringResource(R.string.rates_date_label),
                     singleLine = true,
                     isError = form.error != null,
                     modifier = Modifier.fillMaxWidth(),

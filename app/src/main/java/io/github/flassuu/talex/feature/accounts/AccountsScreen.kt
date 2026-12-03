@@ -67,6 +67,11 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.ui.component.TalexMenu
+import io.github.flassuu.talex.ui.component.TalexTextField
+import io.github.flassuu.talex.ui.component.TalexPickerField
+import io.github.flassuu.talex.ui.component.TalexMorphSurface
+import io.github.flassuu.talex.ui.component.HeroAmountCard
+import io.github.flassuu.talex.ui.component.CurrencySelector
 import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.money.MoneyFormat
@@ -353,15 +358,15 @@ private fun AccountRow(
         AccountType.ASSET -> Icons.Rounded.Category
         AccountType.OTHER -> Icons.Rounded.MoreHoriz
     }
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = segmentShape(index, count),
+    TalexMorphSurface(
+        index = index,
+        count = count,
         color = scheme.surfaceContainer,
+        onClick = onClick,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(role = Role.Button, onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -426,34 +431,32 @@ private fun CreateAccountDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedTextField(
+                HeroAmountCard(
+                    value = form.startingBalance,
+                    currency = form.currency,
+                    label = stringResource(
+                        if (form.type.isValuationBased) {
+                            R.string.account_current_value_label
+                        } else {
+                            R.string.account_starting_balance_label
+                        },
+                    ),
+                    onValueChange = onStartingBalanceChange,
+                    isError = form.error == AppError.AMOUNT_INVALID,
+                )
+                TalexTextField(
                     value = form.name,
                     onValueChange = onNameChange,
-                    label = { Text(stringResource(R.string.account_name_label)) },
+                    label = stringResource(R.string.account_name_label),
                     singleLine = true,
                     isError = form.error == AppError.NAME_REQUIRED || form.error == AppError.NAME_TOO_LONG,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 AccountTypeSelector(selected = form.type, onSelect = onTypeChange)
-                CurrencySelector(selected = form.currency, onSelect = onCurrencyChange)
-                OutlinedTextField(
-                    value = form.startingBalance,
-                    onValueChange = onStartingBalanceChange,
-                    label = {
-                        Text(
-                            stringResource(
-                                if (form.type.isValuationBased) {
-                                    R.string.account_current_value_label
-                                } else {
-                                    R.string.account_starting_balance_label
-                                },
-                            ),
-                        )
-                    },
-                    singleLine = true,
-                    isError = form.error == AppError.AMOUNT_INVALID,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
+                CurrencySelector(
+                    selected = form.currency,
+                    onSelect = onCurrencyChange,
+                    label = stringResource(R.string.account_currency_label),
                 )
                 form.error?.let { error ->
                     Text(
@@ -481,11 +484,11 @@ private fun CreateAccountDialog(
 private fun AccountTypeSelector(selected: AccountType, onSelect: (AccountType) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = stringResource(R.string.account_type_label) + ": " + accountTypeLabel(selected),
-            )
-        }
+        TalexPickerField(
+            label = stringResource(R.string.account_type_label),
+            value = accountTypeLabel(selected),
+            onClick = { expanded = true },
+        )
         TalexMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             AccountType.entries.forEach { type ->
                 DropdownMenuItem(
@@ -494,29 +497,6 @@ private fun AccountTypeSelector(selected: AccountType, onSelect: (AccountType) -
                         onSelect(type)
                         expanded = false
                     },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CurrencySelector(selected: CurrencyCode, onSelect: (CurrencyCode) -> Unit) {
-    Column {
-        Text(
-            text = stringResource(R.string.account_currency_label),
-            style = MaterialTheme.typography.labelLarge,
-        )
-        Spacer(Modifier.height(4.dp))
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            CurrencyCode.common.forEach { code ->
-                FilterChip(
-                    selected = code == selected,
-                    onClick = { onSelect(code) },
-                    label = { Text(code.value) },
                 )
             }
         }

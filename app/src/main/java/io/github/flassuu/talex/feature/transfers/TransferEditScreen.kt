@@ -62,6 +62,7 @@ import io.github.flassuu.talex.domain.usecase.SaveTransferInput
 import io.github.flassuu.talex.domain.usecase.SaveTransferUseCase
 import io.github.flassuu.talex.ui.component.AmountField
 import io.github.flassuu.talex.ui.component.DockClearance
+import io.github.flassuu.talex.ui.component.TalexTextField
 import io.github.flassuu.talex.ui.component.HeroAmountCard
 import io.github.flassuu.talex.ui.component.TalexPickerField
 import io.github.flassuu.talex.ui.component.TalexPickerSheet
@@ -432,10 +433,10 @@ fun TransferEditScreen(
                 value = form.date.toString(),
                 onClick = { showDatePicker = true },
             )
-            OutlinedTextField(
+            TalexTextField(
                 value = form.description,
                 onValueChange = viewModel::onDescriptionChange,
-                label = { Text(stringResource(R.string.transfer_description_label)) },
+                label = stringResource(R.string.transfer_description_label),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )

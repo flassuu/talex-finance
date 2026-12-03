@@ -36,7 +36,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.component.showTalexSnackbar
+import io.github.flassuu.talex.ui.component.TalexSnackbarHost
 import io.github.flassuu.talex.ui.component.TalexDialog
+import io.github.flassuu.talex.ui.component.TalexTextField
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.errorMessage
@@ -50,7 +53,7 @@ fun TagsScreen(viewModel: TagsViewModel = hiltViewModel()) {
     }
     LaunchedEffect(state.message?.id) {
         messageText?.let {
-            hostState.showSnackbar(it)
+            hostState.showTalexSnackbar(it)
             viewModel.clearMessage()
         }
     }
@@ -65,7 +68,7 @@ fun TagsScreen(viewModel: TagsViewModel = hiltViewModel()) {
                 )
             }
         },
-        snackbarHost = { SnackbarHost(hostState) },
+        snackbarHost = { TalexSnackbarHost(hostState) },
     ) { padding ->
         if (state.tags.isEmpty()) {
             Column(
@@ -163,10 +166,10 @@ private fun CreateTagDialog(
         title = { Text(stringResource(R.string.add_tag_action)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
+                TalexTextField(
                     value = state.name,
                     onValueChange = onNameChange,
-                    label = { Text(stringResource(R.string.tag_name_label)) },
+                    label = stringResource(R.string.tag_name_label),
                     singleLine = true,
                     isError = state.error != null,
                     modifier = Modifier.fillMaxWidth(),
@@ -203,10 +206,10 @@ private fun RenameTagDialog(
         title = { Text(stringResource(R.string.tag_rename)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
+                TalexTextField(
                     value = state.name,
                     onValueChange = onNameChange,
-                    label = { Text(stringResource(R.string.tag_name_label)) },
+                    label = stringResource(R.string.tag_name_label),
                     singleLine = true,
                     isError = state.error != null,
                     modifier = Modifier.fillMaxWidth(),

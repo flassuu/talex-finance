@@ -5,6 +5,7 @@ import androidx.compose.ui.unit.sp
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -61,6 +63,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.ui.component.TalexMenu
+import io.github.flassuu.talex.ui.component.TalexTextField
+import io.github.flassuu.talex.ui.component.TalexSegmentedPicker
 import io.github.flassuu.talex.core.money.MoneyFormat
 import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
@@ -324,6 +328,7 @@ fun AccountDetailScreen(
                         contentDescription = stringResource(R.string.edit_action),
                     )
                 }
+                Box {
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(
                         imageVector = Icons.Outlined.MoreVert,
@@ -369,6 +374,7 @@ fun AccountDetailScreen(
                         },
                     )
                 }
+            }
             }
         },
     ) { padding ->
@@ -540,10 +546,10 @@ fun AccountDetailScreen(
             title = { Text(stringResource(R.string.adjust_balance)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
+                    TalexTextField(
                         value = state.adjustText,
                         onValueChange = viewModel::onAdjustChange,
-                        label = { Text(stringResource(R.string.new_balance_label)) },
+                        label = stringResource(R.string.new_balance_label),
                         singleLine = true,
                         isError = state.adjustError == AppError.AMOUNT_INVALID,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -669,14 +675,16 @@ private fun EditAccountDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.edit_account)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TalexTextField(
                     value = form.name,
                     onValueChange = onNameChange,
-                    label = { Text(stringResource(R.string.account_name_label)) },
+                    label = stringResource(R.string.account_name_label),
                     singleLine = true,
                     isError = form.error == AppError.NAME_REQUIRED || form.error == AppError.NAME_TOO_LONG,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 AccountTypeSelector(selected = form.type, onSelect = onTypeChange)
@@ -689,32 +697,26 @@ private fun EditAccountDialog(
                         text = stringResource(R.string.account_role_label),
                         style = MaterialTheme.typography.labelMedium,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CapitalRole.entries.forEach { role ->
-                            FilterChip(
-                                selected = form.role == role,
-                                onClick = { onRoleChange(role) },
-                                label = { Text(capitalRoleLabel(role)) },
-                            )
-                        }
-                    }
+                    TalexSegmentedPicker(
+                        options = CapitalRole.entries.map { it as CapitalRole? },
+                        selected = form.role,
+                        label = { role -> role?.let { capitalRoleLabel(it) } ?: "" },
+                        onSelect = { role -> role?.let(onRoleChange) },
+                    )
                     Text(
                         text = stringResource(R.string.account_risk_label),
                         style = MaterialTheme.typography.labelMedium,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        RiskTier.entries.forEach { risk ->
-                            FilterChip(
-                                selected = form.risk == risk,
-                                onClick = { onRiskChange(risk) },
-                                label = { Text(riskTierLabel(risk)) },
-                            )
-                        }
-                    }
-                    OutlinedTextField(
+                    TalexSegmentedPicker(
+                        options = RiskTier.entries,
+                        selected = form.risk,
+                        label = { riskTierLabel(it) },
+                        onSelect = onRiskChange,
+                    )
+                    TalexTextField(
                         value = form.referenceCashFlow,
                         onValueChange = onReferenceCashFlowChange,
-                        label = { Text(stringResource(R.string.reference_cash_flow_label)) },
+                        label = stringResource(R.string.reference_cash_flow_label),
                         singleLine = true,
                         isError = form.error == AppError.AMOUNT_INVALID,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
