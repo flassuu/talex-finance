@@ -3,43 +3,39 @@ package io.github.flassuu.talex.feature.accounts
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.sp
 
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.TrendingUp
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Unarchive
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,9 +46,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -62,35 +60,44 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.ui.component.TalexDialog
-import io.github.flassuu.talex.ui.component.TalexMenu
 import io.github.flassuu.talex.ui.component.TalexTextField
 import io.github.flassuu.talex.ui.component.TalexSegmentedPicker
 import io.github.flassuu.talex.core.money.MoneyFormat
 import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
 import io.github.flassuu.talex.core.undo.UndoBus
+import io.github.flassuu.talex.data.preferences.CategoryColorPreferences
 import io.github.flassuu.talex.domain.model.Account
 import io.github.flassuu.talex.domain.model.AccountType
 import io.github.flassuu.talex.domain.model.CapitalRole
+import io.github.flassuu.talex.domain.model.Category
 import io.github.flassuu.talex.domain.model.Entry
-import io.github.flassuu.talex.domain.model.EntryType
 import io.github.flassuu.talex.domain.model.RiskTier
 import io.github.flassuu.talex.domain.model.Valuation
 import io.github.flassuu.talex.domain.repository.AccountRepository
+import io.github.flassuu.talex.domain.repository.CategoryRepository
 import io.github.flassuu.talex.domain.repository.EntryRepository
 import io.github.flassuu.talex.domain.repository.ValuationRepository
 import io.github.flassuu.talex.domain.usecase.UpdateAccountInput
 import io.github.flassuu.talex.domain.usecase.UpdateAccountUseCase
 import io.github.flassuu.talex.ui.component.AccountTypeSelector
-import io.github.flassuu.talex.ui.component.dockContentPadding
-import io.github.flassuu.talex.ui.component.TalexScreen
+import io.github.flassuu.talex.ui.component.EmptyStateCard
+import io.github.flassuu.talex.ui.component.TalexActionsCapsule
+import io.github.flassuu.talex.ui.component.TalexCapsuleAction
+import io.github.flassuu.talex.ui.component.TalexDayHeader
+import io.github.flassuu.talex.ui.component.TalexLargeTopBar
+import io.github.flassuu.talex.ui.component.TalexMorphSurface
+import io.github.flassuu.talex.ui.component.TalexTransactionRow
 import io.github.flassuu.talex.ui.component.accountTypeLabel
-import io.github.flassuu.talex.ui.component.capitalRoleLabel
-import io.github.flassuu.talex.ui.component.entryTypeLabel
-import io.github.flassuu.talex.ui.component.errorMessage
 import io.github.flassuu.talex.ui.component.amountSemantics
+import io.github.flassuu.talex.ui.component.capitalRoleLabel
+import io.github.flassuu.talex.ui.component.dockContentPadding
+import io.github.flassuu.talex.ui.component.entryCategoryColor
+import io.github.flassuu.talex.ui.component.errorMessage
 import io.github.flassuu.talex.ui.component.formatMoney
 import io.github.flassuu.talex.ui.component.riskTierLabel
+import io.github.flassuu.talex.ui.component.transactionClick
+import io.github.flassuu.talex.feature.entries.dayNet
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -108,6 +115,8 @@ class AccountDetailViewModel @Inject constructor(
     private val accountRepository: AccountRepository,
     private val entryRepository: EntryRepository,
     private val valuationRepository: ValuationRepository,
+    private val categoryRepository: CategoryRepository,
+    colorPreferences: CategoryColorPreferences,
     private val updateAccountUseCase: UpdateAccountUseCase,
     private val undoBus: UndoBus,
 ) : ViewModel() {
@@ -138,6 +147,8 @@ class AccountDetailViewModel @Inject constructor(
         val account: Account? = null,
         val entries: List<Entry> = emptyList(),
         val valuations: List<Valuation> = emptyList(),
+        val categories: Map<String, Category> = emptyMap(),
+        val colors: Map<String, Long> = emptyMap(),
         val editing: Boolean = false,
         val form: FormState = FormState(),
         val message: AppError? = null,
@@ -150,16 +161,32 @@ class AccountDetailViewModel @Inject constructor(
 
     private val local = MutableStateFlow(LocalState())
 
-    val uiState: StateFlow<UiState> = combine(
+    private val accountData = combine(
         accountRepository.observeAccount(accountId),
         entryRepository.observeForAccount(accountId),
         valuationRepository.observeForAccount(accountId),
+    ) { account, entries, valuations -> Triple(account, entries, valuations) }
+
+    private val rowData = combine(
+        categoryRepository.observeCategories(),
+        colorPreferences.colors,
+    ) { categories, overrides ->
+        categories.associateBy { it.id } to categories.associate {
+            it.id to (overrides[it.id] ?: colorPreferences.defaultFor(it.id))
+        }
+    }
+
+    val uiState: StateFlow<UiState> = combine(
+        accountData,
+        rowData,
         local,
-    ) { account, entries, valuations, l ->
+    ) { (account, entries, valuations), (categories, colors), l ->
         UiState(
             account = account,
             entries = entries,
             valuations = valuations,
+            categories = categories,
+            colors = colors,
             editing = l.editing,
             form = l.form,
             message = l.message,
@@ -305,94 +332,92 @@ class AccountDetailViewModel @Inject constructor(
 @Composable
 fun AccountDetailScreen(
     onBack: () -> Unit,
+    onOpenEntry: (String) -> Unit,
+    onOpenTransfer: (String) -> Unit,
     viewModel: AccountDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showDeleteConfirm by remember { mutableStateOf(false) }
-    var menuOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.deleted) {
         if (state.deleted) onBack()
     }
 
     val account = state.account
-    TalexScreen(
-        title = account?.name ?: stringResource(R.string.account_title),
-        navigationIcon = {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = stringResource(R.string.back_action),
-                )
-            }
-        },
-        actions = {
-            if (account != null) {
-                IconButton(onClick = viewModel::startEdit) {
-                    Icon(
-                        imageVector = Icons.Outlined.Edit,
-                        contentDescription = stringResource(R.string.edit_action),
-                    )
-                }
-                Box {
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(
-                        imageVector = Icons.Outlined.MoreVert,
-                        contentDescription = stringResource(R.string.more_actions),
-                    )
-                }
-                TalexMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                stringResource(
-                                    if (account.archived) R.string.unarchive_account else R.string.archive_account,
-                                ),
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = if (account.archived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
-                                contentDescription = null,
-                            )
-                        },
-                        onClick = {
-                            menuOpen = false
-                            viewModel.setArchived(!account.archived)
-                        },
-                    )
-                    if (!account.type.isValuationBased) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.adjust_balance)) },
-                            leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
-                            onClick = {
-                                menuOpen = false
-                                viewModel.openAdjust()
+    Scaffold(
+        topBar = {
+            TalexLargeTopBar(
+                title = account?.name ?: stringResource(R.string.account_title),
+                subtitle = account?.let { current ->
+                    buildString {
+                        append(accountTypeLabel(current.type))
+                        append(" · ").append(current.currency.value)
+                        if (current.archived) {
+                            append(" · ").append(stringResource(R.string.account_archived_label))
+                        }
+                    }
+                },
+                onBack = onBack,
+                actions = {
+                    if (account != null) {
+                        TalexActionsCapsule(
+                            actions = buildList {
+                                add(
+                                    TalexCapsuleAction(
+                                        icon = Icons.Outlined.Edit,
+                                        contentDescription = stringResource(R.string.edit_action),
+                                        onClick = viewModel::startEdit,
+                                    ),
+                                )
+                                if (!account.type.isValuationBased) {
+                                    add(
+                                        TalexCapsuleAction(
+                                            icon = Icons.Outlined.Tune,
+                                            contentDescription = stringResource(R.string.adjust_balance),
+                                            onClick = viewModel::openAdjust,
+                                        ),
+                                    )
+                                }
+                                add(
+                                    TalexCapsuleAction(
+                                        icon = if (account.archived) {
+                                            Icons.Outlined.Unarchive
+                                        } else {
+                                            Icons.Outlined.Archive
+                                        },
+                                        contentDescription = stringResource(
+                                            if (account.archived) {
+                                                R.string.unarchive_account
+                                            } else {
+                                                R.string.archive_account
+                                            },
+                                        ),
+                                        onClick = { viewModel.setArchived(!account.archived) },
+                                    ),
+                                )
+                                add(
+                                    TalexCapsuleAction(
+                                        icon = Icons.Outlined.Delete,
+                                        contentDescription = stringResource(R.string.delete_account),
+                                        onClick = { showDeleteConfirm = true },
+                                    ),
+                                )
                             },
                         )
                     }
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.delete_account)) },
-                        leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
-                        onClick = {
-                            menuOpen = false
-                            showDeleteConfirm = true
-                        },
-                    )
-                }
-            }
-            }
+                },
+            )
         },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
         if (account == null) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(padding).padding(32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+            Box(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(stringResource(R.string.account_not_found), style = MaterialTheme.typography.bodyLarge)
+                CircularProgressIndicator()
             }
-            return@TalexScreen
+            return@Scaffold
         }
 
         LazyColumn(
@@ -400,78 +425,7 @@ fun AccountDetailScreen(
             contentPadding = dockContentPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
-                        Text(
-                            text = stringResource(R.string.balance_label),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = formatMoney(account.balance),
-                            style = MaterialTheme.typography.displaySmall,
-                            color = if (account.balance.isNegative) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                            maxLines = 1,
-                            modifier = Modifier.amountSemantics(),
-                            autoSize = TextAutoSize.StepBased(
-                                minFontSize = 22.sp,
-                                maxFontSize = 36.sp,
-                                stepSize = 1.sp,
-                            ),
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = accountTypeLabel(account.type) + " · " + account.currency.value +
-                                if (account.archived) " · " + stringResource(R.string.account_archived_label) else "",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            FilledTonalButton(
-                                onClick = viewModel::startEdit,
-                                shape = CircleShape,
-                                contentPadding = PaddingValues(horizontal = 16.dp),
-                            ) {
-                                Text(stringResource(R.string.edit_action))
-                            }
-                            if (!account.type.isValuationBased) {
-                                OutlinedButton(
-                                    onClick = viewModel::openAdjust,
-                                    shape = CircleShape,
-                                    contentPadding = PaddingValues(horizontal = 16.dp),
-                                ) {
-                                    Text(stringResource(R.string.adjust_balance))
-                                }
-                            }
-                            OutlinedButton(
-                                onClick = { viewModel.setArchived(!account.archived) },
-                                shape = CircleShape,
-                                contentPadding = PaddingValues(horizontal = 16.dp),
-                            ) {
-                                Text(
-                                    stringResource(
-                                        if (account.archived) R.string.unarchive_account else R.string.archive_account,
-                                    ),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            item { AccountBalanceHero(account) }
 
             state.message?.let { error ->
                 item {
@@ -485,47 +439,55 @@ fun AccountDetailScreen(
             }
 
             if (account.type.isValuationBased) {
-                item {
-                    Text(
-                        text = stringResource(R.string.valuations_title),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
+                item { SectionTitle(stringResource(R.string.valuations_title)) }
                 if (state.valuations.isEmpty()) {
                     item {
-                        Text(
-                            text = stringResource(R.string.valuations_empty),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                        EmptyStateCard(
+                            icon = Icons.Outlined.TrendingUp,
+                            title = stringResource(R.string.valuations_title),
+                            message = stringResource(R.string.valuations_empty),
                         )
                     }
                 } else {
-                    items(state.valuations, key = { it.id }) { valuation ->
-                        ValuationRow(valuation = valuation)
+                    itemsIndexed(state.valuations, key = { _, valuation -> valuation.id }) { index, valuation ->
+                        ValuationRow(
+                            valuation = valuation,
+                            index = index,
+                            count = state.valuations.size,
+                            modifier = Modifier.padding(top = if (index == 0) 0.dp else 2.dp),
+                        )
                     }
                 }
             } else {
-                item {
-                    Text(
-                        text = stringResource(R.string.transactions_title),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
+                item { SectionTitle(stringResource(R.string.transactions_title)) }
                 if (state.entries.isEmpty()) {
                     item {
-                        Text(
-                            text = stringResource(R.string.account_no_entries),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                        EmptyStateCard(
+                            icon = Icons.Rounded.ReceiptLong,
+                            title = stringResource(R.string.transactions_title),
+                            message = stringResource(R.string.account_no_entries),
                         )
                     }
                 } else {
-                    items(state.entries, key = { it.id }) { entry ->
-                        EntryRow(entry = entry)
+                    val groups = state.entries.groupBy { it.date }
+                    groups.keys.sortedDescending().forEach { day ->
+                        val dayEntries = groups.getValue(day)
+                        item(key = "day-$day") {
+                            TalexDayHeader(day = day, net = dayNet(dayEntries))
+                        }
+                        itemsIndexed(dayEntries, key = { _, entry -> entry.id }) { index, entry ->
+                            TalexTransactionRow(
+                                entry = entry,
+                                accountName = null,
+                                category = entry.categoryId?.let { state.categories[it] },
+                                categoryColor = entryCategoryColor(entry, state.colors),
+                                onClick = transactionClick(entry, onOpenEntry, onOpenTransfer),
+                                index = index,
+                                count = dayEntries.size,
+                                modifier = Modifier.padding(top = if (index == 0) 0.dp else 2.dp),
+                            )
+                        }
+                        item(key = "gap-$day") { Spacer(Modifier.height(10.dp)) }
                     }
                 }
             }
@@ -608,59 +570,153 @@ fun AccountDetailScreen(
 }
 
 @Composable
-private fun ValuationRow(valuation: Valuation) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+private fun AccountBalanceHero(account: Account) {
+    val scheme = MaterialTheme.colorScheme
+    val valuation = account.type.isValuationBased
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        scheme.primaryContainer.copy(alpha = 0.42f),
+                        scheme.surfaceContainerLow,
+                    ),
+                ),
+            )
+            .border(1.dp, scheme.outlineVariant, RoundedCornerShape(28.dp))
+            .padding(20.dp),
+    ) {
+        Text(
+            text = stringResource(
+                if (valuation) R.string.account_current_value_label else R.string.balance_label,
+            ),
+            style = MaterialTheme.typography.titleMedium,
+            color = scheme.onSurfaceVariant,
+        )
+        Text(
+            text = formatMoney(account.balance),
+            style = MaterialTheme.typography.displayMedium,
+            color = if (account.balance.isNegative) scheme.error else scheme.onSurface,
+            maxLines = 1,
+            modifier = Modifier.amountSemantics(),
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = 24.sp,
+                maxFontSize = 44.sp,
+                stepSize = 1.sp,
+            ),
+        )
         Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(top = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = formatMoney(valuation.amount),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    text = valuation.date.toString(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            HeroChip(
+                text = accountTypeLabel(account.type),
+                container = scheme.secondaryContainer,
+                content = scheme.onSecondaryContainer,
+            )
+            HeroChip(
+                text = account.currency.value,
+                container = scheme.surfaceContainerHigh,
+                content = scheme.onSurface,
+            )
+            if (account.archived) {
+                HeroChip(
+                    text = stringResource(R.string.account_archived_label),
+                    container = scheme.errorContainer,
+                    content = scheme.onErrorContainer,
                 )
             }
+        }
+        if (valuation) {
+            account.role?.let { role ->
+                Text(
+                    text = capitalRoleLabel(role) + " · " + riskTierLabel(account.risk),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
+            } ?: Text(
+                text = riskTierLabel(account.risk),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 10.dp),
+            )
         }
     }
 }
 
 @Composable
-private fun EntryRow(entry: Entry) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+private fun HeroChip(text: String, container: Color, content: Color) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = content,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(container)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleLarge,
+        modifier = Modifier.padding(top = 4.dp),
+    )
+}
+
+@Composable
+private fun ValuationRow(
+    valuation: Valuation,
+    index: Int,
+    count: Int,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    TalexMorphSurface(
+        index = index,
+        count = count,
+        modifier = modifier,
+        color = scheme.surfaceContainer,
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = when (entry.type) {
-                        EntryType.OPENING -> stringResource(R.string.entry_opening_description)
-                        EntryType.ADJUSTMENT -> stringResource(R.string.entry_adjustment_description)
-                        else -> entry.description.ifBlank { stringResource(R.string.no_description) }
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                Text(
-                    text = entry.date.toString() + " · " + entryTypeLabel(entry.type),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(scheme.tertiaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.TrendingUp,
+                    contentDescription = null,
+                    tint = scheme.onTertiaryContainer,
+                    modifier = Modifier.size(20.dp),
                 )
             }
-            Text(
-                text = formatMoney(entry.amount),
-                style = MaterialTheme.typography.titleMedium,
-                color = when {
-                    entry.type == EntryType.INCOME -> MaterialTheme.colorScheme.primary
-                    entry.type == EntryType.EXPENSE -> MaterialTheme.colorScheme.error
-                    entry.amount.isNegative -> MaterialTheme.colorScheme.error
-                    else -> MaterialTheme.colorScheme.onSurface
-                },
-            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = formatMoney(valuation.amount),
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                    modifier = Modifier.amountSemantics(),
+                )
+                Text(
+                    text = valuation.date.toString(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

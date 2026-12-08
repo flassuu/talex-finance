@@ -1,20 +1,12 @@
 package io.github.flassuu.talex.feature.entries
 
 import androidx.compose.foundation.clickable
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -41,7 +32,6 @@ import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Undo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -120,12 +110,12 @@ import io.github.flassuu.talex.ui.component.EntryTypeOption
 import io.github.flassuu.talex.ui.component.HeroAmountCard
 import io.github.flassuu.talex.ui.component.LocalCalculatorController
 import io.github.flassuu.talex.ui.component.LocalEntrySaveController
+import io.github.flassuu.talex.ui.component.TalexActionsCapsule
+import io.github.flassuu.talex.ui.component.TalexCapsuleAction
 import io.github.flassuu.talex.ui.component.TalexPickerField
 import io.github.flassuu.talex.ui.component.TalexPickerSheet
 import io.github.flassuu.talex.ui.component.TalexTextField
 import io.github.flassuu.talex.ui.component.TonalAmountField
-import io.github.flassuu.talex.ui.haptics.Feel
-import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
 import io.github.flassuu.talex.ui.component.DockClearance
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.categoryDisplayName
@@ -647,101 +637,13 @@ class EntryEditViewModel @Inject constructor(
  * into a tonal capsule (save, refund, delete) on tap. They fold back on their
  * own after five quiet seconds, so the bar never stays busy.
  */
-@Composable
-private fun EntryActionsCapsule(
-    canSave: Boolean,
-    canRefund: Boolean,
-    canDelete: Boolean,
-    onSave: () -> Unit,
-    onRefund: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val haptics = LocalTalexHaptics.current
-
-    LaunchedEffect(expanded) {
-        if (expanded) {
-            delay(5_000)
-            expanded = false
-        }
-    }
-
-    val turn by animateFloatAsState(
-        targetValue = if (expanded) 90f else 0f,
-        animationSpec = TalexMotion.SpatialFast,
-        label = "entryActionsTurn",
-    )
-    val capsule by animateColorAsState(
-        targetValue = if (expanded) {
-            MaterialTheme.colorScheme.surfaceContainer
-        } else {
-            Color.Transparent
-        },
-        animationSpec = tween(180),
-        label = "entryActionsCapsule",
-    )
-
-    Row(
-        modifier = Modifier
-            .height(48.dp)
-            .clip(CircleShape)
-            .background(capsule),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AnimatedVisibility(
-            visible = expanded,
-            enter = expandHorizontally(expandFrom = Alignment.End) + fadeIn(),
-            exit = shrinkHorizontally(shrinkTowards = Alignment.End) + fadeOut(),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onSave, enabled = canSave) {
-                    Icon(
-                        imageVector = Icons.Outlined.Check,
-                        contentDescription = stringResource(R.string.save_action),
-                    )
-                }
-                if (canRefund) {
-                    IconButton(onClick = onRefund) {
-                        Icon(
-                            imageVector = Icons.Outlined.Undo,
-                            contentDescription = stringResource(R.string.create_refund),
-                        )
-                    }
-                }
-                if (canDelete) {
-                    IconButton(onClick = onDelete) {
-                        Icon(
-                            imageVector = Icons.Outlined.Delete,
-                            contentDescription = stringResource(R.string.delete_entry),
-                        )
-                    }
-                }
-            }
-        }
-        IconButton(
-            onClick = {
-                haptics?.perform(Feel.Tap)
-                expanded = !expanded
-            },
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.MoreVert,
-                contentDescription = stringResource(
-                    if (expanded) R.string.entry_actions_collapse
-                    else R.string.entry_actions_expand,
-                ),
-                modifier = Modifier.graphicsLayer { rotationZ = turn },
-            )
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EntryEditScreen(
     onDone: () -> Unit,
     viewModel: EntryEditViewModel = hiltViewModel(),
-) {    val state by viewModel.uiState.collectAsStateWithLifecycle()
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showDatePicker by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showCategoryPicker by remember { mutableStateOf(false) }
@@ -858,13 +760,35 @@ fun EntryEditScreen(
             }
         },
         actions = {
-            EntryActionsCapsule(
-                canSave = !state.saving,
-                canRefund = state.editing && state.form.type == EntryType.EXPENSE,
-                canDelete = state.editing,
-                onSave = viewModel::save,
-                onRefund = viewModel::openRefund,
-                onDelete = { showDeleteConfirm = true },
+            TalexActionsCapsule(
+                actions = buildList {
+                    add(
+                        TalexCapsuleAction(
+                            icon = Icons.Outlined.Check,
+                            contentDescription = stringResource(R.string.save_action),
+                            onClick = viewModel::save,
+                            enabled = !state.saving,
+                        ),
+                    )
+                    if (state.editing && state.form.type == EntryType.EXPENSE) {
+                        add(
+                            TalexCapsuleAction(
+                                icon = Icons.Outlined.Undo,
+                                contentDescription = stringResource(R.string.create_refund),
+                                onClick = viewModel::openRefund,
+                            ),
+                        )
+                    }
+                    if (state.editing) {
+                        add(
+                            TalexCapsuleAction(
+                                icon = Icons.Outlined.Delete,
+                                contentDescription = stringResource(R.string.delete_entry),
+                                onClick = { showDeleteConfirm = true },
+                            ),
+                        )
+                    }
+                },
             )
         },
     ) { padding ->

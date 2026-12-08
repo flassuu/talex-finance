@@ -310,7 +310,15 @@ private fun MainShell(dock: List<String>, fab: List<String>, undoBus: UndoBus) {
                     route = Routes.ACCOUNT_DETAIL,
                     arguments = listOf(navArgument("accountId") { type = NavType.StringType }),
                 ) {
-                    AccountDetailScreen(onBack = { navController.popBackStack() })
+                    AccountDetailScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenEntry = { entryId ->
+                            navController.navigate(Routes.entryEdit(entryId))
+                        },
+                        onOpenTransfer = { transferId ->
+                            navController.navigate(Routes.transferEdit(transferId))
+                        },
+                    )
                 }
                 composable(Routes.BUDGETS) { BudgetsScreen() }
                 composable(Routes.GOALS) {

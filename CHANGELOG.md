@@ -6,6 +6,18 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.4] - 2026-12-08
+
+### Changed
+
+- The account screen has a large title, a balance hero card and one three-dot action capsule instead of repeated buttons.
+- The account history is grouped by day like the Transactions screen, with date headers, a daily net and a tap that opens the same entry and transfer editors.
+- Asset accounts show their valuation history in the same segmented rows.
+
+### Fixed
+
+- Opening and adjustment rows no longer repeat their label twice.
+
 ## [0.8.3] - 2026-12-08
 
 ### Changed
