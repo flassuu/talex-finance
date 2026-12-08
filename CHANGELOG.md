@@ -6,6 +6,18 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.5] - 2026-12-08
+
+### Changed
+
+- The account history no longer leaves an extra gap between days; the rows sit like the Transactions list.
+- Account type is chosen in the same draggable bottom sheet as categories, both when creating and editing an account.
+- The calculator opens above an amount dialog without closing it or dimming the screen.
+
+### Fixed
+
+- Opening a transaction for editing no longer opens the calculator by itself.
+
 ## [0.8.4] - 2026-12-08
 
 ### Changed

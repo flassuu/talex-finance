@@ -71,7 +71,6 @@ import io.github.flassuu.talex.ui.component.TalexTextField
 import io.github.flassuu.talex.ui.component.TalexPickerField
 import io.github.flassuu.talex.ui.component.TalexMorphSurface
 import io.github.flassuu.talex.ui.component.HeroAmountCard
-import io.github.flassuu.talex.ui.component.LocalCalculatorController
 import io.github.flassuu.talex.ui.component.CurrencySelector
 import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.Money
@@ -212,7 +211,6 @@ fun AccountsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val visibleAccounts = if (state.showArchived) state.accounts else state.accounts.filter { !it.archived }
     val hasArchived = state.accounts.any { it.archived }
-    val calculatorOpen = LocalCalculatorController.current?.request != null
 
     TalexScreen(
         title = stringResource(R.string.accounts_title),
@@ -280,7 +278,7 @@ fun AccountsScreen(
         }
     }
 
-    if (state.createOpen && !calculatorOpen) {
+    if (state.createOpen) {
         CreateAccountDialog(
             form = state.form,
             saving = state.saving,

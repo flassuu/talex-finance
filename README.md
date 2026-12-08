@@ -6,7 +6,7 @@ Talex is a privacy-first personal finance application for Android. It keeps
 accounts, income and expenses, budgets, savings goals, assets and liabilities,
 and analytics in one local app, without mandatory accounts or external servers.
 
-> **Status:** active development. Version 0.8.4 is the current build; the latest published release is 0.8.2.
+> **Status:** active development. Version 0.8.5 is the current build; the latest published release is 0.8.2.
 
 ## What it does
 

@@ -422,10 +422,10 @@ fun AccountDetailScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = dockContentPadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = dockContentPadding(vertical = 8.dp),
         ) {
             item { AccountBalanceHero(account) }
+            item { Spacer(Modifier.height(12.dp)) }
 
             state.message?.let { error ->
                 item {
@@ -440,6 +440,7 @@ fun AccountDetailScreen(
 
             if (account.type.isValuationBased) {
                 item { SectionTitle(stringResource(R.string.valuations_title)) }
+                item { Spacer(Modifier.height(8.dp)) }
                 if (state.valuations.isEmpty()) {
                     item {
                         EmptyStateCard(

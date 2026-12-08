@@ -67,7 +67,6 @@ import io.github.flassuu.talex.ui.component.TalexMenu
 import io.github.flassuu.talex.ui.component.EntryTypeBar
 import io.github.flassuu.talex.ui.component.EntryTypeOption
 import io.github.flassuu.talex.ui.component.HeroAmountCard
-import io.github.flassuu.talex.ui.component.LocalCalculatorController
 import io.github.flassuu.talex.ui.component.TalexTextField
 import io.github.flassuu.talex.ui.component.TalexPickerField
 import io.github.flassuu.talex.ui.component.TalexSegmentedPicker
@@ -310,7 +309,6 @@ class RecurringViewModel @Inject constructor(
 @Composable
 fun RecurringScreen(viewModel: RecurringViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val calculatorOpen = LocalCalculatorController.current?.request != null
 
     TalexScreen(
         title = stringResource(R.string.recurring_title),
@@ -424,24 +422,22 @@ fun RecurringScreen(viewModel: RecurringViewModel = hiltViewModel()) {
     }
 
     state.form?.let { form ->
-        if (!calculatorOpen) {
-            RecurringDialog(
-                form = form,
-                accounts = state.accounts.values.filter { !it.archived },
-                categories = state.categories.values.filter { !it.archived },
-                colors = state.colors,
-                onDismiss = viewModel::closeForm,
-                onAccountChange = viewModel::onAccountChange,
-                onTypeChange = viewModel::onTypeChange,
-                onAmountChange = viewModel::onAmountChange,
-                onDescriptionChange = viewModel::onDescriptionChange,
-                onCategoryChange = viewModel::onCategoryChange,
-                onFrequencyChange = viewModel::onFrequencyChange,
-                onDateChange = viewModel::onDateChange,
-                onActiveChange = viewModel::onActiveChange,
-                onConfirm = viewModel::save,
-            )
-        }
+        RecurringDialog(
+            form = form,
+            accounts = state.accounts.values.filter { !it.archived },
+            categories = state.categories.values.filter { !it.archived },
+            colors = state.colors,
+            onDismiss = viewModel::closeForm,
+            onAccountChange = viewModel::onAccountChange,
+            onTypeChange = viewModel::onTypeChange,
+            onAmountChange = viewModel::onAmountChange,
+            onDescriptionChange = viewModel::onDescriptionChange,
+            onCategoryChange = viewModel::onCategoryChange,
+            onFrequencyChange = viewModel::onFrequencyChange,
+            onDateChange = viewModel::onDateChange,
+            onActiveChange = viewModel::onActiveChange,
+            onConfirm = viewModel::save,
+        )
     }
 }
 

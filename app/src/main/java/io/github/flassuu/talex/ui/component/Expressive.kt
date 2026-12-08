@@ -17,6 +17,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -90,6 +91,10 @@ fun TalexDialog(
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
 ) {
+    DisposableEffect(Unit) {
+        DialogLayer.enter()
+        onDispose { DialogLayer.exit() }
+    }
     AlertDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = confirmButton,

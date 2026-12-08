@@ -64,7 +64,6 @@ import io.github.flassuu.talex.ui.component.TalexMoreMenuButton
 import io.github.flassuu.talex.ui.component.TalexTextField
 import io.github.flassuu.talex.ui.component.TalexPickerField
 import io.github.flassuu.talex.ui.component.HeroAmountCard
-import io.github.flassuu.talex.ui.component.LocalCalculatorController
 import io.github.flassuu.talex.ui.component.TalexSegmentedPicker
 import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.Money
@@ -201,7 +200,6 @@ fun GoalsScreen(
     viewModel: GoalsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val calculatorOpen = LocalCalculatorController.current?.request != null
 
     TalexScreen(
         title = stringResource(R.string.goals_title),        actions = {
@@ -247,17 +245,15 @@ fun GoalsScreen(
     }
 
     state.form?.let { form ->
-        if (!calculatorOpen) {
-            GoalDialog(
-                form = form,
-                onDismiss = viewModel::closeForm,
-                onNameChange = viewModel::onNameChange,
-                onTargetChange = viewModel::onTargetChange,
-                onCurrencyChange = viewModel::onCurrencyChange,
-                onDateChange = viewModel::onDateChange,
-                onConfirm = viewModel::save,
-            )
-        }
+        GoalDialog(
+            form = form,
+            onDismiss = viewModel::closeForm,
+            onNameChange = viewModel::onNameChange,
+            onTargetChange = viewModel::onTargetChange,
+            onCurrencyChange = viewModel::onCurrencyChange,
+            onDateChange = viewModel::onDateChange,
+            onConfirm = viewModel::save,
+        )
     }
 }
 

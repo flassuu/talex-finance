@@ -239,23 +239,24 @@ fun AccountTypeSelector(
     onSelect: (AccountType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    Box(modifier = modifier) {
-        TalexPickerField(
-            label = stringResource(R.string.account_type_label),
-            value = accountTypeLabel(selected),
-            onClick = { expanded = true },
+    var sheetOpen by remember { mutableStateOf(false) }
+    TalexPickerField(
+        label = stringResource(R.string.account_type_label),
+        value = accountTypeLabel(selected),
+        onClick = { sheetOpen = true },
+        modifier = modifier,
+    )
+    if (sheetOpen) {
+        TalexPickerSheet(
+            title = stringResource(R.string.account_type_label),
+            items = AccountType.entries,
+            isSelected = { it == selected },
+            label = { accountTypeLabel(it) },
+            onSelect = {
+                onSelect(it)
+                sheetOpen = false
+            },
+            onDismiss = { sheetOpen = false },
         )
-        TalexMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            AccountType.entries.forEach { type ->
-                DropdownMenuItem(
-                    text = { Text(accountTypeLabel(type)) },
-                    onClick = {
-                        onSelect(type)
-                        expanded = false
-                    },
-                )
-            }
-        }
     }
 }

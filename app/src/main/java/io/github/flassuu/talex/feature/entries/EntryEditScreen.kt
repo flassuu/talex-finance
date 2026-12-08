@@ -673,6 +673,7 @@ fun EntryEditScreen(
         val controller = calculator ?: return@LaunchedEffect
         if (controller.quickOpen > 0 && !form.split) {
             controller.open(form.amount, viewModel::onAmountChange)
+            controller.consumeQuickOpen()
         }
     }
     val modeIndex = when {

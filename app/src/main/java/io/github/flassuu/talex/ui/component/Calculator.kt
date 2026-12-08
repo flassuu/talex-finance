@@ -154,6 +154,11 @@ class CalculatorController {
         quickOpen++
     }
 
+    /** Marks the quick-open request handled so it does not replay on the next form. */
+    fun consumeQuickOpen() {
+        quickOpen = 0
+    }
+
     fun open(initial: String, onResult: (String) -> Unit) {
         if (request != null) return
         request = CalculatorRequest(initial, onResult)
@@ -201,6 +206,7 @@ fun CalculatorOverlay(
     controller: CalculatorController,
     hazeState: HazeState,
     modifier: Modifier = Modifier,
+    translucentPanel: Boolean = false,
 ) {
     val request = controller.request ?: return
     val initialExpression = remember(request) {
@@ -404,6 +410,11 @@ fun CalculatorOverlay(
                 .frostedGlass(
                     hazeState = hazeState,
                     shape = panelShape,
+                    fallbackColor = if (translucentPanel) {
+                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
                 )
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
