@@ -6,42 +6,28 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
-## [0.8.5] - 2026-12-08
-
-### Changed
-
-- The account history no longer leaves an extra gap between days; the rows sit like the Transactions list.
-- Account type is chosen in the same draggable bottom sheet as categories, both when creating and editing an account.
-- The calculator opens above an amount dialog without closing it or dimming the screen.
-
-### Fixed
-
-- Opening a transaction for editing no longer opens the calculator by itself.
-
-## [0.8.4] - 2026-12-08
-
-### Changed
-
-- The account screen has a large title, a balance hero card and one three-dot action capsule instead of repeated buttons.
-- The account history is grouped by day like the Transactions screen, with date headers, a daily net and a tap that opens the same entry and transfer editors.
-- Asset accounts show their valuation history in the same segmented rows.
-
-### Fixed
-
-- Opening and adjustment rows no longer repeat their label twice.
-
 ## [0.8.3] - 2026-12-08
 
+### Added
+
+- Account type is chosen in the same draggable bottom sheet as categories, both when creating and when editing an account.
+- The account screen has a balance hero card, a day-grouped history with daily totals and a single action capsule.
+
 ### Changed
 
-- The three-dot form action is a plain icon button when collapsed and grows into a tonal capsule only while the actions are open, so it no longer reads as a large floating button.
-- The blur settings now open by themselves as soon as Frosted blur is on; the chevron is gone.
+- The blur strength and opacity sliders open as soon as Frosted blur is on.
+- The account history matches the Transactions screen and opens the same entry and transfer editors; assets show their valuation history in the same rows.
 - Transfer and Refund swapped places in the entry-type bar, so Transfer sits fourth.
+- The three-dot form action is a plain icon button until it is opened, then a tonal capsule.
+- The calculator opens above an amount dialog without closing it or dimming the screen.
+- Changing a setting on Appearance or Navigation brings the dock back if a scroll had hidden it.
 
 ### Fixed
 
-- Appearance showed the Frosted blur switch twice.
-- Changing a setting on Appearance or Navigation brings the dock back if a scroll had hidden it.
+- Appearance no longer shows the Frosted blur switch twice.
+- The account history no longer leaves an extra gap between days.
+- Opening a transaction for editing no longer opens the calculator by itself.
+- Opening and adjustment rows no longer repeat their label twice.
 
 ## [0.8.2] - 2026-12-08
 

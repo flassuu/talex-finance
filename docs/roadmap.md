@@ -963,9 +963,12 @@ language names; the renamed Insights surface; and a real window blur behind the
 calculator on Android 12+. 0.8.2 (2026-12-08) adds tunable blur strength and
 opacity, the dock confirmation check, the three-dot form action capsule, restores
 the calculator's frosted backdrop by rendering it in-window, and fixes the
-calculator fling twitch. 0.8.3 (2026-12-08) removes the duplicate blur switch,
-opens the blur options automatically, swaps Transfer and Refund, lightens the
-collapsed three-dot action, and brings the dock back when a setting changes.
+calculator fling twitch. 0.8.3 (2026-12-08) consolidates the follow-up work:
+the blur options open automatically with no duplicate switch, Transfer and Refund
+swapped, a quieter three-dot form action, the dock returns on setting changes,
+the account screen was redesigned with a balance hero and a day-grouped history,
+the account type picker moved to a draggable sheet, and the calculator now opens
+above amount dialogs without closing them or dimming the screen.
 
 ### 8.1 Appearance: expanded palettes and a dynamic-first row
 
@@ -1175,7 +1178,7 @@ the `.talex` snapshot is still tested on a clean install.
 ### 9.7 Accounts redesign and analytics polish
 
 - The accounts list and detail screens are brought fully into the segmented,
-  frosted style of the rest of the shell. The detail was redesigned in 0.8.4:
+  frosted style of the rest of the shell. The detail was redesigned in 0.8.3:
   large top bar, balance hero, one action capsule and a day-grouped history.
 - Analytics and category reports are polished: the donut already uses category
   colours, and the charts gain clearer legends, empty states and any missing
