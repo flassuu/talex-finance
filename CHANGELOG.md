@@ -6,6 +6,24 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-08
+
+### Added
+
+- Blur options in Appearance: the Frosted blur row now has a chevron that expands Strength and Opacity sliders, applied to the dock, top bars, calculator and speed-dial.
+- The dock's add button turns into a confirmation check as soon as an entry form has an amount and a category, and saves it in one tap.
+- The transaction form's top-bar actions collapse into one three-dot capsule and fold back after five seconds.
+
+### Changed
+
+- The calculator is frosted again like the dock: it now renders inside the app window instead of its own plain window.
+- The deletion snackbar sits a little higher with a clear gap above the dock and follows the dock down and back up as it hides on scroll.
+- Transfer is back in the entry-type bar next to Expense, Income, Split and Refund, including while editing.
+
+### Fixed
+
+- Flinging the calculator up into the expanded layout and back no longer twitches: the release velocity now pushes in the drag direction and the key size cannot overshoot.
+
 ## [0.8.1] - 2026-12-08
 
 ### Added

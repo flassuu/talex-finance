@@ -61,6 +61,10 @@ data class AppearanceState(
     val amoled: Boolean = false,
     val font: FontFamilyOption = FontFamilyOption.EXPRESSIVE,
     val frostedBlur: Boolean = true,
+    /** Blur strength for the frosted chrome, in dp (ADR-0039 follow-up). */
+    val blurRadius: Float = 20f,
+    /** Tint opacity of the frosted chrome, 0.2 (clear) to 1 (opaque). */
+    val blurOpacity: Float = 0.72f,
     val haptics: Boolean = true,
     val density: Density = Density.COMFY,
 ) {
@@ -75,6 +79,10 @@ data class AppearanceState(
     fun withFont(value: FontFamilyOption): AppearanceState = copy(font = value)
 
     fun withFrostedBlur(value: Boolean): AppearanceState = copy(frostedBlur = value)
+
+    fun withBlurRadius(value: Float): AppearanceState = copy(blurRadius = value.coerceIn(0f, 48f))
+
+    fun withBlurOpacity(value: Float): AppearanceState = copy(blurOpacity = value.coerceIn(0.2f, 1f))
 
     fun withHaptics(value: Boolean): AppearanceState = copy(haptics = value)
 

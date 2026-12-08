@@ -201,7 +201,6 @@ fun CalculatorOverlay(
     controller: CalculatorController,
     hazeState: HazeState,
     modifier: Modifier = Modifier,
-    translucentPanel: Boolean = false,
 ) {
     val request = controller.request ?: return
     val initialExpression = remember(request) {
@@ -284,7 +283,9 @@ fun CalculatorOverlay(
         val keyPx = if (dragging) {
             rawKey.coerceIn(compactKeyPx, expandedKeyPx)
         } else {
-            keySize.value
+            // Springs can overshoot the target; clamp so a fast fling never
+            // grows the keys past the expanded size or below compact.
+            keySize.value.coerceIn(compactKeyPx, expandedKeyPx)
         }
         val keyHeight = with(density) { keyPx.toDp() }
         // Pulling below compact peels the sheet away like the tap-close, but at
@@ -295,11 +296,11 @@ fun CalculatorOverlay(
         } else {
             0f
         }
-        val shownReveal = if (dragging && pullPx > 0f) {
-            (1f - pullPx / closeDistancePx).coerceIn(0f, 1f)
+        val shownReveal = (if (dragging && pullPx > 0f) {
+            (1f - pullPx / closeDistancePx)
         } else {
             reveal.value
-        }
+        }).coerceIn(0f, 1f)
 
         fun animateKeyTo(target: Float, velocity: Float) {
             scope.launch {
@@ -403,11 +404,6 @@ fun CalculatorOverlay(
                 .frostedGlass(
                     hazeState = hazeState,
                     shape = panelShape,
-                    fallbackColor = if (translucentPanel) {
-                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    },
                 )
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -503,7 +499,7 @@ fun CalculatorOverlay(
                                                         dampingRatio = 0.9f,
                                                         stiffness = 300f,
                                                     ),
-                                                    initialVelocity = velocityY / 5f,
+                                                    initialVelocity = -velocityY / 5f,
                                                 )
                                             }
                                         }

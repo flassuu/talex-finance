@@ -1,12 +1,18 @@
 package io.github.flassuu.talex.feature.entries
 
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -32,6 +39,7 @@ import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Undo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -50,10 +58,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -108,10 +118,13 @@ import io.github.flassuu.talex.ui.component.EntryTypeBar
 import io.github.flassuu.talex.ui.component.EntryTypeOption
 import io.github.flassuu.talex.ui.component.HeroAmountCard
 import io.github.flassuu.talex.ui.component.LocalCalculatorController
+import io.github.flassuu.talex.ui.component.LocalEntrySaveController
 import io.github.flassuu.talex.ui.component.TalexPickerField
 import io.github.flassuu.talex.ui.component.TalexPickerSheet
 import io.github.flassuu.talex.ui.component.TalexTextField
 import io.github.flassuu.talex.ui.component.TonalAmountField
+import io.github.flassuu.talex.ui.haptics.Feel
+import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
 import io.github.flassuu.talex.ui.component.DockClearance
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.categoryDisplayName
@@ -120,6 +133,7 @@ import io.github.flassuu.talex.ui.component.errorMessage
 import io.github.flassuu.talex.ui.component.formatMoney
 import io.github.flassuu.talex.ui.motion.TalexMotion
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
@@ -185,6 +199,8 @@ class EntryEditViewModel @Inject constructor(
         val categories: List<Category> = emptyList(),
         val form: FormState = FormState(),
         val editing: Boolean = false,
+        /** The type the entry had when it was opened for editing; drives convert-on-save. */
+        val originalType: EntryType? = null,
         val loading: Boolean = true,
         val saving: Boolean = false,
         val done: Boolean = false,
@@ -265,6 +281,7 @@ class EntryEditViewModel @Inject constructor(
                 categories = categories,
                 form = form,
                 editing = entry != null,
+                originalType = entry?.type,
                 loading = false,
                 refundCandidates = candidates,
             )
@@ -451,7 +468,19 @@ class EntryEditViewModel @Inject constructor(
                     ),
                 )
                 when (result) {
-                    is Outcome.Success -> _uiState.update { it.copy(saving = false, done = true) }
+                    is Outcome.Success -> {
+                        // Converting an existing entry into a transfer removes the
+                        // original, otherwise saving would leave a duplicate.
+                        val current = _uiState.value
+                        if (current.editing &&
+                            current.originalType != null &&
+                            current.originalType != EntryType.TRANSFER
+                        ) {
+                            entryId?.let { entryRepository.delete(it) }
+                        }
+                        _uiState.update { it.copy(saving = false, done = true) }
+                    }
+
                     is Outcome.Failure -> _uiState.update {
                         it.copy(saving = false, form = it.form.copy(error = result.error))
                     }
@@ -612,13 +641,96 @@ class EntryEditViewModel @Inject constructor(
             .toPlainString()
 }
 
+/**
+ * The form's top-bar actions collapse into one three-dot button and expand into
+ * a tonal capsule (save, refund, delete) on tap. They fold back on their own
+ * after five quiet seconds, so the bar never stays busy.
+ */
+@Composable
+private fun EntryActionsCapsule(
+    canSave: Boolean,
+    canRefund: Boolean,
+    canDelete: Boolean,
+    onSave: () -> Unit,
+    onRefund: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val haptics = LocalTalexHaptics.current
+
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            delay(5_000)
+            expanded = false
+        }
+    }
+
+    val turn by animateFloatAsState(
+        targetValue = if (expanded) 90f else 0f,
+        animationSpec = TalexMotion.SpatialFast,
+        label = "entryActionsTurn",
+    )
+
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandHorizontally(expandFrom = Alignment.End) + fadeIn(),
+                exit = shrinkHorizontally(shrinkTowards = Alignment.End) + fadeOut(),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onSave, enabled = canSave) {
+                        Icon(
+                            imageVector = Icons.Outlined.Check,
+                            contentDescription = stringResource(R.string.save_action),
+                        )
+                    }
+                    if (canRefund) {
+                        IconButton(onClick = onRefund) {
+                            Icon(
+                                imageVector = Icons.Outlined.Undo,
+                                contentDescription = stringResource(R.string.create_refund),
+                            )
+                        }
+                    }
+                    if (canDelete) {
+                        IconButton(onClick = onDelete) {
+                            Icon(
+                                imageVector = Icons.Outlined.Delete,
+                                contentDescription = stringResource(R.string.delete_entry),
+                            )
+                        }
+                    }
+                }
+            }
+            IconButton(
+                onClick = {
+                    haptics?.perform(Feel.Tap)
+                    expanded = !expanded
+                },
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.MoreVert,
+                    contentDescription = stringResource(
+                        if (expanded) R.string.entry_actions_collapse
+                        else R.string.entry_actions_expand,
+                    ),
+                    modifier = Modifier.graphicsLayer { rotationZ = turn },
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EntryEditScreen(
     onDone: () -> Unit,
     viewModel: EntryEditViewModel = hiltViewModel(),
-) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+) {    val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showDatePicker by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showCategoryPicker by remember { mutableStateOf(false) }
@@ -697,6 +809,33 @@ fun EntryEditScreen(
     val categoryText = selectedCategory?.let { categoryDisplayName(it) }
         ?: stringResource(R.string.category_none)
 
+    // The dock's centre button turns into a check when the form holds enough to
+    // save: a positive amount plus a category, a refund target or a destination.
+    val entrySave = LocalEntrySaveController.current
+    val quickSaveReady = remember(form, selectedAccount) {
+        val currency = selectedAccount?.currency ?: return@remember false
+        if (form.split) {
+            val total = form.lines.sumOf { line ->
+                MoneyFormat.parse(line.amount, currency)?.amountMinor ?: 0L
+            }
+            form.lines.size >= 2 && form.lines.all { it.categoryId != null } && total > 0L
+        } else {
+            val amount = MoneyFormat.parse(form.amount, currency)?.amountMinor ?: 0L
+            val hasTarget = when (form.type) {
+                EntryType.TRANSFER -> form.destinationAccountId != null
+                EntryType.REFUND -> form.refundedEntryId != null
+                else -> form.categoryId != null
+            }
+            amount > 0L && hasTarget
+        }
+    }
+    LaunchedEffect(quickSaveReady, viewModel) {
+        entrySave?.bind(quickSaveReady, viewModel::save)
+    }
+    DisposableEffect(Unit) {
+        onDispose { entrySave?.clear() }
+    }
+
     TalexScreen(
         title = title,
         navigationIcon = {
@@ -708,28 +847,14 @@ fun EntryEditScreen(
             }
         },
         actions = {
-            IconButton(onClick = viewModel::save, enabled = !state.saving) {
-                Icon(
-                    imageVector = Icons.Outlined.Check,
-                    contentDescription = stringResource(R.string.save_action),
-                )
-            }
-            if (state.editing && state.form.type == EntryType.EXPENSE) {
-                IconButton(onClick = viewModel::openRefund) {
-                    Icon(
-                        imageVector = Icons.Outlined.Undo,
-                        contentDescription = stringResource(R.string.create_refund),
-                    )
-                }
-            }
-            if (state.editing) {
-                IconButton(onClick = { showDeleteConfirm = true }) {
-                    Icon(
-                        imageVector = Icons.Outlined.Delete,
-                        contentDescription = stringResource(R.string.delete_entry),
-                    )
-                }
-            }
+            EntryActionsCapsule(
+                canSave = !state.saving,
+                canRefund = state.editing && state.form.type == EntryType.EXPENSE,
+                canDelete = state.editing,
+                onSave = viewModel::save,
+                onRefund = viewModel::openRefund,
+                onDelete = { showDeleteConfirm = true },
+            )
         },
     ) { padding ->
         if (state.loading) return@TalexScreen
@@ -800,14 +925,12 @@ fun EntryEditScreen(
                             selected = form.type == EntryType.REFUND,
                         ) { viewModel.onTypeChange(EntryType.REFUND) },
                     )
-                    if (!state.editing) {
-                        add(
-                            EntryTypeOption(
-                                labelRes = R.string.entry_type_transfer,
-                                selected = form.type == EntryType.TRANSFER,
-                            ) { viewModel.onTypeChange(EntryType.TRANSFER) },
-                        )
-                    }
+                    add(
+                        EntryTypeOption(
+                            labelRes = R.string.entry_type_transfer,
+                            selected = form.type == EntryType.TRANSFER,
+                        ) { viewModel.onTypeChange(EntryType.TRANSFER) },
+                    )
                 },
             )
 

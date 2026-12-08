@@ -54,6 +54,8 @@ fun TalexTheme(
     val paddings = rememberTalexPaddings(appearance.density)
     CompositionLocalProvider(
         LocalFrostedBlurEnabled provides appearance.frostedBlur,
+        LocalFrostedBlurRadius provides appearance.blurRadius,
+        LocalFrostedTintAlpha provides appearance.blurOpacity,
         LocalTalexPaddings provides paddings,
     ) {
         MaterialTheme(

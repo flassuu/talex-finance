@@ -61,6 +61,7 @@ import io.github.flassuu.talex.ui.component.TalexMoreMenuButton
 import io.github.flassuu.talex.ui.component.TalexPickerField
 import io.github.flassuu.talex.ui.component.TalexPickerSheet
 import io.github.flassuu.talex.ui.component.HeroAmountCard
+import io.github.flassuu.talex.ui.component.LocalCalculatorController
 import io.github.flassuu.talex.ui.component.TalexSnackbarHost
 import io.github.flassuu.talex.ui.component.showTalexSnackbar
 import io.github.flassuu.talex.core.money.CurrencyCode
@@ -259,6 +260,9 @@ fun BudgetsScreen(viewModel: BudgetsViewModel = hiltViewModel()) {
     val categoryById = state.categories.associateBy { it.id }
     val form = state.form
     val editable = state.month == YearMonth.now()
+    // The amount dialog hides while the in-window calculator is open, so the
+    // calculator is never covered by another window.
+    val calculatorOpen = LocalCalculatorController.current?.request != null
     val snackbarHostState = remember { SnackbarHostState() }
     val removedMessage = stringResource(R.string.budget_removed)
     val undoLabel = stringResource(R.string.undo_action)
@@ -335,7 +339,7 @@ fun BudgetsScreen(viewModel: BudgetsViewModel = hiltViewModel()) {
         }
     }
 
-    if (form != null) {
+    if (form != null && !calculatorOpen) {
         BudgetDialog(
             form = form,
             categories = state.categories.filter { !it.archived },

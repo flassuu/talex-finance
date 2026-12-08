@@ -54,6 +54,8 @@
     <string name="new_balance_label">Новий баланс</string>
     <string name="delete_action">Видалити</string>
     <string name="save_action">Зберегти</string>
+    <string name="entry_actions_expand">Більше дій</string>
+    <string name="entry_actions_collapse">Сховати дії</string>
     <string name="account_currency_locked">Валюту не можна змінити, коли в рахунку є операції.</string>
     <string name="account_no_entries">Ще немає операцій.</string>
     <string name="account_not_found">Рахунок не знайдено</string>
@@ -681,6 +683,12 @@
     <string name="appearance_density_cozy">Зручно</string>
     <string name="appearance_density_compact">Компактно</string>
     <string name="settings_appearance_hint">Тема, колір і рух</string>
+    <string name="appearance_blur">Розмиття скла</string>
+    <string name="appearance_blur_hint">Розмивати вміст під плаваючими панелями</string>
+    <string name="appearance_blur_expand">Налаштування розмиття</string>
+    <string name="appearance_blur_collapse">Сховати налаштування розмиття</string>
+    <string name="appearance_blur_strength">Сила</string>
+    <string name="appearance_blur_opacity">Прозорість</string>
     <string name="settings_currency_hint">Базова валюта та курси</string>
     <string name="settings_categories_hint">Створення, редагування й архів</string>
     <string name="settings_tags_hint">Перейменування й видалення</string>

@@ -19,6 +19,12 @@ import dev.chrisbanes.haze.hazeEffect
 /** Whether frosted blur is enabled; Settings ▸ Appearance toggles it (ADR-0039). */
 val LocalFrostedBlurEnabled = staticCompositionLocalOf { true }
 
+/** Blur strength used by every frosted surface; tunable in Appearance. */
+val LocalFrostedBlurRadius = staticCompositionLocalOf { 20f }
+
+/** Tint opacity used by every frosted surface; tunable in Appearance. */
+val LocalFrostedTintAlpha = staticCompositionLocalOf { 0.72f }
+
 /**
  * The frosted matte surface used by floating chrome (`product/ux.md` 2.2).
  * Falls back to an opaque tonal fill when blur is disabled or unsupported.
@@ -31,8 +37,9 @@ fun Modifier.frostedGlass(
     hazeState: HazeState,
     shape: Shape,
     enabled: Boolean = LocalFrostedBlurEnabled.current,
-    blurRadius: Dp = 20.dp,
-    tint: Color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
+    blurRadius: Dp = LocalFrostedBlurRadius.current.dp,
+    tint: Color = MaterialTheme.colorScheme.surfaceContainerHigh
+        .copy(alpha = LocalFrostedTintAlpha.current),
     rimColor: Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
     fallbackColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
 ): Modifier {

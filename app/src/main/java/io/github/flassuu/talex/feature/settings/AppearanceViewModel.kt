@@ -30,6 +30,10 @@ class AppearanceViewModel @Inject constructor(
 
     fun setFrostedBlur(value: Boolean) = preferences.setFrostedBlur(value)
 
+    fun setBlurRadius(value: Float) = preferences.setBlurRadius(value)
+
+    fun setBlurOpacity(value: Float) = preferences.setBlurOpacity(value)
+
     fun setHaptics(value: Boolean) = preferences.setHaptics(value)
 
     fun setDensity(value: Density) = preferences.setDensity(value)

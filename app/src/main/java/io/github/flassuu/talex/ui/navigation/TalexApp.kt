@@ -2,7 +2,10 @@ package io.github.flassuu.talex.ui.navigation
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -22,20 +25,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
-import android.os.Build
-import android.view.WindowManager
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -95,8 +90,10 @@ import io.github.flassuu.talex.feature.transfers.TransferEditScreen
 import io.github.flassuu.talex.feature.unlock.UnlockScreen
 import io.github.flassuu.talex.ui.component.CalculatorController
 import io.github.flassuu.talex.ui.component.CalculatorOverlay
+import io.github.flassuu.talex.ui.component.EntrySaveController
 import io.github.flassuu.talex.ui.component.LocalAmountsHidden
 import io.github.flassuu.talex.ui.component.LocalCalculatorController
+import io.github.flassuu.talex.ui.component.LocalEntrySaveController
 import io.github.flassuu.talex.ui.component.SegmentedListItem
 import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
 import io.github.flassuu.talex.ui.component.TalexSnackbarHost
@@ -104,7 +101,6 @@ import io.github.flassuu.talex.ui.component.formatMoney
 import io.github.flassuu.talex.ui.component.showTalexSnackbar
 import io.github.flassuu.talex.ui.haptics.Feel
 import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
-import io.github.flassuu.talex.ui.theme.LocalFrostedBlurEnabled
 import kotlinx.coroutines.flow.collectLatest
 
 @Composable
@@ -192,6 +188,7 @@ private fun MainShell(dock: List<String>, fab: List<String>, undoBus: UndoBus) {
     val hazeState = remember { HazeState() }
     val dockScroll = rememberDockScrollState()
     val calculator = remember { CalculatorController() }
+    val entrySave = remember { EntrySaveController() }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
@@ -217,7 +214,10 @@ private fun MainShell(dock: List<String>, fab: List<String>, undoBus: UndoBus) {
         dockScroll.show()
     }
 
-    CompositionLocalProvider(LocalCalculatorController provides calculator) {
+    CompositionLocalProvider(
+        LocalCalculatorController provides calculator,
+        LocalEntrySaveController provides entrySave,
+    ) {
         Box(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
@@ -398,7 +398,9 @@ private fun MainShell(dock: List<String>, fab: List<String>, undoBus: UndoBus) {
                 }
             },
             onQuickAdd = {
-                if (currentRoute == Routes.ENTRY_NEW || currentRoute == Routes.ENTRY_EDIT) {
+                if (entrySave.ready) {
+                    entrySave.save()
+                } else if (currentRoute == Routes.ENTRY_NEW || currentRoute == Routes.ENTRY_EDIT) {
                     calculator.requestQuickOpen()
                 } else {
                     navController.navigate(Routes.entryNew("EXPENSE"))
@@ -406,10 +408,22 @@ private fun MainShell(dock: List<String>, fab: List<String>, undoBus: UndoBus) {
             },
             onQuickAddLongPress = { quickAddOpen = true },
             calculatorOpen = calculator.visible,
+            saveReady = entrySave.ready,
             modifier = Modifier.fillMaxSize(),
         )
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            TalexSnackbarHost(snackbarHostState)
+            // Rises above the dock while it is visible and settles near the
+            // bottom edge when the dock hides on scroll, following it down and
+            // back up instead of floating in place.
+            val navBottom = WindowInsets.navigationBars
+                .asPaddingValues()
+                .calculateBottomPadding()
+            val snackbarBottom by animateDpAsState(
+                targetValue = if (dockScroll.visible) navBottom + 88.dp else navBottom + 20.dp,
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = 220f),
+                label = "snackbarBottom",
+            )
+            TalexSnackbarHost(snackbarHostState, bottomPadding = snackbarBottom)
         }
         if (quickAddOpen) {
             ModalBottomSheet(
@@ -461,64 +475,15 @@ private fun MainShell(dock: List<String>, fab: List<String>, undoBus: UndoBus) {
             }
         }
         if (calculator.request != null) {
-            // Render the calculator in its own window so it sits above any
-            // dialog (the amount fields in add/edit dialogs open it). A dialog
-            // window cannot sample the shell's haze source, so it asks the
-            // system to blur whatever is behind it and draws a translucent panel.
-            val blurEnabled = LocalFrostedBlurEnabled.current
-            Dialog(
-                onDismissRequest = { calculator.close() },
-                properties = DialogProperties(
-                    usePlatformDefaultWidth = false,
-                    dismissOnClickOutside = false,
-                    dismissOnBackPress = false,
-                    decorFitsSystemWindows = false,
-                ),
-            ) {
-                CompositionLocalProvider(LocalFrostedBlurEnabled provides false) {
-                    CalculatorWindow(blurEnabled = blurEnabled)
-                    CalculatorOverlay(
-                        controller = calculator,
-                        hazeState = hazeState,
-                        translucentPanel = blurEnabled,
-                    )
-                }
-            }
+            // In-window overlay: it samples the shell's haze source, so it gets
+            // the same frosted blur as the dock. Screens that own a dialog with
+            // an amount field hide that dialog while the calculator is open.
+            CalculatorOverlay(
+                controller = calculator,
+                hazeState = hazeState,
+            )
         }
         }
-    }
-}
-
-/**
- * Prepares the calculator's own window: no dim behind it, a transparent
- * background and no window enter animation, so only the panel's own reveal
- * animates and the surface never flickers on open. On Android 12+ it also asks
- * the system to blur whatever is behind the window, which is the only way a
- * dialog window can be frosted (it cannot sample the shell's haze source).
- */
-@Composable
-private fun CalculatorWindow(blurEnabled: Boolean) {
-    val view = LocalView.current
-    val density = LocalDensity.current
-    DisposableEffect(view, blurEnabled) {
-        val window = (view.parent as? DialogWindowProvider)?.window
-        window?.let { w ->
-            w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            w.setDimAmount(0f)
-            w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            val params = w.attributes
-            params.windowAnimations = 0
-            w.attributes = params
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                try {
-                    val radius = if (blurEnabled) with(density) { 24.dp.roundToPx() } else 0
-                    w.setBackgroundBlurRadius(radius)
-                } catch (_: Throwable) {
-                    // Some vendor builds reject window blur; the tonal panel stays.
-                }
-            }
-        }
-        onDispose { }
     }
 }
 

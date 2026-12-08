@@ -1,7 +1,13 @@
 package io.github.flassuu.talex.feature.settings
 
 import android.os.Build
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,18 +32,26 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -53,6 +67,8 @@ import io.github.flassuu.talex.ui.component.TalexLargeTopBar
 import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
 import io.github.flassuu.talex.ui.component.TalexSegmentedPicker
 import io.github.flassuu.talex.ui.component.TalexSettingCard
+import io.github.flassuu.talex.ui.motion.TalexMotion
+import kotlin.math.roundToInt
 
 @Composable
 fun AppearanceSettingsScreen(
@@ -147,6 +163,15 @@ fun AppearanceSettingsScreen(
                 )
             }
 
+            BlurSettings(
+                enabled = state.frostedBlur,
+                radius = state.blurRadius,
+                opacity = state.blurOpacity,
+                onEnabledChange = viewModel::setFrostedBlur,
+                onRadiusChange = viewModel::setBlurRadius,
+                onOpacityChange = viewModel::setBlurOpacity,
+            )
+
             TalexSettingCard {
                 Text(
                     text = stringResource(R.string.appearance_font),
@@ -200,6 +225,108 @@ fun AppearanceSettingsScreen(
                 )
             }
         }
+    }
+}
+
+/**
+ * The frosted-blur row: the switch is the main control and, while it is on, a
+ * chevron expands the strength and opacity sliders (ADR-0039 follow-up).
+ */
+@Composable
+private fun BlurSettings(
+    enabled: Boolean,
+    radius: Float,
+    opacity: Float,
+    onEnabledChange: (Boolean) -> Unit,
+    onRadiusChange: (Float) -> Unit,
+    onOpacityChange: (Float) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val rotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = TalexMotion.SpatialFast,
+        label = "blurChevron",
+    )
+
+    TalexSettingCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.appearance_blur),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    text = stringResource(R.string.appearance_blur_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = enabled, onCheckedChange = onEnabledChange)
+            if (enabled) {
+                IconButton(onClick = { expanded = !expanded }) {
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = stringResource(
+                            if (expanded) R.string.appearance_blur_collapse
+                            else R.string.appearance_blur_expand,
+                        ),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.graphicsLayer { rotationZ = rotation },
+                    )
+                }
+            }
+        }
+        AnimatedVisibility(
+            visible = enabled && expanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                BlurSliderRow(
+                    label = stringResource(R.string.appearance_blur_strength),
+                    valueLabel = "${radius.roundToInt()} dp",
+                    value = radius,
+                    range = 0f..48f,
+                    onValueChange = onRadiusChange,
+                )
+                BlurSliderRow(
+                    label = stringResource(R.string.appearance_blur_opacity),
+                    valueLabel = "${(opacity * 100).roundToInt()}%",
+                    value = opacity,
+                    range = 0.2f..1f,
+                    onValueChange = onOpacityChange,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BlurSliderRow(
+    label: String,
+    valueLabel: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit,
+) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = valueLabel,
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Slider(
+            value = value.coerceIn(range.start, range.endInclusive),
+            onValueChange = onValueChange,
+            valueRange = range,
+        )
     }
 }
 

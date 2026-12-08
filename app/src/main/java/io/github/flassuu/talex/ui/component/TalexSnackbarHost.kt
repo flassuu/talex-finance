@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -61,10 +62,13 @@ suspend fun SnackbarHostState.showTalexSnackbar(
  * edge that drains before it disappears.
  */
 @Composable
-fun TalexSnackbarHost(hostState: SnackbarHostState) {
+fun TalexSnackbarHost(
+    hostState: SnackbarHostState,
+    bottomPadding: Dp = 96.dp,
+) {
     SnackbarHost(
         hostState = hostState,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 96.dp),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = bottomPadding),
     ) { data ->
         key(data) {
             val dismissState = rememberSwipeToDismissBoxState(

@@ -39,6 +39,10 @@ class AppearancePreferences @Inject constructor(
 
     fun setFrostedBlur(value: Boolean) = persist(_state.value.withFrostedBlur(value))
 
+    fun setBlurRadius(value: Float) = persist(_state.value.withBlurRadius(value))
+
+    fun setBlurOpacity(value: Float) = persist(_state.value.withBlurOpacity(value))
+
     fun setHaptics(value: Boolean) = persist(_state.value.withHaptics(value))
 
     fun setDensity(value: Density) = persist(_state.value.withDensity(value))
@@ -50,6 +54,8 @@ class AppearancePreferences @Inject constructor(
         amoled = prefs.getBoolean(KEY_AMOLED, false),
         font = FontFamilyOption.fromName(prefs.getString(KEY_FONT, null)),
         frostedBlur = prefs.getBoolean(KEY_FROSTED_BLUR, true),
+        blurRadius = prefs.getFloat(KEY_BLUR_RADIUS, 20f),
+        blurOpacity = prefs.getFloat(KEY_BLUR_OPACITY, 0.72f),
         haptics = prefs.getBoolean(KEY_HAPTICS, true),
         density = Density.fromName(prefs.getString(KEY_DENSITY, null)),
     )
@@ -62,6 +68,8 @@ class AppearancePreferences @Inject constructor(
             .putBoolean(KEY_AMOLED, value.amoled)
             .putString(KEY_FONT, value.font.name)
             .putBoolean(KEY_FROSTED_BLUR, value.frostedBlur)
+            .putFloat(KEY_BLUR_RADIUS, value.blurRadius)
+            .putFloat(KEY_BLUR_OPACITY, value.blurOpacity)
             .putBoolean(KEY_HAPTICS, value.haptics)
             .putString(KEY_DENSITY, value.density.name)
             .apply()
@@ -76,6 +84,8 @@ class AppearancePreferences @Inject constructor(
         private const val KEY_AMOLED = "amoled"
         private const val KEY_FONT = "font"
         private const val KEY_FROSTED_BLUR = "frosted_blur"
+        private const val KEY_BLUR_RADIUS = "blur_radius"
+        private const val KEY_BLUR_OPACITY = "blur_opacity"
         private const val KEY_HAPTICS = "haptics"
         private const val KEY_DENSITY = "density"
     }

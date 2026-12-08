@@ -49,6 +49,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Menu
@@ -98,6 +99,7 @@ import io.github.flassuu.talex.ui.haptics.Feel
 import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
 import io.github.flassuu.talex.ui.haptics.TalexHaptics
 import io.github.flassuu.talex.ui.motion.TalexMotion
+import io.github.flassuu.talex.ui.theme.LocalFrostedTintAlpha
 import io.github.flassuu.talex.ui.theme.frostedGlass
 
 /** An overflow destination shown in the `=FABs` speed-dial. */
@@ -222,6 +224,7 @@ fun TalexFloatingDock(
     onQuickAdd: () -> Unit,
     onQuickAddLongPress: () -> Unit = {},
     calculatorOpen: Boolean = false,
+    saveReady: Boolean = false,
     modifier: Modifier = Modifier,
     extras: List<DockDestination> = dockExtras,
 ) {
@@ -636,6 +639,7 @@ fun TalexFloatingDock(
                                 onLongPress = onQuickAddLongPress,
                                 haptics = haptics,
                                 calculatorOpen = calculatorOpen,
+                                saveReady = saveReady,
                                 highlighted = plusHovered,
                                 modifier = Modifier.onGloballyPositioned {
                                     geometry.plus = it.boundsInRoot()
@@ -790,6 +794,7 @@ private fun QuickAddButton(
     onLongPress: () -> Unit,
     haptics: TalexHaptics?,
     calculatorOpen: Boolean,
+    saveReady: Boolean,
     highlighted: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -804,6 +809,8 @@ private fun QuickAddButton(
     val currentOnLongPress by rememberUpdatedState(onLongPress)
     val addLabel = stringResource(R.string.cd_add)
     val quickAddLabel = stringResource(R.string.quick_add_title)
+    val saveLabel = stringResource(R.string.save_action)
+    val actionLabel = if (saveReady) saveLabel else addLabel
     Box(modifier = modifier.size(48.dp), contentAlignment = Alignment.Center) {
         if (!calculatorOpen) {
             Box(
@@ -817,8 +824,8 @@ private fun QuickAddButton(
                     .background(MaterialTheme.colorScheme.primary)
                     .semantics {
                         role = Role.Button
-                        contentDescription = addLabel
-                        onClick(label = addLabel) {
+                        contentDescription = actionLabel
+                        onClick(label = actionLabel) {
                             currentOnClick()
                             true
                         }
@@ -841,11 +848,22 @@ private fun QuickAddButton(
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Add,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                )
+                // The add button turns into a confirmation check as soon as the
+                // open entry form has an amount and a category to save.
+                AnimatedContent(
+                    targetState = saveReady,
+                    transitionSpec = {
+                        (scaleIn(initialScale = 0.82f) + fadeIn()) togetherWith
+                            (scaleOut(targetScale = 0.82f) + fadeOut())
+                    },
+                    label = "quickAddIcon",
+                ) { ready ->
+                    Icon(
+                        imageVector = if (ready) Icons.Outlined.Check else Icons.Outlined.Add,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                    )
+                }
             }
         }
     }
@@ -875,9 +893,13 @@ private fun FabIsland(
         label = "fabRotation",
     )
     val tint = if (menuState.isOpen) {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.92f)
+        MaterialTheme.colorScheme.primary.copy(
+            alpha = (LocalFrostedTintAlpha.current + 0.2f).coerceAtMost(1f),
+        )
     } else {
-        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f)
+        MaterialTheme.colorScheme.secondaryContainer.copy(
+            alpha = (LocalFrostedTintAlpha.current + 0.13f).coerceAtMost(1f),
+        )
     }
     val iconTint = if (menuState.isOpen) {
         MaterialTheme.colorScheme.onPrimary
@@ -987,9 +1009,13 @@ private fun DockMenuItem(
                 hazeState = hazeState,
                 shape = RoundedCornerShape(corner),
                 tint = if (hovered) {
-                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.9f)
+                    MaterialTheme.colorScheme.secondaryContainer.copy(
+                        alpha = (LocalFrostedTintAlpha.current + 0.18f).coerceAtMost(1f),
+                    )
                 } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f)
+                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                        alpha = LocalFrostedTintAlpha.current,
+                    )
                 },
             )
             .onGloballyPositioned {
