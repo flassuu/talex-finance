@@ -83,9 +83,10 @@ Floating chrome uses real-time backdrop blur via `dev.chrisbanes.haze`
   2. The drop-up FAB speed-dial item cards (`=FABs`).
   3. Top app bars (`TalexTopBar`) once scrolling content passes underneath them.
   4. The calculator panel (`CalculatorOverlay`). It is rendered in the main
-     window, above the dock, so it samples the same backdrop; a screen that owns
-     a dialog with an amount field hides that dialog while the calculator is open
-     and shows it again when the value is confirmed.
+     window, above the dock, so it samples the same backdrop. When it is opened
+     from a dialog with an amount field, the dialog stays open and the calculator
+     rises above it in a transparent, undimmed window with a system backdrop blur
+     on Android 12+.
 - **Visual recipe (`Modifier.frostedGlass`):**
   - Backdrop blur radius: `20.dp` by default, tunable `0-48.dp` in
     **Settings ▸ Appearance ▸ Frosted blur**.
@@ -533,6 +534,8 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
   - Grouped by role/type into segmented stacks with group subtotals.
   - Each account row shows a type icon (checking, savings, cash, card, investment,
     loan, property, vehicle, other), derived from the account type — no extra data.
+  - The account type is chosen in the same draggable bottom sheet as categories,
+    both when creating and when editing an account.
   - `AccountDetailScreen` uses a large top bar with the account name and one
     three-dot action capsule (Edit, Adjust balance, Archive, Delete), so no action
     appears twice. The balance sits in a gradient hero card with type, currency
