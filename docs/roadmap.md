@@ -52,6 +52,12 @@ the [decision log](decisions/README.md); unresolved choices live in
 | Lock convenience | A Never re-lock timeout keeps the session in memory; the passphrase is still required on a cold start (amends ADR-0030) | 8 |
 | Screenshot switch | A user switch may allow screenshots; protection stays on by default (new ADR) | 8 |
 | Category and tag surfaces | Nested subcategories and a tag editor with autosuggest | 8 |
+| Customizable overview | A block-based Overview dashboard (net worth, capital, cash flow, categories, budgets, goals, assets, subscriptions) with reorder and show/hide; the layout lives in plaintext preferences | 9 |
+| Screen transitions | NavHost enter/exit transitions on the shared spring tokens, honouring reduced motion | 9 |
+| Predictive back | The Android back gesture previews the destination (on-back-invoked callback); older APIs fall back to a plain back | 9 |
+| Category and account icons | Account icons derived from the account type; assignable category icons stored in a new `categories.icon` column (schema v6) | 9 |
+| Extended export | Full-fidelity CSV (accounts, categories, transactions, budgets, goals) plus the encrypted `.talex` snapshot; supersedes ADR-0027 | 9 |
+| Delete all data | A danger-zone wipe of the entire database behind a triple confirmation | 9 |
 | CSV format | Transactions and categories; one row per split line, linked transfer pairs, stable id or content-hash dedup (ADR-0027) | 4 |
 | Backup | Single-file encrypted snapshot container (ADR-0028) | 4 |
 | Portability | Encrypted snapshot backup, CSV import/export, migration (D-032) | 4 |
@@ -950,6 +956,11 @@ nested categories, 8.7 tags editor and autosuggest, 8.8 shared dialogs and
 menus, 8.9 quality-of-life additions and the new 8.10 insights feed are in
 place. ADR-0041 and ADR-0042 are accepted. Unit tests, `lintDebug` and the
 debug/release builds are green; the instrumentation suite waits for a device.
+0.8.1 (2026-12-08) ships the Phase 8 follow-up bugfixes: deletion undo across
+entries, transfers, accounts, categories, tags, goals and recurring rules;
+category colours in the transaction list and the analytics legend; localized
+language names; the renamed Insights surface; and a real window blur behind the
+calculator on Android 12+.
 
 ### 8.1 Appearance: expanded palettes and a dynamic-first row
 
@@ -1067,15 +1078,145 @@ ADR-0042.
 **Not in scope:** device synchronization, crypto portfolios, separate profiles,
 desktop and web clients.
 
-## Phase 9 – Release hardening
+## Phase 9 – Feature completeness for release
+
+**Goal:** add the remaining product features that make 1.0.0 feel complete: a
+customizable block-based Overview, expressive screen transitions with the Android
+back-gesture preview, category and account icons, full sorting, a rich realistic
+demo profile, a rebuilt full-fidelity export/import surface, better analytics, a
+guarded delete-all-data action and German localization. Nothing here changes the
+core ledger model; the only schema change is the additive category-icon column
+(v6).
+
+**Status:** planned. No ADR is written yet; the decisions listed below are
+recorded before their code.
+
+### 9.1 Customizable Overview dashboard
+
+- The Overview becomes a reorderable stack of blocks, each a self-contained
+  metric or chart: Net Worth hero, Capital (works/idle/lost), Investments,
+  Expenses by category, Income vs expenses, Budgets, Goals, Assets and
+  liabilities, Subscriptions and a compact Insights summary.
+- An edit mode (a pencil action or a long-press) reveals the block list with
+  drag handles, a per-block visibility switch and a reset-to-default action.
+- The layout is UI chrome, not financial data, so it lives in plaintext
+  preferences outside the encrypted database (amends the ADR-0034 pattern).
+- Each block computes from the existing repositories; the capital and category
+  math is reused from the current Overview.
+
+**Done when:** blocks can be reordered and hidden, the choice survives a
+restart, every block reconciles with the ledger, and the default layout matches
+the current Overview hierarchy.
+
+### 9.2 Screen transitions and predictive back
+
+- The NavHost gains enter/exit transitions on the `TalexMotion` spring tokens
+  (fade-through and shared-axis), disabled under reduced motion.
+- Shared-element transitions connect the account, category and goal cards to
+  their detail screens where it reads naturally.
+- The Android back gesture previews the destination on Android 13+ through the
+  on-back-invoked callback; older devices keep a plain back. The flat
+  `navigateTopLevel` stack and the calculator, sheet and dialog back paths are
+  verified against it.
+
+**Done when:** switching top-level destinations, opening and closing a detail
+screen and the back gesture all animate consistently; reduced motion disables
+them; back navigation never breaks the flat stack.
+
+### 9.3 Category and account icons
+
+- Account icons are derived from the account type, so no data changes.
+- Categories gain an assignable icon from a small curated set next to their
+  colour; the icon key is stored in a new nullable `categories.icon` column
+  (schema v6, additive migration with tests).
+
+**Done when:** every account type and category renders a stable icon; the
+category icon round-trips through migration and export; the migration `v5 -> v6`
+is tested.
+
+### 9.4 Full sorting
+
+- A consistent sort control covers transactions, accounts, categories, goals,
+  budgets and recurring rules with sensible keys per list; the choice is
+  remembered per screen.
+
+**Done when:** every list sorts by its chosen key and the choice survives
+navigation.
+
+### 9.5 Realistic demo profile
+
+- The demo becomes a believable multi-currency history: several accounts across
+  currencies, entries spread over four or more months, active subscriptions,
+  realistic budget limits, multiple goals including a completed one, assets with
+  a valuation history and cross-currency transfers.
+
+**Done when:** the demo drives the Overview blocks, analytics and reports with
+realistic, readable charts and no placeholder clusters.
+
+### 9.6 Export, import and backup rebuilt
+
+- A single polished Backup & Portability surface replaces the scattered actions.
+- The CSV format is rebuilt to full fidelity: accounts, categories,
+  transactions, budgets and goals, keeping the idempotency and validation rules;
+  this supersedes ADR-0027 (pre-1.0, so no format migration is required).
+- The encrypted `.talex` snapshot (ADR-0028) stays the complete-database
+  artifact and is presented next to the CSV options with clear plaintext
+  warnings.
+
+**Done when:** a full round-trip through CSV preserves accounts, categories,
+transactions, budgets and goals; the surface explains each option; restore of
+the `.talex` snapshot is still tested on a clean install.
+
+### 9.7 Accounts redesign and analytics polish
+
+- The accounts list and detail screens are brought fully into the segmented,
+  frosted style of the rest of the shell.
+- Analytics and category reports are polished: the donut already uses category
+  colours, and the charts gain clearer legends, empty states and any missing
+  TalkBack summaries.
+
+**Done when:** accounts share the shell's visual language, and every chart has
+an empty state and an accessible summary.
+
+### 9.8 Delete all data
+
+- A danger-zone action wipes the whole database behind a triple confirmation
+  (three explicit toggles), consistent with `technical/security.md`; it is never
+  offered silently and is covered by tests.
+
+**Done when:** three toggles are required to proceed, the wipe clears every
+table, and the app returns to the setup flow.
+
+### 9.9 German localization
+
+- A complete German translation ships alongside English and Ukrainian. It is a
+  Phase 9 deliverable but not a 1.0.0 gate; the release proceeds without it if
+  the translation is incomplete.
+
+**Done when:** every user-facing string has a German value and the language
+picker lists the three languages localized to the active language.
+
+**Decisions:** a dashboard-block ADR (model and plaintext layout), a transitions
+and predictive-back ADR, an extended-CSV ADR superseding ADR-0027, a
+delete-all-data ADR, and the `categories.icon` migration under ADR-0021.
+
+**Blockers:** none; the decisions above are recorded before their code.
+
+**Not in scope:** device synchronization, crypto portfolios, separate profiles,
+ROI calculator, attachments, desktop and web clients.
+
+## Phase 10 – Release hardening
+
+**Goal:** make the application ready to ship as 1.0.0.
 
 **Status:** planned.
 
-- Security review against `technical/security.md`.
-- Performance and large-data testing.
-- Release signing and store readiness.
+- Security review against `technical/security.md` (the checklist at the end).
+- Performance and large-data testing (10,000+ entries).
+- Release signing and store readiness (listing, screenshots, Data Safety form).
 - GPL-3.0 compliance and license notices.
 - Documentation review: commands, ADRs and open questions are current.
+- Instrumentation run and a full smoke path on a physical device.
 
 **Exit criteria:** the release checklist is satisfied, the license obligations
 are met, and a fresh install passes the full smoke path.
@@ -1119,7 +1260,11 @@ and web or desktop clients.
 9. **Phase 8 polishes** settings depth, navigation zones, security switches,
    categories, tags, dialogs and the remaining quality-of-life items, and adds
    the dedicated insights feed (alerts, advice, motivation, forecasts).
-10. **Phase 9 hardens** security, performance and release.
+10. **Phase 9 completes** the release feature set: the customizable Overview
+    blocks, screen transitions and predictive back, category and account icons,
+    full sorting, a realistic demo profile, the rebuilt export/import surface,
+    analytics polish, delete-all-data and German localization.
+11. **Phase 10 hardens** security, performance and release, then ships 1.0.0.
 
 Do not start a phase before its blockers are closed. If a decision changes after
 code exists, write a superseding ADR and a migration plan; do not rewrite an

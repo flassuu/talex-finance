@@ -4,10 +4,11 @@ Read this when you are designing key handling, the storage location,
 backup/restore, or export and import. This document records the intended storage
 model; it is not an implementation.
 
-**Status:** accepted direction; implemented through Phase 6. The sidecar,
+**Status:** accepted direction; implemented through Phase 8. The sidecar,
 Argon2id parameters, passphrase change, lock policy, encrypted `.talex` snapshot
 and CSV import/export are in place (ADR-0019, ADR-0027, ADR-0028, ADR-0029,
-ADR-0030).
+ADR-0030). Phase 9 rebuilds the CSV surface to full fidelity and adds a guarded
+delete-all-data action.
 
 ## The model
 

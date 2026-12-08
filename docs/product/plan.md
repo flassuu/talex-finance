@@ -101,6 +101,9 @@ A single dashboard answering "what is my situation right now":
 - Capital roles and risk as a second axis (ADR-0035).
 - Savings rate.
 - Capital trend: growing, flat, or falling.
+- A customizable block layout: net worth, capital, cash flow, expenses by
+  category, budgets, goals and assets can be reordered and shown or hidden, so
+  the dashboard is simple by default and deeper for power users (D-013).
 
 ### 2. Transaction management
 
@@ -155,8 +158,11 @@ Committed additions for the first release:
 
 - Multiple currencies (D-018), with rates from the local table (D-030).
 - Subscriptions as recurring transactions (D-017).
-- CSV import/export (D-032).
-- The capital dashboard with the idle/working/lost split (D-016).
+- Full-fidelity CSV import/export covering accounts, categories, transactions,
+  budgets and goals, plus the encrypted `.talex` snapshot (D-032).
+- The capital dashboard with the idle/working/lost split (D-016) and a
+  customizable block layout.
+- Category and account icons.
 
 The wider candidate set, to be prioritized later:
 

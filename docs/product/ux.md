@@ -337,6 +337,24 @@ centre and the pill and FAB share the available width:
   springs back into place (`SpatialSlow`).
 - Opening the `=FABs` menu locks the dock visible until the menu closes.
 
+### 7.4 Screen transitions and predictive back
+
+Screen-level motion is governed by the same spring tokens as the dock; a
+transition never fights the floating chrome.
+
+- **Top-level tab switches** fade through with a short shared-axis slide on
+  `SpatialDefault`, so switching destinations feels connected, not jumpy.
+- **Detail screens** (account, category, goal) slide in and out over their
+  parent with `SpatialSlow`; the parent stays in place underneath.
+- **Shared elements:** the account, category and goal cards morph into their
+  detail headers where it reads naturally, instead of a full-screen cross-fade.
+- **Predictive back (Android 13+):** the back gesture previews the destination
+  behind the edge (`android:enableOnBackInvokedCallback="true"` and the
+  on-back-invoked callback). The flat `navigateTopLevel` stack, the calculator's
+  own window, bottom sheets and dialogs all dismiss consistently with it. On
+  Android 12 and below the app keeps a plain back with no preview.
+- **Reduced motion** disables all screen transitions; the change is instant.
+
 ---
 
 ## 8. Screen Specifications and Hero Moments
@@ -405,6 +423,28 @@ of tonal message rows:
 Empty sections are hidden; a global empty state appears when nothing is active.
 Every message is computed on read and stays on the device (ADR-0041).
 
+### 8.1b Customizable Overview (block dashboard)
+
+The Overview stays the capital dashboard from 8.1 but becomes a **reorderable
+block stack** so the user decides what matters first (D-013, "simple by default,
+depth for power users"):
+
+- **Default layout** matches the current hierarchy (Hero → Capital Trio →
+  Capital Profile → Cash Flow → Top Categories), so an untouched install looks
+  exactly like today.
+- **Available blocks:** Net Worth hero, Capital (Works / Idle / Lost),
+  Investments, Expenses by category, Income vs expenses, Budgets progress, Goals,
+  Assets & liabilities, Subscriptions and a compact Insights summary.
+- **Edit mode** (a pencil in the top bar or a long-press on the list) reveals the
+  block list with drag handles, a per-block visibility switch and a
+  `Reset to default` action. Reordering uses the same drag physics as the
+  navigation editor.
+- **Persistence:** the order and visibility live in plaintext preferences
+  (the ADR-0034 pattern), not in the encrypted database — it is UI chrome, not
+  financial data.
+- **Each block** is a self-contained composable plus a small state computation
+  reusing the existing repositories; no block invents new money math.
+
 ### 8.2 Quick Add, Entry Form and Calculator Sheet (Hero Moment #2)
 
 Daily transaction entry is optimized for one-handed speed and tactile pleasure:
@@ -465,12 +505,14 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
   - Transactions are grouped by calendar date into **segmented card stacks**
     (`2.dp` gap between entries of the same day, `16.dp` between days) with a
     sticky or bold date header and daily net total.
-  - Each row shows a tonal category/type icon tile (`40.dp`), description +
-    category/account subtitle, tags, and right-aligned signed amount (`tnum`,
-    emerald/primary for income, `onSurface` for expense, muted badge for transfer
-    and refund).
+  - Each row shows a category icon tile (`40.dp`, the category's colour and
+    assigned icon), description + category/account subtitle, tags, and
+    right-aligned signed amount (`tnum`, emerald/primary for income, `onSurface`
+    for expense, muted badge for transfer and refund).
 - **Accounts & Assets (`AccountsScreen`, `AssetsScreen`, `AccountDetailScreen`):**
   - Grouped by role/type into segmented stacks with group subtotals.
+  - Each account row shows a type icon (checking, savings, cash, card, investment,
+    loan, property, vehicle, other), derived from the account type — no extra data.
   - `AccountDetailScreen` features a large balance header, valuation history or
     transaction list, and clean action pills for `Adjust balance`, `Add valuation`,
     `Role & Risk` and `Archive`.
@@ -485,6 +527,8 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
   - Each chart lives in a `20.dp` tonal container with a bold metric headline
     (`displaySmall` `tnum`, Tomato Stats style) above the Canvas chart, a legend
     with `"tnum"` values, and accessible TalkBack summaries.
+  - The category donut, its legend dots and its share bars all use each
+    category's own colour, so the screen matches the transaction list.
 
 ### 8.5 Settings and Appearance (Tomato Architecture)
 
@@ -522,6 +566,33 @@ view:
        `Jakarta`, `Manrope`, `System`).
      - **Frosted blur:** switch row (*Blur content behind floating bars*).
      - **Haptic feedback:** switch row (*Tactile vibration on gestures and keys*).
+
+### 8.6 Backup and export
+
+One polished `Backup & Portability` surface replaces scattered actions, in the
+same segmented style as the rest of Settings:
+
+- **Encrypted snapshot (`.talex`):** the complete-database backup and restore
+  (ADR-0028), presented first as the recommended option.
+- **CSV:** full-fidelity export and import of accounts, categories, transactions,
+  budgets and goals, with a preview, an import report listing skipped rows and a
+  clear plaintext warning (supersedes ADR-0027). No format migration is required
+  before 1.0.0.
+- **Danger zone:** a `Delete all data` action behind three explicit confirmation
+  toggles; it never runs silently.
+
+### 8.7 Feedback and undo
+
+- **Deletion undo:** deleting a transaction, a transfer, an account, a category,
+  a tag, a goal or a recurring rule shows a snackbar above the dock with an
+  `Undo` action. It is app-level, so it survives the entry form closing, and it
+  restores the removed data (a soft-deleted entry or a re-inserted snapshot).
+- **Snackbar:** a tonal card at the dialog width, swipe-dismissible, with a thin
+  timer bar on its bottom edge. A new message replaces the current one instead
+  of queuing behind it.
+- **Calculator window:** the calculator floats above every dialog; on Android 12
+  and later the system blurs the content behind its window so it still reads as
+  frosted, with the tonal panel as the fallback.
 
 ---
 

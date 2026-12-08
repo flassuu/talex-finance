@@ -3,9 +3,10 @@
 Read this when you are making a structural decision, adding a module, or
 defining a boundary between UI, domain and storage.
 
-**Status:** implemented through Phase 6. The single-module Android app follows
-the layers below; Phase 7 changes the UI shell and components, not the
-architecture. Exact versions live in [development.md](development.md).
+**Status:** implemented through Phase 8. The single-module Android app follows
+the layers below; Phases 7 and 8 change the UI shell, components, navigation
+zones and the insights feed, not the architecture. Exact versions live in
+[development.md](development.md).
 
 ## Drivers
 

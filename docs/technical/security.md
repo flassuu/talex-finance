@@ -58,6 +58,7 @@ All controls below are provisional until implemented and tested.
 | Android backup | Exclude the database and key material from automatic system backup; user backups are explicit file copies. |
 | Logging | Redact amounts, identifiers and keys; disable verbose logs in release. |
 | Network | The `INTERNET` permission is used only for the explicit "Update rates" action; no background access and no third-party trackers (ADR-0032). |
+| Window blur | The calculator window may blur the content behind it on Android 12+ (`BLUR_BEHIND`, a normal permission). It is a visual effect only; no data leaves the app. |
 | Export | User-initiated, with a clear warning when the output is unencrypted. |
 
 ## Key management

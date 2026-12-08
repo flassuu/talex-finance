@@ -4,8 +4,8 @@ Read this when you need to understand what Talex is, who it serves, and what is
 in scope. For technical structure, start with
 [../technical/architecture.md](../technical/architecture.md).
 
-**Status:** the product concept and principles are established. Detailed
-requirements, information architecture and success metrics remain open.
+**Status:** the product concept and principles are established; the detailed UX
+is specified in [ux.md](ux.md). Success metrics remain open.
 
 ## One-liner
 
@@ -48,9 +48,9 @@ database (D-027).
 
 ## Capability areas
 
-The following areas define the intended product. They are not implemented and
-their detailed behavior is not specified yet. The working breakdown of these
-areas and the MVP direction live in [plan.md](plan.md).
+The following areas define the product. They are implemented through Phase 8,
+and their detailed behavior is specified in [plan.md](plan.md), [ux.md](ux.md)
+and the [decision log](../decisions/README.md).
 
 | Area | Purpose |
 |---|---|
@@ -78,6 +78,6 @@ questions rather than confirmed exclusions; see
 
 ## Success criteria
 
-Not defined. The project needs measurable criteria for a usable personal
-finance product before implementation priorities can be set. Tracked as an open
-question in [../open-questions.md](../open-questions.md).
+Not defined yet. Measurable criteria for a usable personal finance product are
+still to be set; market evidence is collected as part of the research question
+(Q-018) in [../open-questions.md](../open-questions.md).
