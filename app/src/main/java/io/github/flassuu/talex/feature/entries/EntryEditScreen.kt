@@ -87,6 +87,7 @@ import io.github.flassuu.talex.core.money.MoneyFormat
 import io.github.flassuu.talex.domain.money.AmountCalculator
 import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
+import io.github.flassuu.talex.core.undo.UndoBus
 import io.github.flassuu.talex.domain.model.Account
 import io.github.flassuu.talex.domain.model.Category
 import io.github.flassuu.talex.domain.model.CategoryKind
@@ -144,6 +145,7 @@ class EntryEditViewModel @Inject constructor(
     private val colorPreferences: CategoryColorPreferences,
     private val saveEntry: SaveEntryUseCase,
     private val saveTransfer: SaveTransferUseCase,
+    private val undoBus: UndoBus,
 ) : ViewModel() {
 
     private val entryId: String? = savedStateHandle.get<String>("entryId")
@@ -585,7 +587,14 @@ class EntryEditViewModel @Inject constructor(
         val id = entryId ?: return
         viewModelScope.launch {
             when (val result = entryRepository.delete(id)) {
-                is Outcome.Success -> _uiState.update { it.copy(done = true) }
+                is Outcome.Success -> {
+                    val isTransfer = _uiState.value.form.type == EntryType.TRANSFER
+                    if (!isTransfer) {
+                        undoBus.post(R.string.undo_deleted_entry) { entryRepository.undoDelete() }
+                    }
+                    _uiState.update { it.copy(done = true) }
+                }
+
                 is Outcome.Failure -> updateForm { it.copy(error = result.error) }
             }
         }

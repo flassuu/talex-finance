@@ -34,6 +34,7 @@ fun Modifier.frostedGlass(
     blurRadius: Dp = 20.dp,
     tint: Color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
     rimColor: Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+    fallbackColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
 ): Modifier {
     val rim = rimColor
     val clipped = clip(shape)
@@ -50,7 +51,7 @@ fun Modifier.frostedGlass(
             .border(1.dp, rim, shape)
     } else {
         clipped
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
+            .background(fallbackColor, shape)
             .border(1.dp, rim, shape)
     }
 }

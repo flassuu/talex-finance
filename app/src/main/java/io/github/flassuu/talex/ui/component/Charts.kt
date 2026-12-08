@@ -137,9 +137,10 @@ fun CategoryShareBar(
     fraction: Float,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
+    color: Color = MaterialTheme.colorScheme.primary,
 ) {
     val track = MaterialTheme.colorScheme.surfaceVariant
-    val fill = MaterialTheme.colorScheme.primary
+    val fill = color
     Canvas(modifier = modifier.chartSemantics(contentDescription)) {
         drawRect(track, size = size)
         drawRect(

@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
+import io.github.flassuu.talex.core.undo.UndoBus
 import io.github.flassuu.talex.domain.model.Tag
 import io.github.flassuu.talex.domain.repository.TagRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +22,7 @@ import javax.inject.Inject
 @HiltViewModel
 class TagsViewModel @Inject constructor(
     private val tags: TagRepository,
+    private val undoBus: UndoBus,
 ) : ViewModel() {
 
     data class RenameState(
@@ -130,9 +132,11 @@ class TagsViewModel @Inject constructor(
         viewModelScope.launch {
             local.update { it.copy(delete = null) }
             when (val result = tags.delete(tag.id)) {
-                is Outcome.Success -> local.update {
-                    it.copy(message = UiMessage(res = R.string.tag_deleted))
+                is Outcome.Success -> {
+                    undoBus.post(R.string.undo_deleted_tag) { tags.undoDelete() }
+                    local.update { it.copy(message = null) }
                 }
+
                 is Outcome.Failure -> local.update {
                     it.copy(message = UiMessage(error = result.error))
                 }

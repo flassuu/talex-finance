@@ -145,14 +145,14 @@ private fun TalexSnackbar(data: SnackbarData) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(3.dp)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                        .height(2.dp)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f)),
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(progress.value.coerceIn(0f, 1f))
-                            .height(3.dp)
-                            .background(MaterialTheme.colorScheme.primary),
+                            .height(2.dp)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
                     )
                 }
             }

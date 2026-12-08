@@ -246,7 +246,7 @@
     <string name="advice_title">Поради</string>
     <string name="insights_empty">Зараз немає на що вказати.</string>
     <string name="insights_section">Аналітика-підказки</string>
-    <string name="insights_title">Аналітика-підказки</string>
+    <string name="insights_title">Інсайти</string>
     <string name="insights_alerts_section">Сигнали</string>
     <string name="insights_advice_section">Поради</string>
     <string name="insights_motivation_section">Мотивація</string>
@@ -318,7 +318,7 @@
     <string name="settings_section_about">Про застосунок</string>
     <string name="settings_version">Версія %1$s</string>
     <string name="settings_license">Ліцензія: GPL-3.0</string>
-    <string name="settings_insights_title">Налаштування аналітики-підказок</string>
+    <string name="settings_insights_title">Інсайти</string>
     <string name="settings_insights_hint">Пороги та сигнали</string>
     <string name="settings_alerts_enabled">Сигнали</string>
     <string name="settings_advice_enabled">Поради</string>
@@ -338,6 +338,14 @@
     <string name="remove_budget">Видалити бюджет</string>
     <string name="budget_removed">Бюджет видалено</string>
     <string name="undo_action">Скасувати</string>
+    <string name="undo_deleted_entry">Операцію видалено</string>
+    <string name="undo_deleted_transfer">Переказ видалено</string>
+    <string name="undo_deleted_account">Рахунок видалено</string>
+    <string name="undo_deleted_category">Категорію видалено</string>
+    <string name="undo_deleted_tag">Тег видалено</string>
+    <string name="undo_deleted_goal">Ціль видалено</string>
+    <string name="undo_deleted_recurring">Регулярну операцію видалено</string>
+    <string name="undo_deleted_valuation">Оцінку видалено</string>
     <string name="budget_limit_label">Місячний ліміт</string>
     <string name="budgets_empty">Ще немає бюджетів</string>
     <string name="budgets_empty_hint">Встановіть місячний ліміт для категорії витрат, щоб відстежувати витрати.</string>
@@ -432,7 +440,7 @@
     <string name="settings_bottom_bar_hint">Оберіть три екрани для нижньої панелі. Центральна кнопка додавання й «Ще» залишаються фіксованими.</string>
     <string name="settings_slot_label">Слот %1$d</string>
     <string name="language_system">Системна</string>
-    <string name="language_english">English</string>
+    <string name="language_english">Англійська</string>
     <string name="language_ukrainian">Українська</string>
     <string name="settings_backup_title">Резервне копіювання</string>
     <string name="settings_backup_hint">Шифрована копія та CSV</string>

@@ -68,6 +68,7 @@ import io.github.flassuu.talex.ui.component.TalexSegmentedPicker
 import io.github.flassuu.talex.core.money.MoneyFormat
 import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
+import io.github.flassuu.talex.core.undo.UndoBus
 import io.github.flassuu.talex.domain.model.Account
 import io.github.flassuu.talex.domain.model.AccountType
 import io.github.flassuu.talex.domain.model.CapitalRole
@@ -108,6 +109,7 @@ class AccountDetailViewModel @Inject constructor(
     private val entryRepository: EntryRepository,
     private val valuationRepository: ValuationRepository,
     private val updateAccountUseCase: UpdateAccountUseCase,
+    private val undoBus: UndoBus,
 ) : ViewModel() {
 
     private val accountId: String = checkNotNull(savedStateHandle.get<String>("accountId"))
@@ -252,7 +254,11 @@ class AccountDetailViewModel @Inject constructor(
     fun delete() {
         viewModelScope.launch {
             when (val result = accountRepository.deleteAccount(accountId)) {
-                is Outcome.Success -> local.update { it.copy(deleted = true, message = null) }
+                is Outcome.Success -> {
+                    undoBus.post(R.string.undo_deleted_account) { accountRepository.undoDelete() }
+                    local.update { it.copy(deleted = true, message = null) }
+                }
+
                 is Outcome.Failure -> local.update { it.copy(message = result.error) }
             }
         }

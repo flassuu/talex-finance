@@ -62,6 +62,9 @@ interface AccountRepository {
     /** Hard delete; the UI must confirm because it removes the account and its history. */
     suspend fun deleteAccount(id: String): Outcome<Unit>
 
+    /** Restores the account removed by the last [deleteAccount] call (undo). */
+    suspend fun undoDelete(): Outcome<Unit> = Outcome.Failure(AppError.UNKNOWN)
+
     /** Writes an adjustment entry so the account balance becomes [newBalance]. */
     suspend fun adjustBalance(id: String, newBalance: Money, date: LocalDate): Outcome<Unit> =
         Outcome.Failure(AppError.UNKNOWN)
@@ -83,6 +86,9 @@ interface EntryRepository {
 
     suspend fun delete(id: String): Outcome<Unit>
 
+    /** Restores the entry removed by the last [delete] call (undo). */
+    suspend fun undoDelete(): Outcome<Unit> = Outcome.Failure(AppError.UNKNOWN)
+
     suspend fun tagsForEntry(id: String): List<Tag>
 
     suspend fun existsForRulePeriod(ruleId: String, period: String): Boolean
@@ -100,6 +106,9 @@ interface RecurringRepository {
     suspend fun update(id: String, input: RecurringInput): Outcome<RecurringRule>
 
     suspend fun delete(id: String): Outcome<Unit>
+
+    /** Restores the rule removed by the last [delete] call (undo). */
+    suspend fun undoDelete(): Outcome<Unit> = Outcome.Failure(AppError.UNKNOWN)
 
     /** Pausing advances the next due date; resuming does not backfill missed periods. */
     suspend fun setActive(id: String, active: Boolean, today: LocalDate): Outcome<Unit>
@@ -157,6 +166,9 @@ interface ValuationRepository {
     suspend fun update(id: String, input: ValuationInput): Outcome<Valuation>
 
     suspend fun delete(id: String): Outcome<Unit>
+
+    /** Restores the valuation removed by the last [delete] call (undo). */
+    suspend fun undoDelete(): Outcome<Unit> = Outcome.Failure(AppError.UNKNOWN)
 }
 
 interface BudgetRepository {
@@ -180,6 +192,9 @@ interface GoalRepository {
 
     suspend fun delete(id: String): Outcome<Unit>
 
+    /** Restores the goal and its contributions removed by the last [delete] call. */
+    suspend fun undoDelete(): Outcome<Unit> = Outcome.Failure(AppError.UNKNOWN)
+
     suspend fun addContribution(goalId: String, input: GoalContributionInput): Outcome<Unit>
 
     suspend fun removeContribution(contributionId: String): Outcome<Unit>
@@ -200,6 +215,9 @@ interface TransferRepository {
     suspend fun update(id: String, input: TransferInput): Outcome<Transfer>
 
     suspend fun delete(id: String): Outcome<Unit>
+
+    /** Restores the transfer removed by the last [delete] call (undo). */
+    suspend fun undoDelete(): Outcome<Unit> = Outcome.Failure(AppError.UNKNOWN)
 }
 
 interface CategoryRepository {
@@ -222,6 +240,9 @@ interface CategoryRepository {
 
     suspend fun delete(id: String): Outcome<Unit>
 
+    /** Restores the category removed by the last [delete] call (undo). */
+    suspend fun undoDelete(): Outcome<Unit> = Outcome.Failure(AppError.UNKNOWN)
+
     /** Idempotent seeding of the default categories, guarded by a settings flag. */
     suspend fun seedDefaults(): Outcome<Unit>
 }
@@ -235,6 +256,9 @@ interface TagRepository {
 
     /** Deletes the tag and its entry links; the entries themselves stay. */
     suspend fun delete(id: String): Outcome<Unit>
+
+    /** Restores the tag and its entry links removed by the last [delete] call. */
+    suspend fun undoDelete(): Outcome<Unit> = Outcome.Failure(AppError.UNKNOWN)
 }
 
 interface SettingsRepository {

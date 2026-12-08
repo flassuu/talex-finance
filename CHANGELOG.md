@@ -6,6 +6,24 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-08
+
+### Added
+
+- Undo after deleting a transaction, a transfer, an account, a category, a tag, a goal or a recurring rule: the snackbar sits above the dock and stays until it disappears or you tap Undo.
+- Every category in the transaction list shows its colour as a tinted icon tile, so the list matches the analytics.
+- The category breakdown legend and share bars carry each category's colour next to the donut.
+
+### Changed
+
+- The snackbar timer bar is thinner and subtler.
+- Language names follow the app language: an English build shows English and Ukrainian, a Ukrainian build shows Англійська and Українська.
+- The Insights settings screen is titled Insights, and its Ukrainian name is Інсайти.
+
+### Fixed
+
+- The calculator has a real frosted background blur on Android 12 and later instead of a flat tonal panel.
+
 ## [0.8.0] - 2026-12-03
 
 ### Added

@@ -138,6 +138,19 @@ interface EntryDao {
     @Query("DELETE FROM entries WHERE account_id = :accountId")
     suspend fun deleteForAccount(accountId: String)
 
+    @Query("SELECT * FROM entries WHERE account_id = :accountId")
+    suspend fun allForAccount(accountId: String): List<EntryEntity>
+
+    @Query("SELECT * FROM entry_tags WHERE entry_id IN (SELECT id FROM entries WHERE account_id = :accountId)")
+    suspend fun tagsForAccount(accountId: String): List<EntryTagEntity>
+
+    @Query("SELECT * FROM entry_lines WHERE entry_id IN (SELECT id FROM entries WHERE account_id = :accountId)")
+    suspend fun linesForAccount(accountId: String): List<EntryLineEntity>
+
+    /** Clears the tombstone so a soft-deleted entry comes back (undo). */
+    @Query("UPDATE entries SET deleted_at = NULL, updated_at = :updatedAt WHERE id = :id")
+    suspend fun restore(id: String, updatedAt: Long)
+
     @Query("SELECT COALESCE(SUM(amount_minor), 0) FROM entries WHERE account_id = :accountId AND deleted_at IS NULL")
     suspend fun sumForAccount(accountId: String): Long
 }
@@ -232,6 +245,12 @@ interface TagDao {
 
     @Query("DELETE FROM entry_tags WHERE entry_id = :entryId")
     suspend fun deleteTagsForEntry(entryId: String)
+
+    @Query("SELECT entry_id FROM entry_tags WHERE tag_id = :tagId")
+    suspend fun entryIdsForTag(tagId: String): List<String>
+
+    @Query("SELECT * FROM entry_tags WHERE entry_id = :entryId")
+    suspend fun linksForEntry(entryId: String): List<EntryTagEntity>
 
     @Query(
         """

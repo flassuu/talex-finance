@@ -54,6 +54,7 @@ import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.money.MoneyFormat
 import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
+import io.github.flassuu.talex.core.undo.UndoBus
 import io.github.flassuu.talex.domain.model.Account
 import io.github.flassuu.talex.domain.repository.AccountRepository
 import io.github.flassuu.talex.domain.repository.RateRepository
@@ -88,6 +89,7 @@ class TransferEditViewModel @Inject constructor(
     private val transferRepository: TransferRepository,
     private val saveTransfer: SaveTransferUseCase,
     private val rateRepository: RateRepository,
+    private val undoBus: UndoBus,
 ) : ViewModel() {
 
     private val transferId: String? = savedStateHandle.get<String>("transferId")
@@ -242,7 +244,11 @@ class TransferEditViewModel @Inject constructor(
         val id = transferId ?: return
         viewModelScope.launch {
             when (val result = transferRepository.delete(id)) {
-                is Outcome.Success -> _uiState.update { it.copy(done = true) }
+                is Outcome.Success -> {
+                    undoBus.post(R.string.undo_deleted_transfer) { transferRepository.undoDelete() }
+                    _uiState.update { it.copy(done = true) }
+                }
+
                 is Outcome.Failure -> updateForm { it.copy(error = result.error) }
             }
         }

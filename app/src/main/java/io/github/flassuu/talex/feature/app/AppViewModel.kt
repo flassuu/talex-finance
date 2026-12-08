@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.core.result.Outcome
+import io.github.flassuu.talex.core.undo.UndoBus
 import io.github.flassuu.talex.data.preferences.NavigationPreferences
 import io.github.flassuu.talex.data.preferences.NavigationSetup
 import io.github.flassuu.talex.data.session.AppSessionManager
@@ -26,6 +27,7 @@ class AppViewModel @Inject constructor(
     private val generateRecurring: GenerateRecurringUseCase,
     private val autoRefreshRates: AutoRefreshRatesUseCase,
     navigationPreferences: NavigationPreferences,
+    val undoBus: UndoBus,
 ) : ViewModel() {
 
     val lockState: StateFlow<LockState> = session.state

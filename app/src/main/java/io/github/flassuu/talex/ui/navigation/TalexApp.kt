@@ -16,15 +16,22 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.view.WindowManager
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -51,6 +58,7 @@ import androidx.navigation.navArgument
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.core.undo.UndoBus
 import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.data.session.LockState
 import io.github.flassuu.talex.domain.usecase.RecurringGeneration
@@ -91,10 +99,13 @@ import io.github.flassuu.talex.ui.component.LocalAmountsHidden
 import io.github.flassuu.talex.ui.component.LocalCalculatorController
 import io.github.flassuu.talex.ui.component.SegmentedListItem
 import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
+import io.github.flassuu.talex.ui.component.TalexSnackbarHost
 import io.github.flassuu.talex.ui.component.formatMoney
+import io.github.flassuu.talex.ui.component.showTalexSnackbar
 import io.github.flassuu.talex.ui.haptics.Feel
 import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
 import io.github.flassuu.talex.ui.theme.LocalFrostedBlurEnabled
+import kotlinx.coroutines.flow.collectLatest
 
 @Composable
 fun TalexApp(viewModel: AppViewModel = hiltViewModel()) {
@@ -119,7 +130,7 @@ fun TalexApp(viewModel: AppViewModel = hiltViewModel()) {
             val privacy: PrivacyViewModel = hiltViewModel()
             val amountsHidden by privacy.hidden.collectAsStateWithLifecycle()
             CompositionLocalProvider(LocalAmountsHidden provides amountsHidden) {
-                MainShell(dock = setup.dock, fab = setup.fab)
+                MainShell(dock = setup.dock, fab = setup.fab, undoBus = viewModel.undoBus)
                 summary?.let {
                     RecurringSummaryDialog(
                         summary = it,
@@ -172,7 +183,7 @@ private fun RecurringSummaryDialog(summary: RecurringGeneration, onDismiss: () -
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MainShell(dock: List<String>, fab: List<String>) {
+private fun MainShell(dock: List<String>, fab: List<String>, undoBus: UndoBus) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -181,6 +192,24 @@ private fun MainShell(dock: List<String>, fab: List<String>) {
     val hazeState = remember { HazeState() }
     val dockScroll = rememberDockScrollState()
     val calculator = remember { CalculatorController() }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+    val undoLabel = stringResource(R.string.undo_action)
+
+    // Deleted items are restored from the shell so the message survives the
+    // screen that started the deletion closing (an entry form, for example).
+    LaunchedEffect(undoBus) {
+        undoBus.events.collectLatest { event ->
+            val result = snackbarHostState.showTalexSnackbar(
+                message = resources.getString(event.messageRes),
+                actionLabel = undoLabel,
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                event.undo()
+            }
+        }
+    }
 
     // A route change (tab, FAB item or a gesture) brings the dock back if a
     // scroll had hidden it.
@@ -379,6 +408,9 @@ private fun MainShell(dock: List<String>, fab: List<String>) {
             calculatorOpen = calculator.visible,
             modifier = Modifier.fillMaxSize(),
         )
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            TalexSnackbarHost(snackbarHostState)
+        }
         if (quickAddOpen) {
             ModalBottomSheet(
                 onDismissRequest = { quickAddOpen = false },
@@ -430,9 +462,10 @@ private fun MainShell(dock: List<String>, fab: List<String>) {
         }
         if (calculator.request != null) {
             // Render the calculator in its own window so it sits above any
-            // dialog (the amount fields in add/edit dialogs open it). The frosted
-            // blur cannot sample another window, so fall back to the opaque tonal
-            // panel here.
+            // dialog (the amount fields in add/edit dialogs open it). A dialog
+            // window cannot sample the shell's haze source, so it asks the
+            // system to blur whatever is behind it and draws a translucent panel.
+            val blurEnabled = LocalFrostedBlurEnabled.current
             Dialog(
                 onDismissRequest = { calculator.close() },
                 properties = DialogProperties(
@@ -443,10 +476,11 @@ private fun MainShell(dock: List<String>, fab: List<String>) {
                 ),
             ) {
                 CompositionLocalProvider(LocalFrostedBlurEnabled provides false) {
-                    NoDialogDim()
+                    CalculatorWindow(blurEnabled = blurEnabled)
                     CalculatorOverlay(
                         controller = calculator,
                         hazeState = hazeState,
+                        translucentPanel = blurEnabled,
                     )
                 }
             }
@@ -458,12 +492,15 @@ private fun MainShell(dock: List<String>, fab: List<String>) {
 /**
  * Prepares the calculator's own window: no dim behind it, a transparent
  * background and no window enter animation, so only the panel's own reveal
- * animates and the surface never flickers on open.
+ * animates and the surface never flickers on open. On Android 12+ it also asks
+ * the system to blur whatever is behind the window, which is the only way a
+ * dialog window can be frosted (it cannot sample the shell's haze source).
  */
 @Composable
-private fun NoDialogDim() {
+private fun CalculatorWindow(blurEnabled: Boolean) {
     val view = LocalView.current
-    DisposableEffect(view) {
+    val density = LocalDensity.current
+    DisposableEffect(view, blurEnabled) {
         val window = (view.parent as? DialogWindowProvider)?.window
         window?.let { w ->
             w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
@@ -472,6 +509,14 @@ private fun NoDialogDim() {
             val params = w.attributes
             params.windowAnimations = 0
             w.attributes = params
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                try {
+                    val radius = if (blurEnabled) with(density) { 24.dp.roundToPx() } else 0
+                    w.setBackgroundBlurRadius(radius)
+                } catch (_: Throwable) {
+                    // Some vendor builds reject window blur; the tonal panel stays.
+                }
+            }
         }
         onDispose { }
     }

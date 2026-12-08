@@ -70,6 +70,7 @@ import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.money.MoneyFormat
 import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
+import io.github.flassuu.talex.core.undo.UndoBus
 import io.github.flassuu.talex.domain.model.Goal
 import io.github.flassuu.talex.domain.model.GoalInput
 import io.github.flassuu.talex.domain.repository.GoalRepository
@@ -101,6 +102,7 @@ import javax.inject.Inject
 class GoalsViewModel @Inject constructor(
     private val goalRepository: GoalRepository,
     private val settingsRepository: SettingsRepository,
+    private val undoBus: UndoBus,
 ) : ViewModel() {
 
     data class FormState(
@@ -178,7 +180,10 @@ class GoalsViewModel @Inject constructor(
 
     fun delete(goal: Goal) {
         viewModelScope.launch {
-            goalRepository.delete(goal.id)
+            when (goalRepository.delete(goal.id)) {
+                is Outcome.Success -> undoBus.post(R.string.undo_deleted_goal) { goalRepository.undoDelete() }
+                is Outcome.Failure -> Unit
+            }
         }
     }
 

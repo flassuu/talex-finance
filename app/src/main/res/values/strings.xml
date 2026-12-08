@@ -309,7 +309,7 @@
     <string name="settings_section_about">About app</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_license">License: GPL-3.0</string>
-    <string name="settings_insights_title">Insights settings</string>
+    <string name="settings_insights_title">Insights</string>
     <string name="settings_insights_hint">Thresholds and signals</string>
     <string name="settings_alerts_enabled">Alerts</string>
     <string name="settings_advice_enabled">Advice</string>
@@ -329,6 +329,14 @@
     <string name="remove_budget">Remove budget</string>
     <string name="budget_removed">Budget removed</string>
     <string name="undo_action">Undo</string>
+    <string name="undo_deleted_entry">Transaction deleted</string>
+    <string name="undo_deleted_transfer">Transfer deleted</string>
+    <string name="undo_deleted_account">Account deleted</string>
+    <string name="undo_deleted_category">Category deleted</string>
+    <string name="undo_deleted_tag">Tag deleted</string>
+    <string name="undo_deleted_goal">Goal deleted</string>
+    <string name="undo_deleted_recurring">Recurring rule deleted</string>
+    <string name="undo_deleted_valuation">Valuation deleted</string>
     <string name="budget_limit_label">Monthly limit</string>
     <string name="budgets_empty">No budgets yet</string>
     <string name="budgets_empty_hint">Set a monthly limit for an expense category to track spending.</string>
@@ -424,7 +432,7 @@
     <string name="settings_slot_label">Slot %1$d</string>
     <string name="language_system">System</string>
     <string name="language_english">English</string>
-    <string name="language_ukrainian">Українська</string>
+    <string name="language_ukrainian">Ukrainian</string>
     <string name="settings_backup_title">Backup and restore</string>
     <string name="settings_backup_hint">Encrypted backup and CSV</string>
     <string name="settings_export_backup">Export encrypted backup</string>

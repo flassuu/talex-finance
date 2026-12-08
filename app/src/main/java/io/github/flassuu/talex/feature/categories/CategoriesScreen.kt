@@ -65,6 +65,7 @@ import io.github.flassuu.talex.ui.component.TalexMenu
 import io.github.flassuu.talex.ui.component.TalexMoreMenuButton
 import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
+import io.github.flassuu.talex.core.undo.UndoBus
 import io.github.flassuu.talex.data.preferences.CategoryColorPreferences
 import io.github.flassuu.talex.domain.model.Category
 import io.github.flassuu.talex.domain.model.CategoryKind
@@ -96,6 +97,7 @@ class CategoriesViewModel @Inject constructor(
     private val createCategory: CreateCategoryUseCase,
     private val renameCategory: RenameCategoryUseCase,
     private val colorPreferences: CategoryColorPreferences,
+    private val undoBus: UndoBus,
 ) : ViewModel() {
 
     data class FormState(
@@ -244,7 +246,11 @@ class CategoriesViewModel @Inject constructor(
     fun delete(category: Category) {
         viewModelScope.launch {
             when (val result = categoryRepository.delete(category.id)) {
-                is Outcome.Success -> local.update { it.copy(message = null) }
+                is Outcome.Success -> {
+                    undoBus.post(R.string.undo_deleted_category) { categoryRepository.undoDelete() }
+                    local.update { it.copy(message = null) }
+                }
+
                 is Outcome.Failure -> local.update {
                     it.copy(message = Message(result.error, category.id))
                 }

@@ -78,6 +78,7 @@ import io.github.flassuu.talex.domain.model.EntryType
 import io.github.flassuu.talex.domain.repository.AccountRepository
 import io.github.flassuu.talex.domain.repository.CategoryRepository
 import io.github.flassuu.talex.domain.repository.EntryRepository
+import io.github.flassuu.talex.data.preferences.CategoryColorPreferences
 import io.github.flassuu.talex.ui.component.EmptyStateCard
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.TalexMorphSurface
@@ -115,6 +116,7 @@ class EntriesViewModel @Inject constructor(
     entryRepository: EntryRepository,
     accountRepository: AccountRepository,
     categoryRepository: CategoryRepository,
+    colorPreferences: CategoryColorPreferences,
 ) : ViewModel() {
 
     private val categoryFilter = MutableStateFlow(savedStateHandle.get<String>("categoryId"))
@@ -128,17 +130,25 @@ class EntriesViewModel @Inject constructor(
         val sort: TransactionSort = TransactionSort.DATE_DESC,
         val filterCategory: Category? = null,
         val searchQuery: String = "",
+        val colors: Map<String, Long> = emptyMap(),
     )
+
+    private val controls = combine(sort, query, categoryFilter) { currentSort, currentQuery, filterId ->
+        Triple(currentSort, currentQuery, filterId)
+    }
 
     val uiState: StateFlow<UiState> = combine(
         entryRepository.observeAllWithLines(),
         accountRepository.observeAccounts(),
         categoryRepository.observeCategories(),
-        combine(sort, query) { currentSort, currentQuery -> currentSort to currentQuery },
-        categoryFilter,
-    ) { entries, accounts, categories, (currentSort, currentQuery), filterId ->
+        combine(controls, colorPreferences.colors) { c, colors -> c to colors },
+    ) { entries, accounts, categories, (controls, overrides) ->
+        val (currentSort, currentQuery, filterId) = controls
         val accountsById = accounts.associateBy { it.id }
         val categoryById = categories.associateBy { it.id }
+        val colors = categories.associate {
+            it.id to (overrides[it.id] ?: colorPreferences.defaultFor(it.id))
+        }
         val filterIds = filterId?.let { id ->
             setOf(id) + categories.filter { it.parentId == id }.map { it.id }
         }
@@ -183,6 +193,7 @@ class EntriesViewModel @Inject constructor(
             sort = currentSort,
             filterCategory = filterId?.let { categoryById[it] },
             searchQuery = currentQuery,
+            colors = colors,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
@@ -352,6 +363,7 @@ fun TransactionsScreen(
                                     entry = entry,
                                     accountName = state.accounts[entry.accountId]?.name,
                                     category = entry.categoryId?.let { state.categories[it] },
+                                    categoryColor = categoryColor(entry, state.colors),
                                     onClick = entryClick(entry, onOpenEntry, onOpenTransfer),
                                     index = index,
                                     count = dayEntries.size,
@@ -366,6 +378,7 @@ fun TransactionsScreen(
                                 entry = entry,
                                 accountName = state.accounts[entry.accountId]?.name,
                                 category = entry.categoryId?.let { state.categories[it] },
+                                categoryColor = categoryColor(entry, state.colors),
                                 onClick = entryClick(entry, onOpenEntry, onOpenTransfer),
                                 index = index,
                                 count = state.entries.size,
@@ -387,6 +400,18 @@ private fun entryClick(
     EntryType.OPENING, EntryType.ADJUSTMENT -> null
     EntryType.TRANSFER -> entry.transferGroupId?.let { groupId -> { onOpenTransfer(groupId) } }
     else -> ({ onOpenEntry(entry.id) })
+}
+
+/** The category colour for a row, or null for types without a category. */
+private fun categoryColor(entry: Entry, colors: Map<String, Long>): Color? {
+    if (entry.type == EntryType.TRANSFER ||
+        entry.type == EntryType.OPENING ||
+        entry.type == EntryType.ADJUSTMENT
+    ) {
+        return null
+    }
+    val id = entry.categoryId ?: entry.lines.firstOrNull()?.categoryId ?: return null
+    return colors[id]?.let { Color(it) }
 }
 
 @Composable
@@ -486,6 +511,7 @@ private fun TransactionRow(
     entry: Entry,
     accountName: String?,
     category: Category?,
+    categoryColor: Color?,
     onClick: (() -> Unit)?,
     index: Int,
     count: Int,
@@ -507,18 +533,19 @@ private fun TransactionRow(
         EntryType.OPENING -> Icons.Rounded.Flag
         EntryType.ADJUSTMENT -> Icons.Rounded.Tune
     }
-    val iconContainer = when (entry.type) {
-        EntryType.INCOME -> scheme.primaryContainer
-        EntryType.EXPENSE -> scheme.secondaryContainer
-        EntryType.TRANSFER -> scheme.tertiaryContainer
-        EntryType.REFUND -> scheme.surfaceContainerHighest
-        EntryType.OPENING, EntryType.ADJUSTMENT -> scheme.surfaceContainerHighest
+    val iconContainer = when {
+        categoryColor != null -> categoryColor.copy(alpha = 0.22f)
+        entry.type == EntryType.INCOME -> scheme.primaryContainer
+        entry.type == EntryType.EXPENSE -> scheme.secondaryContainer
+        entry.type == EntryType.TRANSFER -> scheme.tertiaryContainer
+        else -> scheme.surfaceContainerHighest
     }
-    val iconColor = when (entry.type) {
-        EntryType.INCOME -> scheme.onPrimaryContainer
-        EntryType.EXPENSE -> scheme.onSecondaryContainer
-        EntryType.TRANSFER -> scheme.onTertiaryContainer
-        EntryType.REFUND, EntryType.OPENING, EntryType.ADJUSTMENT -> scheme.onSurfaceVariant
+    val iconColor = when {
+        categoryColor != null -> categoryColor
+        entry.type == EntryType.INCOME -> scheme.onPrimaryContainer
+        entry.type == EntryType.EXPENSE -> scheme.onSecondaryContainer
+        entry.type == EntryType.TRANSFER -> scheme.onTertiaryContainer
+        else -> scheme.onSurfaceVariant
     }
     val amountColor = when (entry.type) {
         EntryType.INCOME -> scheme.primary

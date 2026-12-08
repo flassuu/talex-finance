@@ -201,6 +201,7 @@ fun CalculatorOverlay(
     controller: CalculatorController,
     hazeState: HazeState,
     modifier: Modifier = Modifier,
+    translucentPanel: Boolean = false,
 ) {
     val request = controller.request ?: return
     val initialExpression = remember(request) {
@@ -402,6 +403,11 @@ fun CalculatorOverlay(
                 .frostedGlass(
                     hazeState = hazeState,
                     shape = panelShape,
+                    fallbackColor = if (translucentPanel) {
+                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
                 )
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },

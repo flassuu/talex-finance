@@ -79,6 +79,7 @@ import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.money.MoneyFormat
 import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
+import io.github.flassuu.talex.core.undo.UndoBus
 import io.github.flassuu.talex.domain.model.Account
 import io.github.flassuu.talex.domain.model.Category
 import io.github.flassuu.talex.domain.model.CategoryKind
@@ -122,6 +123,7 @@ class RecurringViewModel @Inject constructor(
     accountRepository: AccountRepository,
     categoryRepository: CategoryRepository,
     private val colorPreferences: CategoryColorPreferences,
+    private val undoBus: UndoBus,
 ) : ViewModel() {
 
     data class FormState(
@@ -271,7 +273,11 @@ class RecurringViewModel @Inject constructor(
     fun delete(rule: RecurringRule) {
         viewModelScope.launch {
             when (val result = recurringRepository.delete(rule.id)) {
-                is Outcome.Success -> local.update { it.copy(message = null) }
+                is Outcome.Success -> {
+                    undoBus.post(R.string.undo_deleted_recurring) { recurringRepository.undoDelete() }
+                    local.update { it.copy(message = null) }
+                }
+
                 is Outcome.Failure -> local.update { it.copy(message = result.error) }
             }
         }

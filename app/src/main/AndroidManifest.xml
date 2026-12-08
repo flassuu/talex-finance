@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Semantic haptic feedback (ADR-0039). Normal permission, no runtime prompt. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Blurs content behind the calculator window on Android 12+. Normal permission. -->
+    <uses-permission android:name="android.permission.BLUR_BEHIND" />
 
     <application
         android:name=".TalexApplication"

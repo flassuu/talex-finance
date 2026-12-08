@@ -167,6 +167,7 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
                     }
                     val max = data.categories.maxOf { it.amount.amountMinor }.coerceAtLeast(1L)
                     data.categories.take(MAX_CATEGORIES).forEach { slice ->
+                        val color = Color(state.colors[slice.category.id] ?: 0xFFBDBDBD)
                         val fraction by animateFloatAsState(
                             targetValue = slice.amount.amountMinor.toFloat() / max,
                             animationSpec = TalexMotion.SpatialDefault,
@@ -176,9 +177,15 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
                             modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(color),
+                            )
                             Text(
                                 text = categoryDisplayName(slice.category),
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).padding(start = 8.dp),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -189,6 +196,7 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
                         }
                         CategoryShareBar(
                             fraction = fraction,
+                            color = color,
                             modifier = Modifier.fillMaxWidth().height(12.dp).clip(CircleShape),
                         )
                     }

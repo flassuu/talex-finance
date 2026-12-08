@@ -211,6 +211,18 @@ class AccountRepositoryImpl @Inject constructor(
     private val provider: DatabaseProvider,
 ) : AccountRepository {
 
+    private data class AccountSnapshot(
+        val account: AccountEntity,
+        val entries: List<EntryEntity>,
+        val lines: List<EntryLineEntity>,
+        val tags: List<EntryTagEntity>,
+        val valuations: List<ValuationEntity>,
+        val groups: List<TransferGroupEntity>,
+    )
+
+    /** Kept only so the undo snackbar can restore the last removed account. */
+    private var lastDeleted: AccountSnapshot? = null
+
     override fun observeAccounts(): Flow<List<Account>> {
         val database = provider.get() ?: return flowOf(emptyList())
         return database.accountDao().observeAllWithBalance()
@@ -359,10 +371,28 @@ class AccountRepositoryImpl @Inject constructor(
     override suspend fun deleteAccount(id: String): Outcome<Unit> {
         val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
         return try {
-            database.withTransaction {
+            val account = database.accountDao().getById(id)
+                ?: return Outcome.Failure(AppError.ACCOUNT_NOT_FOUND)
+            val snapshot = database.withTransaction {
+                val groups = database.transferDao().getGroupsForAccount(id)
+                val ownEntries = database.entryDao().allForAccount(id)
+                val partnerEntries = groups
+                    .flatMap { listOfNotNull(it.sourceEntryId, it.destinationEntryId) }
+                    .distinct()
+                    .filter { entryId -> ownEntries.none { it.id == entryId } }
+                    .mapNotNull { database.entryDao().getById(it) }
+                val entries = (ownEntries + partnerEntries).distinctBy { it.id }
+                val captured = AccountSnapshot(
+                    account = account,
+                    entries = entries,
+                    lines = entries.flatMap { database.entryLineDao().getForEntry(it.id) },
+                    tags = entries.flatMap { database.tagDao().linksForEntry(it.id) },
+                    valuations = database.valuationDao().forAccount(id),
+                    groups = groups,
+                )
                 // Remove both sides of every transfer that touches this account, so
                 // no half-transfer or dangling group remains.
-                database.transferDao().getGroupsForAccount(id).forEach { group ->
+                groups.forEach { group ->
                     listOf(group.sourceEntryId, group.destinationEntryId).forEach { entryId ->
                         database.tagDao().deleteTagsForEntry(entryId)
                         database.entryLineDao().deleteForEntry(entryId)
@@ -375,7 +405,30 @@ class AccountRepositoryImpl @Inject constructor(
                 database.entryDao().deleteForAccount(id)
                 database.valuationDao().deleteForAccount(id)
                 database.accountDao().deleteById(id)
+                captured
             }
+            lastDeleted = snapshot
+            Outcome.Success(Unit)
+        } catch (t: Throwable) {
+            Outcome.Failure(AppError.UNKNOWN)
+        }
+    }
+
+    override suspend fun undoDelete(): Outcome<Unit> {
+        val snapshot = lastDeleted ?: return Outcome.Failure(AppError.ACCOUNT_NOT_FOUND)
+        val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
+        return try {
+            database.withTransaction {
+                database.accountDao().insert(snapshot.account)
+                if (snapshot.entries.isNotEmpty()) {
+                    database.entryDao().insertAll(snapshot.entries)
+                    database.entryLineDao().insertAll(snapshot.lines)
+                    snapshot.tags.forEach { database.tagDao().insertEntryTag(it) }
+                }
+                snapshot.valuations.forEach { database.valuationDao().insert(it) }
+                snapshot.groups.forEach { database.transferDao().insertGroup(it) }
+            }
+            lastDeleted = null
             Outcome.Success(Unit)
         } catch (t: Throwable) {
             Outcome.Failure(AppError.UNKNOWN)
@@ -427,6 +480,9 @@ class CategoryRepositoryImpl @Inject constructor(
     private val provider: DatabaseProvider,
     @ApplicationContext private val context: Context,
 ) : CategoryRepository {
+
+    /** Kept only so the undo snackbar can restore the last removed category. */
+    private var lastDeleted: CategoryEntity? = null
 
     override fun observeCategories(): Flow<List<Category>> {
         val database = provider.get() ?: return flowOf(emptyList())
@@ -533,7 +589,22 @@ class CategoryRepositoryImpl @Inject constructor(
             if (database.categoryDao().countEntries(id) > 0) {
                 return Outcome.Failure(AppError.CATEGORY_IN_USE)
             }
+            val removed = database.categoryDao().getById(id)
+                ?: return Outcome.Failure(AppError.CATEGORY_NOT_FOUND)
             database.categoryDao().deleteById(id)
+            lastDeleted = removed
+            Outcome.Success(Unit)
+        } catch (t: Throwable) {
+            Outcome.Failure(AppError.UNKNOWN)
+        }
+    }
+
+    override suspend fun undoDelete(): Outcome<Unit> {
+        val removed = lastDeleted ?: return Outcome.Failure(AppError.CATEGORY_NOT_FOUND)
+        val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
+        return try {
+            database.categoryDao().insert(removed)
+            lastDeleted = null
             Outcome.Success(Unit)
         } catch (t: Throwable) {
             Outcome.Failure(AppError.UNKNOWN)
@@ -629,6 +700,11 @@ class TagRepositoryImpl @Inject constructor(
     private val provider: DatabaseProvider,
 ) : TagRepository {
 
+    private data class TagSnapshot(val tag: TagEntity, val entryIds: List<String>)
+
+    /** Kept only so the undo snackbar can restore the last removed tag. */
+    private var lastDeleted: TagSnapshot? = null
+
     override fun observeTags(): Flow<List<Tag>> {
         val database = provider.get() ?: return flowOf(emptyList())
         return database.tagDao().observeAll()
@@ -673,8 +749,25 @@ class TagRepositoryImpl @Inject constructor(
     override suspend fun delete(id: String): Outcome<Unit> {
         val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
         return runCatching {
+            val tag = database.tagDao().getById(id)
+                ?: return Outcome.Failure(AppError.TAG_NOT_FOUND)
+            val entryIds = database.tagDao().entryIdsForTag(id)
             // entry_tags rows are removed by the foreign-key cascade; entries stay.
             database.tagDao().deleteById(id)
+            lastDeleted = TagSnapshot(tag, entryIds)
+            Outcome.Success(Unit)
+        }.getOrElse { Outcome.Failure(AppError.UNKNOWN) }
+    }
+
+    override suspend fun undoDelete(): Outcome<Unit> {
+        val snapshot = lastDeleted ?: return Outcome.Failure(AppError.TAG_NOT_FOUND)
+        val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
+        return runCatching {
+            database.tagDao().insert(snapshot.tag)
+            snapshot.entryIds.forEach { entryId ->
+                database.tagDao().insertEntryTag(EntryTagEntity(entryId, snapshot.tag.id))
+            }
+            lastDeleted = null
             Outcome.Success(Unit)
         }.getOrElse { Outcome.Failure(AppError.UNKNOWN) }
     }
@@ -935,6 +1028,9 @@ class EntryRepositoryImpl @Inject constructor(
     private val provider: DatabaseProvider,
 ) : EntryRepository {
 
+    /** The id of the entry soft-deleted last, so the undo snackbar can restore it. */
+    private var lastDeletedEntryId: String? = null
+
     override fun observeForAccount(accountId: String): Flow<List<Entry>> {
         val database = provider.get() ?: return flowOf(emptyList())
         return database.entryDao().observeForAccount(accountId)
@@ -1038,6 +1134,19 @@ class EntryRepositoryImpl @Inject constructor(
         }
         return try {
             database.entryDao().softDelete(id, System.currentTimeMillis())
+            lastDeletedEntryId = id
+            Outcome.Success(Unit)
+        } catch (t: Throwable) {
+            Outcome.Failure(AppError.UNKNOWN)
+        }
+    }
+
+    override suspend fun undoDelete(): Outcome<Unit> {
+        val id = lastDeletedEntryId ?: return Outcome.Failure(AppError.ENTRY_NOT_FOUND)
+        val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
+        return try {
+            database.entryDao().restore(id, System.currentTimeMillis())
+            lastDeletedEntryId = null
             Outcome.Success(Unit)
         } catch (t: Throwable) {
             Outcome.Failure(AppError.UNKNOWN)
@@ -1105,6 +1214,9 @@ private suspend fun linkTags(
 class TransferRepositoryImpl @Inject constructor(
     private val provider: DatabaseProvider,
 ) : TransferRepository {
+
+    /** The group id of the transfer soft-deleted last, for the undo snackbar. */
+    private var lastDeletedGroupId: String? = null
 
     override fun observeTransfers(): Flow<List<Transfer>> {
         val database = provider.get() ?: return flowOf(emptyList())
@@ -1240,6 +1352,25 @@ class TransferRepositoryImpl @Inject constructor(
                 database.entryDao().softDelete(group.sourceEntryId, now)
                 database.entryDao().softDelete(group.destinationEntryId, now)
             }
+            lastDeletedGroupId = id
+            Outcome.Success(Unit)
+        } catch (t: Throwable) {
+            Outcome.Failure(AppError.UNKNOWN)
+        }
+    }
+
+    override suspend fun undoDelete(): Outcome<Unit> {
+        val id = lastDeletedGroupId ?: return Outcome.Failure(AppError.ENTRY_NOT_FOUND)
+        val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
+        val group = database.transferDao().getGroup(id)
+            ?: return Outcome.Failure(AppError.ENTRY_NOT_FOUND)
+        return try {
+            val now = System.currentTimeMillis()
+            database.withTransaction {
+                database.entryDao().restore(group.sourceEntryId, now)
+                database.entryDao().restore(group.destinationEntryId, now)
+            }
+            lastDeletedGroupId = null
             Outcome.Success(Unit)
         } catch (t: Throwable) {
             Outcome.Failure(AppError.UNKNOWN)
@@ -1330,6 +1461,9 @@ class RecurringRepositoryImpl @Inject constructor(
     private val provider: DatabaseProvider,
 ) : RecurringRepository {
 
+    /** Kept only so the undo snackbar can restore the last removed rule. */
+    private var lastDeleted: RecurringRuleEntity? = null
+
     override fun observeRules(): Flow<List<RecurringRule>> {
         val database = provider.get() ?: return flowOf(emptyList())
         return database.recurringDao().observeAll()
@@ -1396,7 +1530,22 @@ class RecurringRepositoryImpl @Inject constructor(
     override suspend fun delete(id: String): Outcome<Unit> {
         val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
         return try {
+            val removed = database.recurringDao().getById(id)
+                ?: return Outcome.Failure(AppError.ENTRY_NOT_FOUND)
             database.recurringDao().deleteById(id)
+            lastDeleted = removed
+            Outcome.Success(Unit)
+        } catch (t: Throwable) {
+            Outcome.Failure(AppError.UNKNOWN)
+        }
+    }
+
+    override suspend fun undoDelete(): Outcome<Unit> {
+        val removed = lastDeleted ?: return Outcome.Failure(AppError.ENTRY_NOT_FOUND)
+        val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
+        return try {
+            database.recurringDao().insert(removed)
+            lastDeleted = null
             Outcome.Success(Unit)
         } catch (t: Throwable) {
             Outcome.Failure(AppError.UNKNOWN)
@@ -1500,6 +1649,9 @@ class ValuationRepositoryImpl @Inject constructor(
     private val provider: DatabaseProvider,
 ) : ValuationRepository {
 
+    /** Kept only so the undo snackbar can restore the last removed valuation. */
+    private var lastDeleted: ValuationEntity? = null
+
     override fun observeAll(): Flow<List<Valuation>> {
         val database = provider.get() ?: return flowOf(emptyList())
         return database.valuationDao().observeAll()
@@ -1569,7 +1721,20 @@ class ValuationRepositoryImpl @Inject constructor(
     override suspend fun delete(id: String): Outcome<Unit> {
         val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
         return runCatching {
+            val removed = database.valuationDao().getById(id)
+                ?: return Outcome.Failure(AppError.VALUATION_NOT_FOUND)
             database.valuationDao().deleteById(id)
+            lastDeleted = removed
+            Outcome.Success(Unit)
+        }.getOrElse { Outcome.Failure(AppError.UNKNOWN) }
+    }
+
+    override suspend fun undoDelete(): Outcome<Unit> {
+        val removed = lastDeleted ?: return Outcome.Failure(AppError.VALUATION_NOT_FOUND)
+        val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
+        return runCatching {
+            database.valuationDao().insert(removed)
+            lastDeleted = null
             Outcome.Success(Unit)
         }.getOrElse { Outcome.Failure(AppError.UNKNOWN) }
     }
@@ -1655,6 +1820,14 @@ class GoalRepositoryImpl @Inject constructor(
     private val provider: DatabaseProvider,
 ) : GoalRepository {
 
+    private data class GoalSnapshot(
+        val goal: GoalEntity,
+        val contributions: List<GoalContributionEntity>,
+    )
+
+    /** Kept only so the undo snackbar can restore the last removed goal. */
+    private var lastDeleted: GoalSnapshot? = null
+
     override fun observeGoals(): Flow<List<Goal>> {
         val database = provider.get() ?: return flowOf(emptyList())
         return database.goalDao().observeAllWithTotal()
@@ -1721,8 +1894,23 @@ class GoalRepositoryImpl @Inject constructor(
     override suspend fun delete(id: String): Outcome<Unit> {
         val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
         return runCatching {
+            val row = database.goalDao().getByIdWithTotal(id)
+                ?: return Outcome.Failure(AppError.GOAL_NOT_FOUND)
+            val contributions = database.goalDao().contributionsFor(id)
             // Contributions are removed by the foreign-key cascade.
             database.goalDao().deleteById(id)
+            lastDeleted = GoalSnapshot(row.goal, contributions)
+            Outcome.Success(Unit)
+        }.getOrElse { Outcome.Failure(AppError.UNKNOWN) }
+    }
+
+    override suspend fun undoDelete(): Outcome<Unit> {
+        val snapshot = lastDeleted ?: return Outcome.Failure(AppError.GOAL_NOT_FOUND)
+        val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
+        return runCatching {
+            database.goalDao().insert(snapshot.goal)
+            snapshot.contributions.forEach { database.goalDao().insertContribution(it) }
+            lastDeleted = null
             Outcome.Success(Unit)
         }.getOrElse { Outcome.Failure(AppError.UNKNOWN) }
     }
