@@ -91,14 +91,15 @@ Floating chrome uses real-time backdrop blur via `dev.chrisbanes.haze`
     **Settings ▸ Appearance ▸ Frosted blur**.
   - Tonal tint overlay: `surfaceContainerHigh` at `0.72` alpha by default, tunable
     `0.2-1.0` opacity in the same expanded blur section. The dock, top bars,
-    calculator and speed-dial all follow the two values.
+    calculator and speed-dial all follow the two values. The section opens by
+    itself as soon as the switch is on; there is no chevron to hunt for.
   - Rim border: `1.dp` stroke using `outlineVariant.copy(alpha = 0.45f)` (outer
     container) and `primary.copy(alpha = 0.40f)` on the active navigation pill.
 - **Fallback and toggle:** when **Settings ▸ Appearance ▸ Frosted blur** is turned
   off (or on devices where hardware blur is unavailable), `Modifier.frostedGlass`
   falls back cleanly to an opaque tonal fill (`surfaceContainerHigh` with the same
-  `1.dp` `outlineVariant` rim). The switch itself is the main control; a chevron
-  beside it expands the strength and opacity sliders and folds them away again.
+  `1.dp` `outlineVariant` rim). The switch itself is the main control; when it is
+  on, the strength and opacity sliders appear below it.
 - **Later (post-release):** refractive liquid-glass shaders (lens distortion and
   chromatic edge dispersion, as in ClearPDF) will layer on top of this `Haze`
   pipeline as an optional preset.
@@ -458,7 +459,7 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
 
 1. **Connected Type Selector (`EntryTypeBar`):**
    - At the top of `EntryEditScreen`: a horizontal M3 Expressive connected
-     segmented button bar (`Expense`, `Income`, `Split`, `Refund`, `Transfer`).
+     segmented button bar (`Expense`, `Income`, `Split`, `Transfer`, `Refund`).
      All five types are always present, including while editing; switching an
      existing entry to `Transfer` converts it into a transfer on save.
    - Swiping left or right across the form switches to the next or previous
@@ -494,11 +495,11 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
      every key, `Feel.Tick` on a caret tap, `Feel.Confirm` on `✓`, and
      `Feel.Reject` with a shake on an invalid expression.
 5. **Top-bar actions capsule and dock confirmation:**
-   - The form's top-bar actions collapse into one three-dot button on a tonal
-     capsule (`surfaceContainerHigh`). Tapping it expands `Save`, the refund
-     action when it applies and `Delete` from the right with a horizontal
-     expand-and-fade; a tap on the three-dot button folds them back, and they
-     collapse on their own after five quiet seconds.
+   - The form's top-bar actions collapse into a plain three-dot icon button.
+     Tapping it grows a tonal capsule (`surfaceContainer`) behind `Save`, the
+     refund action when it applies and `Delete`, expanding from the right with a
+     horizontal expand-and-fade; a tap on the three-dot button folds them back,
+     and they collapse on their own after five quiet seconds.
    - Once the form holds a positive amount and a category (or a refund target or
      a transfer destination), the dock's centre `+` morphs into a confirmation
      check with a scale-and-fade. Tapping it saves the form, so a transaction can
