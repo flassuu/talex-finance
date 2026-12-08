@@ -533,9 +533,13 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
   - Grouped by role/type into segmented stacks with group subtotals.
   - Each account row shows a type icon (checking, savings, cash, card, investment,
     loan, property, vehicle, other), derived from the account type — no extra data.
-  - `AccountDetailScreen` features a large balance header, valuation history or
-    transaction list, and clean action pills for `Adjust balance`, `Add valuation`,
-    `Role & Risk` and `Archive`.
+  - `AccountDetailScreen` uses a large top bar with the account name and one
+    three-dot action capsule (Edit, Adjust balance, Archive, Delete), so no action
+    appears twice. The balance sits in a gradient hero card with type, currency
+    and archived chips. The ledger history is grouped by day into the same
+    segmented stacks as the Transactions screen, with date headers, a daily net
+    and a tap that opens the entry or transfer editor; valuation accounts show
+    their valuation history in the same rows.
 - **Budgets & Goals (`BudgetsScreen`, `GoalsScreen`, `GoalDetailScreen`):**
   - Shared expressive `PeriodSelector` pill bar (`< Month Year >`).
   - Rounded thick progress bars (`12.dp` height, `CircleShape` track and indicator

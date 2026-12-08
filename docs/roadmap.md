@@ -1175,7 +1175,8 @@ the `.talex` snapshot is still tested on a clean install.
 ### 9.7 Accounts redesign and analytics polish
 
 - The accounts list and detail screens are brought fully into the segmented,
-  frosted style of the rest of the shell.
+  frosted style of the rest of the shell. The detail was redesigned in 0.8.4:
+  large top bar, balance hero, one action capsule and a day-grouped history.
 - Analytics and category reports are polished: the donut already uses category
   colours, and the charts gain clearer legends, empty states and any missing
   TalkBack summaries.
