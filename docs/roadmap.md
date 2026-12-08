@@ -960,7 +960,10 @@ debug/release builds are green; the instrumentation suite waits for a device.
 entries, transfers, accounts, categories, tags, goals and recurring rules;
 category colours in the transaction list and the analytics legend; localized
 language names; the renamed Insights surface; and a real window blur behind the
-calculator on Android 12+.
+calculator on Android 12+. 0.8.2 (2026-12-08) adds tunable blur strength and
+opacity, the dock confirmation check, the three-dot form action capsule, restores
+the calculator's frosted backdrop by rendering it in-window, and fixes the
+calculator fling twitch.
 
 ### 8.1 Appearance: expanded palettes and a dynamic-first row
 

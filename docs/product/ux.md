@@ -82,16 +82,23 @@ Floating chrome uses real-time backdrop blur via `dev.chrisbanes.haze`
   1. The floating bottom navigation pill and the detached right-hand FAB island.
   2. The drop-up FAB speed-dial item cards (`=FABs`).
   3. Top app bars (`TalexTopBar`) once scrolling content passes underneath them.
+  4. The calculator panel (`CalculatorOverlay`). It is rendered in the main
+     window, above the dock, so it samples the same backdrop; a screen that owns
+     a dialog with an amount field hides that dialog while the calculator is open
+     and shows it again when the value is confirmed.
 - **Visual recipe (`Modifier.frostedGlass`):**
-  - Backdrop blur radius: `20.dp`.
-  - Tonal tint overlay: `surfaceContainerHigh.copy(alpha = 0.72f)` in Dark/Light,
-    `surfaceContainer.copy(alpha = 0.78f)` in AMOLED mode.
+  - Backdrop blur radius: `20.dp` by default, tunable `0-48.dp` in
+    **Settings ▸ Appearance ▸ Frosted blur**.
+  - Tonal tint overlay: `surfaceContainerHigh` at `0.72` alpha by default, tunable
+    `0.2-1.0` opacity in the same expanded blur section. The dock, top bars,
+    calculator and speed-dial all follow the two values.
   - Rim border: `1.dp` stroke using `outlineVariant.copy(alpha = 0.45f)` (outer
     container) and `primary.copy(alpha = 0.40f)` on the active navigation pill.
 - **Fallback and toggle:** when **Settings ▸ Appearance ▸ Frosted blur** is turned
   off (or on devices where hardware blur is unavailable), `Modifier.frostedGlass`
   falls back cleanly to an opaque tonal fill (`surfaceContainerHigh` with the same
-  `1.dp` `outlineVariant` rim).
+  `1.dp` `outlineVariant` rim). The switch itself is the main control; a chevron
+  beside it expands the strength and opacity sliders and folds them away again.
 - **Later (post-release):** refractive liquid-glass shaders (lens distortion and
   chromatic edge dispersion, as in ClearPDF) will layer on top of this `Haze`
   pipeline as an optional preset.
@@ -452,6 +459,8 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
 1. **Connected Type Selector (`EntryTypeBar`):**
    - At the top of `EntryEditScreen`: a horizontal M3 Expressive connected
      segmented button bar (`Expense`, `Income`, `Split`, `Refund`, `Transfer`).
+     All five types are always present, including while editing; switching an
+     existing entry to `Transfer` converts it into a transfer on save.
    - Swiping left or right across the form switches to the next or previous
      type; the content below the bar slides in from the direction of the change.
    - Switching type plays `Feel.ToggleOn`, morphs the selected segment from
@@ -484,6 +493,16 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
    - **Keys:** the app font, a bolder weight, a backspace icon, `Feel.Tap` on
      every key, `Feel.Tick` on a caret tap, `Feel.Confirm` on `✓`, and
      `Feel.Reject` with a shake on an invalid expression.
+5. **Top-bar actions capsule and dock confirmation:**
+   - The form's top-bar actions collapse into one three-dot button on a tonal
+     capsule (`surfaceContainerHigh`). Tapping it expands `Save`, the refund
+     action when it applies and `Delete` from the right with a horizontal
+     expand-and-fade; a tap on the three-dot button folds them back, and they
+     collapse on their own after five quiet seconds.
+   - Once the form holds a positive amount and a category (or a refund target or
+     a transfer destination), the dock's centre `+` morphs into a confirmation
+     check with a scale-and-fade. Tapping it saves the form, so a transaction can
+     be completed without reaching the top bar.
 
 ### 8.3 Unlock and Onboarding Wizard (Hero Moment #3)
 
@@ -589,7 +608,9 @@ same segmented style as the rest of Settings:
   restores the removed data (a soft-deleted entry or a re-inserted snapshot).
 - **Snackbar:** a tonal card at the dialog width, swipe-dismissible, with a thin
   timer bar on its bottom edge. A new message replaces the current one instead
-  of queuing behind it.
+  of queuing behind it. It sits a fixed gap above the dock while the dock is
+  visible and follows the dock down when a scroll hides it, so its bottom offset
+  splits between the dock height and the navigation bar inset.
 - **Calculator window:** the calculator floats above every dialog; on Android 12
   and later the system blurs the content behind its window so it still reads as
   frosted, with the tonal panel as the fallback.
