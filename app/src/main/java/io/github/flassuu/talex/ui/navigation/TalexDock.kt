@@ -65,6 +65,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -164,6 +165,12 @@ class DockScrollState {
 
 @Composable
 fun rememberDockScrollState(): DockScrollState = remember { DockScrollState() }
+
+/**
+ * The shell's dock scroll state, so a screen can bring the dock back when the
+ * user changes a setting while it was hidden by a scroll.
+ */
+val LocalDockScrollState = staticCompositionLocalOf<DockScrollState?> { null }
 
 /**
  * Hit-testing geometry measured in root coordinates. Measuring the real bounds

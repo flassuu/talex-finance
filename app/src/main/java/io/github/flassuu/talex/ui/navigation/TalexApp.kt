@@ -217,6 +217,7 @@ private fun MainShell(dock: List<String>, fab: List<String>, undoBus: UndoBus) {
     CompositionLocalProvider(
         LocalCalculatorController provides calculator,
         LocalEntrySaveController provides entrySave,
+        LocalDockScrollState provides dockScroll,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
         Box(

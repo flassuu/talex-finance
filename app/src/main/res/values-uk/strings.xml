@@ -685,8 +685,6 @@
     <string name="settings_appearance_hint">Тема, колір і рух</string>
     <string name="appearance_blur">Розмиття скла</string>
     <string name="appearance_blur_hint">Розмивати вміст під плаваючими панелями</string>
-    <string name="appearance_blur_expand">Налаштування розмиття</string>
-    <string name="appearance_blur_collapse">Сховати налаштування розмиття</string>
     <string name="appearance_blur_strength">Сила</string>
     <string name="appearance_blur_opacity">Прозорість</string>
     <string name="settings_currency_hint">Базова валюта та курси</string>

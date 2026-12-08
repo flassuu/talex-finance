@@ -32,9 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -42,16 +40,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -67,7 +62,7 @@ import io.github.flassuu.talex.ui.component.TalexLargeTopBar
 import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
 import io.github.flassuu.talex.ui.component.TalexSegmentedPicker
 import io.github.flassuu.talex.ui.component.TalexSettingCard
-import io.github.flassuu.talex.ui.motion.TalexMotion
+import io.github.flassuu.talex.ui.navigation.LocalDockScrollState
 import kotlin.math.roundToInt
 
 @Composable
@@ -76,6 +71,9 @@ fun AppearanceSettingsScreen(
     viewModel: AppearanceViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val dockScroll = LocalDockScrollState.current
+    // Changing a setting brings the dock back if a scroll had hidden it.
+    LaunchedEffect(state) { dockScroll?.show() }
 
     Scaffold(
         topBar = {
@@ -205,17 +203,6 @@ fun AppearanceSettingsScreen(
 
             TalexSegmentedGroup {
                 SegmentedSwitchItem(
-                    title = stringResource(R.string.appearance_blur),
-                    subtitle = stringResource(R.string.appearance_blur_hint),
-                    checked = state.frostedBlur,
-                    onCheckedChange = viewModel::setFrostedBlur,
-                    index = 0,
-                    count = 1,
-                )
-            }
-
-            TalexSegmentedGroup {
-                SegmentedSwitchItem(
                     title = stringResource(R.string.appearance_haptics),
                     subtitle = stringResource(R.string.appearance_haptics_hint),
                     checked = state.haptics,
@@ -229,8 +216,8 @@ fun AppearanceSettingsScreen(
 }
 
 /**
- * The frosted-blur row: the switch is the main control and, while it is on, a
- * chevron expands the strength and opacity sliders (ADR-0039 follow-up).
+ * The frosted-blur row: the switch is the main control and, while it is on, the
+ * strength and opacity sliders appear automatically below it.
  */
 @Composable
 private fun BlurSettings(
@@ -241,13 +228,6 @@ private fun BlurSettings(
     onRadiusChange: (Float) -> Unit,
     onOpacityChange: (Float) -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    val rotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = TalexMotion.SpatialFast,
-        label = "blurChevron",
-    )
-
     TalexSettingCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
@@ -262,22 +242,9 @@ private fun BlurSettings(
                 )
             }
             Switch(checked = enabled, onCheckedChange = onEnabledChange)
-            if (enabled) {
-                IconButton(onClick = { expanded = !expanded }) {
-                    Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = stringResource(
-                            if (expanded) R.string.appearance_blur_collapse
-                            else R.string.appearance_blur_expand,
-                        ),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.graphicsLayer { rotationZ = rotation },
-                    )
-                }
-            }
         }
         AnimatedVisibility(
-            visible = enabled && expanded,
+            visible = enabled,
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut(),
         ) {

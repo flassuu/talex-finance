@@ -6,6 +6,19 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-12-08
+
+### Changed
+
+- The three-dot form action is a plain icon button when collapsed and grows into a tonal capsule only while the actions are open, so it no longer reads as a large floating button.
+- The blur settings now open by themselves as soon as Frosted blur is on; the chevron is gone.
+- Transfer and Refund swapped places in the entry-type bar, so Transfer sits fourth.
+
+### Fixed
+
+- Appearance showed the Frosted blur switch twice.
+- Changing a setting on Appearance or Navigation brings the dock back if a scroll had hidden it.
+
 ## [0.8.2] - 2026-12-08
 
 ### Added

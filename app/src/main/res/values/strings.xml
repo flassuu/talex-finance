@@ -693,8 +693,6 @@
     <string name="appearance_font_system">System</string>
     <string name="appearance_blur">Frosted blur</string>
     <string name="appearance_blur_hint">Blur content behind floating bars</string>
-    <string name="appearance_blur_expand">Blur settings</string>
-    <string name="appearance_blur_collapse">Hide blur settings</string>
     <string name="appearance_blur_strength">Strength</string>
     <string name="appearance_blur_opacity">Opacity</string>
     <string name="appearance_haptics">Haptic feedback</string>

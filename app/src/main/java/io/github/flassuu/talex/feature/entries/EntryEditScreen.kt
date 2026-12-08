@@ -2,6 +2,7 @@ package io.github.flassuu.talex.feature.entries
 
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.fadeIn
@@ -13,6 +14,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,7 +60,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -642,9 +643,9 @@ class EntryEditViewModel @Inject constructor(
 }
 
 /**
- * The form's top-bar actions collapse into one three-dot button and expand into
- * a tonal capsule (save, refund, delete) on tap. They fold back on their own
- * after five quiet seconds, so the bar never stays busy.
+ * The form's top-bar actions collapse into a plain three-dot button and expand
+ * into a tonal capsule (save, refund, delete) on tap. They fold back on their
+ * own after five quiet seconds, so the bar never stays busy.
  */
 @Composable
 private fun EntryActionsCapsule(
@@ -670,57 +671,67 @@ private fun EntryActionsCapsule(
         animationSpec = TalexMotion.SpatialFast,
         label = "entryActionsTurn",
     )
+    val capsule by animateColorAsState(
+        targetValue = if (expanded) {
+            MaterialTheme.colorScheme.surfaceContainer
+        } else {
+            Color.Transparent
+        },
+        animationSpec = tween(180),
+        label = "entryActionsCapsule",
+    )
 
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    Row(
+        modifier = Modifier
+            .height(48.dp)
+            .clip(CircleShape)
+            .background(capsule),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AnimatedVisibility(
-                visible = expanded,
-                enter = expandHorizontally(expandFrom = Alignment.End) + fadeIn(),
-                exit = shrinkHorizontally(shrinkTowards = Alignment.End) + fadeOut(),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onSave, enabled = canSave) {
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandHorizontally(expandFrom = Alignment.End) + fadeIn(),
+            exit = shrinkHorizontally(shrinkTowards = Alignment.End) + fadeOut(),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onSave, enabled = canSave) {
+                    Icon(
+                        imageVector = Icons.Outlined.Check,
+                        contentDescription = stringResource(R.string.save_action),
+                    )
+                }
+                if (canRefund) {
+                    IconButton(onClick = onRefund) {
                         Icon(
-                            imageVector = Icons.Outlined.Check,
-                            contentDescription = stringResource(R.string.save_action),
+                            imageVector = Icons.Outlined.Undo,
+                            contentDescription = stringResource(R.string.create_refund),
                         )
                     }
-                    if (canRefund) {
-                        IconButton(onClick = onRefund) {
-                            Icon(
-                                imageVector = Icons.Outlined.Undo,
-                                contentDescription = stringResource(R.string.create_refund),
-                            )
-                        }
-                    }
-                    if (canDelete) {
-                        IconButton(onClick = onDelete) {
-                            Icon(
-                                imageVector = Icons.Outlined.Delete,
-                                contentDescription = stringResource(R.string.delete_entry),
-                            )
-                        }
+                }
+                if (canDelete) {
+                    IconButton(onClick = onDelete) {
+                        Icon(
+                            imageVector = Icons.Outlined.Delete,
+                            contentDescription = stringResource(R.string.delete_entry),
+                        )
                     }
                 }
             }
-            IconButton(
-                onClick = {
-                    haptics?.perform(Feel.Tap)
-                    expanded = !expanded
-                },
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.MoreVert,
-                    contentDescription = stringResource(
-                        if (expanded) R.string.entry_actions_collapse
-                        else R.string.entry_actions_expand,
-                    ),
-                    modifier = Modifier.graphicsLayer { rotationZ = turn },
-                )
-            }
+        }
+        IconButton(
+            onClick = {
+                haptics?.perform(Feel.Tap)
+                expanded = !expanded
+            },
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.MoreVert,
+                contentDescription = stringResource(
+                    if (expanded) R.string.entry_actions_collapse
+                    else R.string.entry_actions_expand,
+                ),
+                modifier = Modifier.graphicsLayer { rotationZ = turn },
+            )
         }
     }
 }
@@ -765,8 +776,8 @@ fun EntryEditScreen(
     val modeIndex = when {
         form.split -> 2
         form.type == EntryType.INCOME -> 1
-        form.type == EntryType.REFUND -> 3
-        form.type == EntryType.TRANSFER -> 4
+        form.type == EntryType.TRANSFER -> 3
+        form.type == EntryType.REFUND -> 4
         else -> 0
     }
     val contentSlide = remember { Animatable(0f) }
@@ -783,8 +794,8 @@ fun EntryEditScreen(
             0 -> viewModel.onTypeChange(EntryType.EXPENSE)
             1 -> viewModel.onTypeChange(EntryType.INCOME)
             2 -> viewModel.onSplitChange(true)
-            3 -> viewModel.onTypeChange(EntryType.REFUND)
-            4 -> viewModel.onTypeChange(EntryType.TRANSFER)
+            3 -> viewModel.onTypeChange(EntryType.TRANSFER)
+            4 -> viewModel.onTypeChange(EntryType.REFUND)
         }
     }
     val currentMode by rememberUpdatedState(modeIndex)
@@ -921,15 +932,15 @@ fun EntryEditScreen(
                     )
                     add(
                         EntryTypeOption(
-                            labelRes = R.string.entry_type_refund,
-                            selected = form.type == EntryType.REFUND,
-                        ) { viewModel.onTypeChange(EntryType.REFUND) },
-                    )
-                    add(
-                        EntryTypeOption(
                             labelRes = R.string.entry_type_transfer,
                             selected = form.type == EntryType.TRANSFER,
                         ) { viewModel.onTypeChange(EntryType.TRANSFER) },
+                    )
+                    add(
+                        EntryTypeOption(
+                            labelRes = R.string.entry_type_refund,
+                            selected = form.type == EntryType.REFUND,
+                        ) { viewModel.onTypeChange(EntryType.REFUND) },
                     )
                 },
             )

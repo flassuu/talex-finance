@@ -56,6 +56,7 @@ import io.github.flassuu.talex.ui.component.NavDestination
 import io.github.flassuu.talex.ui.component.TalexLargeTopBar
 import io.github.flassuu.talex.ui.haptics.Feel
 import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
+import io.github.flassuu.talex.ui.navigation.LocalDockScrollState
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -249,6 +250,9 @@ fun NavigationSettingsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val setup = state.navigationSetup
+    val dockScroll = LocalDockScrollState.current
+    // Reordering the zones brings the dock back if it was hidden by a scroll.
+    LaunchedEffect(setup) { dockScroll?.show() }
     val haptics = LocalTalexHaptics.current
     val paddings = LocalTalexPaddings.current
     val rowHeight = 42.dp + paddings.medium
