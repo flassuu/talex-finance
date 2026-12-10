@@ -258,6 +258,16 @@ class AppSessionManager @Inject constructor(
         Outcome.Success(Unit)
     }
 
+    /**
+     * Deletes the whole profile: closes the database, wipes the key, removes the
+     * database files and the KDF sidecar, and returns to first-run setup
+     * (ADR-0047). The caller must have collected the three explicit confirmations.
+     */
+    suspend fun wipeAllData(): Outcome<Unit> = withContext(Dispatchers.IO) {
+        wipeProfile()
+        Outcome.Success(Unit)
+    }
+
     private fun wipeProfile() {
         closeDatabase()
         currentKey?.fill(0)

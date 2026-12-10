@@ -85,6 +85,27 @@ class SettingsViewModel @Inject constructor(
         val demo: Boolean = false,
     )
 
+    /** The three explicit confirmations required to wipe the profile (ADR-0047). */
+    enum class WipeStep {
+        UNDERSTOOD,
+        BACKED_UP,
+        IRREVERSIBLE,
+    }
+
+    data class WipeState(
+        val understood: Boolean = false,
+        val backedUp: Boolean = false,
+        val irreversible: Boolean = false,
+    ) {
+        val armed: Boolean get() = understood && backedUp && irreversible
+
+        fun toggled(step: WipeStep): WipeState = when (step) {
+            WipeStep.UNDERSTOOD -> copy(understood = !understood)
+            WipeStep.BACKED_UP -> copy(backedUp = !backedUp)
+            WipeStep.IRREVERSIBLE -> copy(irreversible = !irreversible)
+        }
+    }
+
     data class UiState(
         val baseCurrency: String = "",
         val language: AppLanguage = AppLanguage.SYSTEM,
@@ -104,6 +125,7 @@ class SettingsViewModel @Inject constructor(
         val csvMapping: CsvMappingState? = null,
         val importReport: ImportReport? = null,
         val changePassphrase: ChangePassphraseState? = null,
+        val wipe: WipeState = WipeState(),
     )
 
     private data class LocalState(
@@ -119,6 +141,7 @@ class SettingsViewModel @Inject constructor(
         val csvMapping: CsvMappingState? = null,
         val importReport: ImportReport? = null,
         val changePassphrase: ChangePassphraseState? = null,
+        val wipe: WipeState = WipeState(),
     )
 
     private val local = MutableStateFlow(
@@ -159,6 +182,7 @@ class SettingsViewModel @Inject constructor(
             csvMapping = state.csvMapping,
             importReport = state.importReport,
             changePassphrase = state.changePassphrase,
+            wipe = state.wipe,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
@@ -283,6 +307,23 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun requestDeleteDemo() = local.update { it.copy(showDeleteDemoDialog = true) }
+
+    /** Toggles one of the three wipe confirmations (ADR-0047). */
+    fun toggleWipeStep(step: WipeStep) = local.update { it.copy(wipe = it.wipe.toggled(step)) }
+
+    /**
+     * Wipes the whole profile once all three confirmations are on. The session
+     * moves to first-run setup, so the shell closes itself and shows onboarding.
+     */
+    fun wipeAllData() {
+        val wipe = local.value.wipe
+        if (!wipe.armed || local.value.busy) return
+        viewModelScope.launch {
+            local.update { it.copy(busy = true) }
+            session.wipeAllData()
+            local.update { it.copy(busy = false) }
+        }
+    }
 
     fun cancelDeleteDemo() = local.update { it.copy(showDeleteDemoDialog = false) }
 
