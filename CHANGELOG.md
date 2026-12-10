@@ -6,6 +6,17 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-11
+
+### Changed
+
+- The quick-add fan is one opaque, tinted half-ring on a modal scrim that stops at the dock: the form behind no longer shows through, the labels and icons are drawn in the same layer as the sectors, and the ring is positioned from the measured plus centre instead of layout arithmetic.
+- Sector fills blend each type accent with the surface, the hover highlight and reveal use short decelerating tweens, and the fan opens at 132 dp so it stays thumb-reachable.
+
+### Fixed
+
+- Screen transitions no longer use springs that overshoot: top-level destinations use a clean fade-through (exit 120 ms, enter 200 ms after a 60 ms delay) and hierarchy pushes use the platform fade-while-sliding pattern (300 ms emphasized decelerate). Reduced motion keeps only subtle fades.
+
 ## [0.9.1] - 2026-12-10
 
 ### Fixed
