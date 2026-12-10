@@ -85,7 +85,7 @@ class SettingsViewModel @Inject constructor(
         val demo: Boolean = false,
     )
 
-    /** The three explicit confirmations required to wipe the profile (ADR-0047). */
+    /** The three explicit confirmations required to wipe the profile (ADR-0045). */
     enum class WipeStep {
         UNDERSTOOD,
         BACKED_UP,
@@ -242,7 +242,7 @@ class SettingsViewModel @Inject constructor(
         navigationPreferences.set(dock, fab, hidden)
     }
 
-    /** The sectors of the quick-add fan (ADR-0048), ordered left to right. */
+    /** The sectors of the quick-add fan (ADR-0046), ordered left to right. */
     val fanSectors: StateFlow<List<QuickAddType>> = fanPreferences.sectors
 
     fun setFan(sectors: List<QuickAddType>) = fanPreferences.set(sectors)
@@ -308,7 +308,7 @@ class SettingsViewModel @Inject constructor(
 
     fun requestDeleteDemo() = local.update { it.copy(showDeleteDemoDialog = true) }
 
-    /** Toggles one of the three wipe confirmations (ADR-0047). */
+    /** Toggles one of the three wipe confirmations (ADR-0045). */
     fun toggleWipeStep(step: WipeStep) = local.update { it.copy(wipe = it.wipe.toggled(step)) }
 
     /**

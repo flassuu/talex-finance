@@ -10,7 +10,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The sectors of the centre-button quick-add fan (ADR-0048). Like the navigation
+ * The sectors of the centre-button quick-add fan (ADR-0046). Like the navigation
  * zones, the choice is UI chrome stored in plaintext `SharedPreferences`, so it
  * is available before the database is unlocked and holds no financial data.
  */

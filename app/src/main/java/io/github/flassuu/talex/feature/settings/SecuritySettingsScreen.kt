@@ -157,7 +157,7 @@ fun SecuritySettingsScreen(
             }
 
             if (!state.isDemo) {
-                // Destructive reset behind three explicit switches (ADR-0047).
+                // Destructive reset behind three explicit switches (ADR-0045).
                 Text(
                     text = stringResource(R.string.settings_wipe_title),
                     style = MaterialTheme.typography.titleLarge,

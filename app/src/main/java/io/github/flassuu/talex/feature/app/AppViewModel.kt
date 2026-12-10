@@ -40,7 +40,7 @@ class AppViewModel @Inject constructor(
     /** The three navigation zones, available before the database is opened (ADR-0034). */
     val navigationSetup: StateFlow<NavigationSetup> = navigationPreferences.setup
 
-    /** The quick-add fan sectors, available before unlock (ADR-0048). */
+    /** The quick-add fan sectors, available before unlock (ADR-0046). */
     val fanSectors: StateFlow<List<QuickAddType>> = fanPreferences.sectors
 
     private val _isDemo = MutableStateFlow(session.isDemoProfile())

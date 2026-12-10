@@ -58,7 +58,7 @@ the [decision log](decisions/README.md); unresolved choices live in
 | Category and account icons | Account icons derived from the account type; assignable category icons stored in a new `categories.icon` column (schema v6) | 9 |
 | Extended export | Full-fidelity CSV (accounts, categories, transactions, budgets, goals) plus the encrypted `.talex` snapshot; supersedes ADR-0027 | 9 |
 | Delete all data | A danger-zone wipe of the entire database behind a triple confirmation | 9 |
-| Quick-add fan | A configurable half-ring of two to five transaction types opened by holding and swiping up from the centre `+` (ADR-0048) | 9 |
+| Quick-add fan | A configurable half-ring of two to five transaction types opened by holding and swiping up from the centre `+` (ADR-0046) | 9 |
 | CSV format | Transactions and categories; one row per split line, linked transfer pairs, stable id or content-hash dedup (ADR-0027) | 4 |
 | Backup | Single-file encrypted snapshot container (ADR-0028) | 4 |
 | Portability | Encrypted snapshot backup, CSV import/export, migration (D-032) | 4 |
@@ -1102,7 +1102,7 @@ block stack (ADR-0043), 9.2 screen transitions and predictive back (ADR-0044),
 9.3 assignable category icons with schema v6, 9.4 the shared sort control on
 transactions, accounts, categories, goals, budgets and recurring rules, 9.5 the
 multi-currency demo with cross-currency transfers and subscriptions, 9.8 the
-triple-confirmed wipe (ADR-0047) and 9.10 the quick-add fan (ADR-0048). 9.7 is
+triple-confirmed wipe (ADR-0045) and 9.10 the quick-add fan (ADR-0046). 9.7 is
 covered by the 0.8.3 account redesign and the existing analytics summaries.
 Remaining: 9.6 the rebuilt full-fidelity CSV and 9.9 the German translation.
 
@@ -1221,7 +1221,7 @@ picker lists the three languages localized to the active language.
 
 - Hold the centre `+` and swipe up to open a half-ring of transaction types above
   the button; release on a sector to open the entry form with that type selected
-  (ADR-0048).
+  (ADR-0046).
 - Two to five sectors from Expense, Income, Split, Transfer and Refund; the
   default set is Transfer, Expense, Income and Refund, matching the sketch. The
   set is reordered and toggled in **Settings ▸ Navigation ▸ Quick-add fan** and
@@ -1236,7 +1236,7 @@ survives a restart; the hit test is covered by unit tests.
 **Decisions:** a dashboard-block ADR (model and plaintext layout), a transitions
 and predictive-back ADR, an extended-CSV ADR superseding ADR-0027, a
 delete-all-data ADR, the `categories.icon` migration under ADR-0021, and
-ADR-0048 for the quick-add fan.
+ADR-0046 for the quick-add fan.
 
 **Blockers:** none; the decisions above are recorded before their code.
 

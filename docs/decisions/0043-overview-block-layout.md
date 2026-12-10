@@ -14,7 +14,7 @@ the monthly cash flow and the top categories. Phase 9 asks the user to decide
 what matters first.
 
 The layout is presentation chrome, not financial data, and the same conclusion
-was already reached for navigation (ADR-0034) and the quick-add fan (ADR-0048):
+was already reached for navigation (ADR-0034) and the quick-add fan (ADR-0046):
 it lives in plaintext preferences and is available before the encrypted database
 opens.
 

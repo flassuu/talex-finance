@@ -1,4 +1,4 @@
-# ADR-0047 – Delete all data behind three confirmations
+# ADR-0045 – Delete all data behind three confirmations
 
 - **Status:** Accepted
 - **Date:** 2026-12-10

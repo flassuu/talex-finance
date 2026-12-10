@@ -1,4 +1,4 @@
-# ADR-0048 – Quick-add fan of transaction types
+# ADR-0046 – Quick-add fan of transaction types
 
 - **Status:** Accepted
 - **Date:** 2026-12-10

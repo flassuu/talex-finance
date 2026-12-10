@@ -162,7 +162,7 @@ class EntryEditViewModel @Inject constructor(
         }
         ?: EntryType.EXPENSE
 
-    /** The quick-add fan can land directly on a split (ADR-0048). */
+    /** The quick-add fan can land directly on a split (ADR-0046). */
     private val initialSplit: Boolean = savedStateHandle.get<String>("type") == "SPLIT"
 
     data class LineState(

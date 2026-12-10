@@ -294,7 +294,7 @@ centre and the pill and FAB share the available width:
     enlarges the button; releasing over it runs its action.
   - Tapping plays `Feel.Tap` and opens `EntryEditScreen` defaulting to `EXPENSE`
     (D-041). Holding without moving opens the quick-add sheet; holding and
-    swiping up opens the quick-add fan (7.5, ADR-0048).
+    swiping up opens the quick-add fan (7.5, ADR-0046).
 - **Interactive Drag-to-Select:** long-pressing or dragging horizontally across the
   slots enters pill-drag mode (`Feel.Press`); the active highlight follows the
   finger (`LiquidStretch`), fires `Feel.Tick` when the hovered slot changes, and
@@ -368,7 +368,7 @@ transition never fights the floating chrome.
 
 Holding the centre `+` and swiping up opens a radial chooser for the transaction
 type, so a refund, a transfer or a split is one release away instead of two taps
-(ADR-0048).
+(ADR-0046).
 
 - **Gesture.** One continuous gesture handles tap, long-press and the fan:
   - A tap keeps its current action (open an expense, save a ready form, or open

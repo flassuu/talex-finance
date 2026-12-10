@@ -3,7 +3,7 @@ package io.github.flassuu.talex.ui.navigation
 import kotlin.math.atan2
 import kotlin.math.hypot
 
-/** The part of the quick-add fan under a finger (ADR-0048). */
+/** The part of the quick-add fan under a finger (ADR-0046). */
 sealed interface FanHit {
     /** Inside the inner dead zone around the button. */
     data object Center : FanHit

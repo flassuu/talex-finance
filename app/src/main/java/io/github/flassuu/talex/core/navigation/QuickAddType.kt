@@ -1,7 +1,7 @@
 package io.github.flassuu.talex.core.navigation
 
 /**
- * A transaction type that can appear as a sector of the quick-add fan (ADR-0048).
+ * A transaction type that can appear as a sector of the quick-add fan (ADR-0046).
  *
  * The set is presentation chrome: it is stored in plaintext preferences and never
  * affects the ledger. [key] is the persisted form and doubles as the entry-route
