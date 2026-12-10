@@ -15,6 +15,12 @@ enum class OverviewBlock(val key: String) {
     CAPITAL_PROFILE("capital_profile"),
     CASH_FLOW("cash_flow"),
     CATEGORIES("categories"),
+    INVESTMENTS("investments"),
+    BUDGETS("budgets"),
+    GOALS("goals"),
+    ASSETS("assets"),
+    SUBSCRIPTIONS("subscriptions"),
+    INSIGHTS("insights"),
     ;
 
     companion object {
@@ -25,7 +31,7 @@ enum class OverviewBlock(val key: String) {
 /** The persisted Overview layout: block order plus the hidden set. */
 data class OverviewLayout(
     val order: List<OverviewBlock> = OverviewPreferences.DEFAULT_ORDER,
-    val hidden: Set<OverviewBlock> = emptySet(),
+    val hidden: Set<OverviewBlock> = OverviewPreferences.DEFAULT_HIDDEN,
 ) {
     val visible: List<OverviewBlock> get() = order.filter { it !in hidden }
 }
@@ -113,6 +119,25 @@ class OverviewPreferences @Inject constructor(
             OverviewBlock.CAPITAL_PROFILE,
             OverviewBlock.CASH_FLOW,
             OverviewBlock.CATEGORIES,
+            OverviewBlock.INVESTMENTS,
+            OverviewBlock.BUDGETS,
+            OverviewBlock.GOALS,
+            OverviewBlock.ASSETS,
+            OverviewBlock.SUBSCRIPTIONS,
+            OverviewBlock.INSIGHTS,
+        )
+
+        /**
+         * The extra blocks ship hidden, so an untouched install still shows the
+         * five-block hierarchy from `product/ux.md` 8.1 and the user opts in.
+         */
+        val DEFAULT_HIDDEN: Set<OverviewBlock> = setOf(
+            OverviewBlock.INVESTMENTS,
+            OverviewBlock.BUDGETS,
+            OverviewBlock.GOALS,
+            OverviewBlock.ASSETS,
+            OverviewBlock.SUBSCRIPTIONS,
+            OverviewBlock.INSIGHTS,
         )
 
         /** Keeps every known block exactly once, preserving the requested order. */

@@ -468,6 +468,7 @@
     <string name="settings_slot_label">Slot %1$d</string>
     <string name="language_system">System</string>
     <string name="language_english">English</string>
+    <string name="language_german">German</string>
     <string name="language_ukrainian">Ukrainian</string>
     <string name="settings_backup_title">Backup and restore</string>
     <string name="settings_backup_hint">Encrypted backup and CSV</string>
@@ -770,4 +771,46 @@
     <string name="overview_block_profile">Capital profile</string>
     <string name="overview_block_cash_flow">Cash flow</string>
     <string name="overview_block_categories">Top categories</string>
+    <string name="settings_csv_datasets">Datasets</string>
+    <string name="settings_csv_export">Export</string>
+    <string name="settings_csv_import">Import</string>
+    <string name="settings_csv_transactions">Transactions</string>
+    <string name="settings_csv_transactions_hint">Accounts, categories and tags per row</string>
+    <string name="settings_csv_accounts">Accounts</string>
+    <string name="settings_csv_accounts_hint">Types, currencies, roles and risk</string>
+    <string name="settings_csv_categories">Categories</string>
+    <string name="settings_csv_categories_hint">Paths, the unnecessary flag and icons</string>
+    <string name="settings_csv_budgets">Budgets</string>
+    <string name="settings_csv_budgets_hint">Limits with their effective dates</string>
+    <string name="settings_csv_goals">Goals</string>
+    <string name="settings_csv_goals_hint">Targets, currencies and dates</string>
+    <string name="settings_csv_goal_contributions">Goal contributions</string>
+    <string name="settings_csv_goal_contributions_hint">The contribution log behind each goal</string>
+    <string name="overview_block_investments">Investments</string>
+    <string name="overview_block_budgets">Budgets</string>
+    <string name="overview_block_goals">Goals</string>
+    <string name="overview_block_assets">Assets and liabilities</string>
+    <string name="overview_block_subscriptions">Subscriptions</string>
+    <string name="overview_block_insights">Insights</string>
+    <string name="overview_no_budgets">No budgets for this month</string>
+    <string name="overview_no_goals">No goals yet</string>
+    <string name="overview_no_subscriptions">No active subscriptions</string>
+    <string name="overview_no_insights">Nothing needs attention</string>
+    <string name="overview_assets">Assets</string>
+    <string name="overview_assets_hint">Property, vehicles and other assets</string>
+    <string name="overview_liabilities">Liabilities</string>
+    <string name="overview_liabilities_hint">Loans and negative balances</string>
+    <string name="overview_next_due">Next due %1$s</string>
+    <string name="overview_insights_alerts">Alerts</string>
+    <string name="overview_insights_advice">Advice</string>
+    <string name="overview_insights_motivation">Motivation</string>
+    <string name="overview_insights_forecasts">Forecasts</string>
+    <plurals name="overview_investment_accounts">
+        <item quantity="one">%1$d account</item>
+        <item quantity="other">%1$d accounts</item>
+    </plurals>
+    <plurals name="overview_subscription_count">
+        <item quantity="one">%1$d subscription</item>
+        <item quantity="other">%1$d subscriptions</item>
+    </plurals>
 </resources>

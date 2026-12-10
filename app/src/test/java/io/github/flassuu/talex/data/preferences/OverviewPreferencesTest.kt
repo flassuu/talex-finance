@@ -6,7 +6,7 @@ import org.junit.Test
 class OverviewPreferencesTest {
 
     @Test
-    fun theDefaultOrderMatchesTheShippedHierarchy() {
+    fun theDefaultOrderStartsWithTheShippedHierarchy() {
         assertEquals(
             listOf(
                 OverviewBlock.NET_WORTH,
@@ -15,7 +15,34 @@ class OverviewPreferencesTest {
                 OverviewBlock.CASH_FLOW,
                 OverviewBlock.CATEGORIES,
             ),
-            OverviewPreferences.DEFAULT_ORDER,
+            OverviewPreferences.DEFAULT_ORDER.take(5),
+        )
+        assertEquals(OverviewBlock.entries, OverviewPreferences.DEFAULT_ORDER)
+    }
+
+    @Test
+    fun theExtraBlocksShipHidden() {
+        val layout = OverviewLayout()
+        assertEquals(
+            listOf(
+                OverviewBlock.NET_WORTH,
+                OverviewBlock.CAPITAL,
+                OverviewBlock.CAPITAL_PROFILE,
+                OverviewBlock.CASH_FLOW,
+                OverviewBlock.CATEGORIES,
+            ),
+            layout.visible,
+        )
+        assertEquals(
+            setOf(
+                OverviewBlock.INVESTMENTS,
+                OverviewBlock.BUDGETS,
+                OverviewBlock.GOALS,
+                OverviewBlock.ASSETS,
+                OverviewBlock.SUBSCRIPTIONS,
+                OverviewBlock.INSIGHTS,
+            ),
+            OverviewPreferences.DEFAULT_HIDDEN,
         )
     }
 
@@ -55,7 +82,8 @@ class OverviewPreferencesTest {
     fun visibleFiltersTheHiddenSet() {
         val layout = OverviewLayout(
             order = OverviewPreferences.DEFAULT_ORDER,
-            hidden = setOf(OverviewBlock.CAPITAL, OverviewBlock.CATEGORIES),
+            hidden = OverviewPreferences.DEFAULT_HIDDEN +
+                setOf(OverviewBlock.CAPITAL, OverviewBlock.CATEGORIES),
         )
         assertEquals(
             listOf(OverviewBlock.NET_WORTH, OverviewBlock.CAPITAL_PROFILE, OverviewBlock.CASH_FLOW),

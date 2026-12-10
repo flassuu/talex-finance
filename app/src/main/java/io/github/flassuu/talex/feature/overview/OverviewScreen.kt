@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -47,20 +48,31 @@ import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.money.convertMinor
 import io.github.flassuu.talex.domain.model.Account
 import io.github.flassuu.talex.domain.model.AccountType
+import io.github.flassuu.talex.domain.model.Budget
+import io.github.flassuu.talex.domain.model.Goal
+import io.github.flassuu.talex.domain.model.RecurringRule
+import io.github.flassuu.talex.domain.model.Rate
 import io.github.flassuu.talex.domain.model.CapitalRole
 import io.github.flassuu.talex.domain.model.Category
 import io.github.flassuu.talex.domain.model.Entry
 import io.github.flassuu.talex.domain.model.EntryType
 import io.github.flassuu.talex.domain.model.RiskTier
 import io.github.flassuu.talex.domain.model.Valuation
+import io.github.flassuu.talex.domain.insights.InsightSettings
+import io.github.flassuu.talex.domain.insights.computeInsights
 import io.github.flassuu.talex.domain.ledger.refundFactor
 import io.github.flassuu.talex.domain.ledger.refundsByOriginal
 import io.github.flassuu.talex.domain.repository.AccountRepository
+import io.github.flassuu.talex.domain.repository.BudgetRepository
+import io.github.flassuu.talex.domain.repository.GoalRepository
+import io.github.flassuu.talex.domain.repository.RecurringRepository
 import io.github.flassuu.talex.domain.repository.CategoryRepository
 import io.github.flassuu.talex.domain.repository.EntryRepository
 import io.github.flassuu.talex.domain.repository.RateRepository
 import io.github.flassuu.talex.domain.repository.SettingsRepository
 import io.github.flassuu.talex.domain.repository.ValuationRepository
+import io.github.flassuu.talex.feature.budgets.computeBudgetStatuses
+import io.github.flassuu.talex.feature.recurring.monthlyAmount
 import io.github.flassuu.talex.feature.settings.PrivacyViewModel
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
@@ -82,6 +94,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
 import javax.inject.Inject
 import kotlin.math.roundToLong
@@ -131,10 +146,37 @@ class OverviewViewModel @Inject constructor(
     settingsRepository: SettingsRepository,
     rateRepository: RateRepository,
     valuationRepository: ValuationRepository,
+    budgetRepository: BudgetRepository,
+    goalRepository: GoalRepository,
+    recurringRepository: RecurringRepository,
     private val overviewPreferences: OverviewPreferences,
 ) : ViewModel() {
 
     data class CategoryTotal(val category: Category, val amount: Money)
+
+    data class BudgetSummary(
+        val name: String,
+        val limit: Money,
+        val spent: Money,
+        val percent: Double,
+        val over: Boolean,
+    )
+
+    data class GoalSummary(
+        val name: String,
+        val current: Money,
+        val target: Money,
+        val percent: Double,
+    )
+
+    data class InsightSummary(
+        val alerts: Int = 0,
+        val advice: Int = 0,
+        val motivation: Int = 0,
+        val predictions: Int = 0,
+    ) {
+        val total: Int get() = alerts + advice + motivation + predictions
+    }
 
     data class UiState(
         val baseCurrency: CurrencyCode = CurrencyCode.EUR,
@@ -151,6 +193,16 @@ class OverviewViewModel @Inject constructor(
         val riskTotals: List<Pair<RiskTier, Money>> = emptyList(),
         /** Share of medium and high risk in capital; drives the 80/20 alert (ADR-0035). */
         val riskyShare: Double? = null,
+        val investments: Money = Money.zero(CurrencyCode.EUR),
+        val investmentCount: Int = 0,
+        val assetsTotal: Money = Money.zero(CurrencyCode.EUR),
+        val liabilitiesTotal: Money = Money.zero(CurrencyCode.EUR),
+        val budgets: List<BudgetSummary> = emptyList(),
+        val goals: List<GoalSummary> = emptyList(),
+        val subscriptionsMonthly: Money = Money.zero(CurrencyCode.EUR),
+        val subscriptionCount: Int = 0,
+        val nextSubscription: LocalDate? = null,
+        val insights: InsightSummary = InsightSummary(),
     )
 
     private data class Extras(
@@ -170,20 +222,44 @@ class OverviewViewModel @Inject constructor(
         Extras(base, rates)
     }
 
+    private data class Planning(
+        val budgets: List<Budget>,
+        val goals: List<Goal>,
+        val recurring: List<RecurringRule>,
+        val ratePoints: List<Rate>,
+        val settings: InsightSettings,
+    )
+
+    private val planning = combine(
+        budgetRepository.observeBudgets(),
+        goalRepository.observeGoals(),
+        recurringRepository.observeRules(),
+        rateRepository.observeAll(),
+        settingsRepository.observeInsights(),
+    ) { budgets, goals, recurring, ratePoints, insightSettings ->
+        Planning(budgets, goals, recurring, ratePoints, insightSettings)
+    }
+
     val uiState: StateFlow<UiState> = combine(
         accountData,
         entryRepository.observeAllWithLines(),
         categoryRepository.observeCategories(),
         extras,
-    ) { (accounts, valuations), entries, categories, extra ->
+        planning,
+    ) { (accounts, valuations), entries, categories, extra, plan ->
         computeCapital(
-            accounts,
-            entries,
-            categories,
-            valuations,
-            extra.base ?: CurrencyCode.EUR,
-            extra.rates,
-            LocalDate.now(),
+            accounts = accounts,
+            entries = entries,
+            categories = categories,
+            valuations = valuations,
+            base = extra.base ?: CurrencyCode.EUR,
+            rates = extra.rates,
+            today = LocalDate.now(),
+            budgets = plan.budgets,
+            goals = plan.goals,
+            recurring = plan.recurring,
+            ratePoints = plan.ratePoints,
+            insightSettings = plan.settings,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
@@ -212,6 +288,11 @@ class OverviewViewModel @Inject constructor(
     base: CurrencyCode,
     rates: Map<Pair<String, String>, String>,
     today: LocalDate,
+    budgets: List<Budget> = emptyList(),
+    goals: List<Goal> = emptyList(),
+    recurring: List<RecurringRule> = emptyList(),
+    ratePoints: List<Rate> = emptyList(),
+    insightSettings: InsightSettings = InsightSettings(),
 ): OverviewViewModel.UiState {
     val monthStart = today.withDayOfMonth(1)
 
@@ -331,6 +412,78 @@ class OverviewViewModel @Inject constructor(
         null
     }
 
+    // Optional planning blocks (Phase 9.1). They read the same ledger and never
+    // invent money math; the budget statuses reuse the Budgets screen function.
+    val month = YearMonth.from(today)
+    val investmentAccounts = accounts.filter { it.type == AccountType.INVESTMENT }
+    val investments = Money(investmentAccounts.sumOf { convert(it.balance) }, base)
+    val assetAccounts = accounts.filter { it.type.isValuationBased }
+    val assetsTotal = Money(assetAccounts.sumOf { convert(it.balance) }, base)
+    val liabilitiesTotal = Money(
+        -accounts
+            .filter { !it.type.isValuationBased && it.balance.amountMinor < 0L }
+            .sumOf { convert(it.balance) },
+        base,
+    )
+    val budgetSummaries = if (budgets.isEmpty()) {
+        emptyList()
+    } else {
+        computeBudgetStatuses(budgets, entries, categories, base, ratePoints, month)
+            .sortedByDescending { it.percent }
+            .take(3)
+            .map { status ->
+                OverviewViewModel.BudgetSummary(
+                    name = categoryById[status.budget.categoryId]?.name.orEmpty(),
+                    limit = status.limit,
+                    spent = status.spent,
+                    percent = status.percent,
+                    over = status.overBudget,
+                )
+            }
+    }
+    val goalSummaries = goals
+        .map { goal ->
+            val target = goal.targetAmount.amountMinor
+            OverviewViewModel.GoalSummary(
+                name = goal.name,
+                current = goal.currentAmount,
+                target = goal.targetAmount,
+                percent = if (target > 0L) {
+                    goal.currentAmount.amountMinor.toDouble() / target
+                } else {
+                    0.0
+                },
+            )
+        }
+        .sortedByDescending { it.percent }
+        .take(3)
+    val activeExpenses = recurring.filter { it.active && it.type == EntryType.EXPENSE }
+    val subscriptionsMonthly = Money(
+        activeExpenses.sumOf { rule ->
+            convert(Money(monthlyAmount(rule), rule.amount.currency))
+        },
+        base,
+    )
+    val feed = computeInsights(
+        accounts = accounts,
+        entries = entries,
+        categories = categories,
+        budgets = budgets,
+        valuations = valuations,
+        base = base,
+        rates = rates,
+        today = today,
+        settings = insightSettings,
+        goals = goals,
+        recurring = recurring,
+    )
+    val insightSummary = OverviewViewModel.InsightSummary(
+        alerts = feed.alerts.size,
+        advice = feed.advice.size,
+        motivation = feed.motivation.size,
+        predictions = feed.predictions.size,
+    )
+
     return OverviewViewModel.UiState(
         baseCurrency = base,
         netWorth = Money(netWorth, base),
@@ -345,6 +498,16 @@ class OverviewViewModel @Inject constructor(
         roleTotals = roleTotals,
         riskTotals = riskTotals,
         riskyShare = riskyShare,
+        investments = investments,
+        investmentCount = investmentAccounts.size,
+        assetsTotal = assetsTotal,
+        liabilitiesTotal = liabilitiesTotal,
+        budgets = budgetSummaries,
+        goals = goalSummaries,
+        subscriptionsMonthly = subscriptionsMonthly,
+        subscriptionCount = activeExpenses.size,
+        nextSubscription = activeExpenses.minOfOrNull { it.nextDueDate },
+        insights = insightSummary,
     )
 }
 
@@ -477,6 +640,305 @@ private fun OverviewBlockContent(
                 monthExpenses = state.monthExpenses,
             )
         }
+
+        OverviewBlock.INVESTMENTS -> OverviewValueCard(
+            title = stringResource(R.string.overview_block_investments),
+            value = state.investments,
+            hint = pluralStringResource(
+                R.plurals.overview_investment_accounts,
+                state.investmentCount,
+                state.investmentCount,
+            ),
+            modifier = modifier,
+        )
+
+        OverviewBlock.ASSETS -> AssetsBlock(
+            assets = state.assetsTotal,
+            liabilities = state.liabilitiesTotal,
+            modifier = modifier,
+        )
+
+        OverviewBlock.BUDGETS -> OverviewPreviewCard(
+            title = stringResource(R.string.overview_block_budgets),
+            emptyText = stringResource(R.string.overview_no_budgets),
+            hasContent = state.budgets.isNotEmpty(),
+            modifier = modifier,
+        ) {
+            state.budgets.forEach { budget ->
+                OverviewProgressRow(
+                    title = budget.name,
+                    value = formatMoney(budget.spent) + " / " + formatMoney(budget.limit),
+                    percent = budget.percent,
+                    over = budget.over,
+                )
+            }
+        }
+
+        OverviewBlock.GOALS -> OverviewPreviewCard(
+            title = stringResource(R.string.overview_block_goals),
+            emptyText = stringResource(R.string.overview_no_goals),
+            hasContent = state.goals.isNotEmpty(),
+            modifier = modifier,
+        ) {
+            state.goals.forEach { goal ->
+                OverviewProgressRow(
+                    title = goal.name,
+                    value = formatMoney(goal.current) + " / " + formatMoney(goal.target),
+                    percent = goal.percent,
+                    over = false,
+                )
+            }
+        }
+
+        OverviewBlock.SUBSCRIPTIONS -> SubscriptionsBlock(
+            monthly = state.subscriptionsMonthly,
+            count = state.subscriptionCount,
+            nextDue = state.nextSubscription,
+            modifier = modifier,
+        )
+
+        OverviewBlock.INSIGHTS -> InsightsBlock(
+            summary = state.insights,
+            modifier = modifier,
+        )
+    }
+}
+
+/** A tonal card with one large metric and a short hint (Investments). */
+@Composable
+private fun OverviewValueCard(
+    title: String,
+    value: Money,
+    hint: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 0.dp,
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(text = title, style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = formatMoney(value),
+                style = MaterialTheme.typography.headlineSmall,
+                maxLines = 1,
+                modifier = Modifier.amountSemantics(),
+            )
+            Text(
+                text = hint,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AssetsBlock(
+    assets: Money,
+    liabilities: Money,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MetricTile(
+                title = stringResource(R.string.overview_assets),
+                value = formatMoney(assets),
+                hint = stringResource(R.string.overview_assets_hint),
+                share = null,
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                valueStyle = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f),
+            )
+            MetricTile(
+                title = stringResource(R.string.overview_liabilities),
+                value = formatMoney(liabilities),
+                hint = stringResource(R.string.overview_liabilities_hint),
+                share = null,
+                containerColor = if (liabilities.amountMinor > 0L) {
+                    MaterialTheme.colorScheme.errorContainer
+                } else {
+                    MaterialTheme.colorScheme.secondaryContainer
+                },
+                contentColor = if (liabilities.amountMinor > 0L) {
+                    MaterialTheme.colorScheme.onErrorContainer
+                } else {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                },
+                valueStyle = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+/** A titled card with up to three progress rows, or a quiet empty hint. */
+@Composable
+private fun OverviewPreviewCard(
+    title: String,
+    emptyText: String,
+    hasContent: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(text = title, style = MaterialTheme.typography.titleMedium)
+            if (hasContent) {
+                content()
+            } else {
+                Text(
+                    text = emptyText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OverviewProgressRow(
+    title: String,
+    value: String,
+    percent: Double,
+    over: Boolean,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (over) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                maxLines = 1,
+                modifier = Modifier.amountSemantics(),
+            )
+        }
+        LinearProgressIndicator(
+            progress = { percent.toFloat().coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
+            color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            drawStopIndicator = {},
+            gapSize = 0.dp,
+        )
+    }
+}
+
+@Composable
+private fun SubscriptionsBlock(
+    monthly: Money,
+    count: Int,
+    nextDue: LocalDate?,
+    modifier: Modifier = Modifier,
+) {
+    val date = nextDue?.format(
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault()),
+    )
+    OverviewPreviewCard(
+        title = stringResource(R.string.overview_block_subscriptions),
+        emptyText = stringResource(R.string.overview_no_subscriptions),
+        hasContent = count > 0,
+        modifier = modifier,
+    ) {
+        Text(
+            text = formatMoney(monthly),
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.amountSemantics(),
+        )
+        Text(
+            text = pluralStringResource(R.plurals.overview_subscription_count, count, count),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (date != null) {
+            Text(
+                text = stringResource(R.string.overview_next_due, date),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun InsightsBlock(
+    summary: OverviewViewModel.InsightSummary,
+    modifier: Modifier = Modifier,
+) {
+    OverviewPreviewCard(
+        title = stringResource(R.string.overview_block_insights),
+        emptyText = stringResource(R.string.overview_no_insights),
+        hasContent = summary.total > 0,
+        modifier = modifier,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            InsightCount(
+                label = stringResource(R.string.overview_insights_alerts),
+                count = summary.alerts,
+                modifier = Modifier.weight(1f),
+            )
+            InsightCount(
+                label = stringResource(R.string.overview_insights_advice),
+                count = summary.advice,
+                modifier = Modifier.weight(1f),
+            )
+            InsightCount(
+                label = stringResource(R.string.overview_insights_motivation),
+                count = summary.motivation,
+                modifier = Modifier.weight(1f),
+            )
+            InsightCount(
+                label = stringResource(R.string.overview_insights_forecasts),
+                count = summary.predictions,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun InsightCount(label: String, count: Int, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = count.toString(),
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 1,
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -617,6 +1079,12 @@ private fun overviewBlockLabel(block: OverviewBlock): Int = when (block) {
     OverviewBlock.CAPITAL_PROFILE -> R.string.overview_block_profile
     OverviewBlock.CASH_FLOW -> R.string.overview_block_cash_flow
     OverviewBlock.CATEGORIES -> R.string.overview_block_categories
+    OverviewBlock.INVESTMENTS -> R.string.overview_block_investments
+    OverviewBlock.BUDGETS -> R.string.overview_block_budgets
+    OverviewBlock.GOALS -> R.string.overview_block_goals
+    OverviewBlock.ASSETS -> R.string.overview_block_assets
+    OverviewBlock.SUBSCRIPTIONS -> R.string.overview_block_subscriptions
+    OverviewBlock.INSIGHTS -> R.string.overview_block_insights
 }
 
 @Composable
