@@ -2,6 +2,7 @@ package io.github.flassuu.talex.domain.repository
 
 import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.Money
+import io.github.flassuu.talex.core.csv.CsvDataset
 import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
 import io.github.flassuu.talex.domain.model.Account
@@ -304,6 +305,21 @@ data class ImportReport(
 interface DataTransferRepository {
     suspend fun exportTransactionsCsv(): String
     suspend fun exportCategoriesCsv(): String
+
+    /** Exports one dataset of the full-fidelity CSV set (Phase 9.6). */
+    suspend fun exportDataset(dataset: CsvDataset): String =
+        when (dataset) {
+            CsvDataset.TRANSACTIONS -> exportTransactionsCsv()
+            CsvDataset.CATEGORIES -> exportCategoriesCsv()
+            else -> ""
+        }
+
+    /** Imports one dataset atomically, reporting skipped rows (Phase 9.6). */
+    suspend fun importDataset(dataset: CsvDataset, text: String): Outcome<ImportReport> =
+        when (dataset) {
+            CsvDataset.TRANSACTIONS -> importTransactionsCsv(text)
+            else -> Outcome.Failure(AppError.UNKNOWN)
+        }
 
     /** Validates and writes the whole batch atomically, or rejects it. */
     suspend fun importTransactionsCsv(

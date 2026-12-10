@@ -101,7 +101,7 @@ These are established by the project brief and are binding until superseded.
 | [ADR-0024](0024-unnecessary-category-flag.md) | The "unnecessary" category flag for the lost metric | Accepted |
 | [ADR-0025](0025-assets-liabilities-metrics.md) | Assets in works, liabilities in net worth only | Accepted |
 | [ADR-0026](0026-goal-currency.md) | Each savings goal has one currency | Accepted |
-| [ADR-0027](0027-csv-format.md) | CSV import/export format | Accepted |
+| [ADR-0027](0027-csv-format.md) | CSV import/export format | Superseded by ADR-0047 |
 | [ADR-0028](0028-backup-container.md) | Single-file encrypted snapshot container | Accepted |
 | [ADR-0029](0029-change-master-passphrase.md) | Changing the master passphrase | Accepted |
 | [ADR-0030](0030-lock-policy.md) | Lock timeout and biometric control | Accepted |
@@ -121,6 +121,7 @@ These are established by the project brief and are binding until superseded.
 | [ADR-0044](0044-screen-transitions.md) | Screen transitions and predictive back | Accepted |
 | [ADR-0045](0045-delete-all-data.md) | Delete all data behind three confirmations | Accepted |
 | [ADR-0046](0046-quick-add-fan.md) | Quick-add fan of transaction types | Accepted |
+| [ADR-0047](0047-full-csv-datasets.md) | Full-fidelity CSV dataset set | Accepted; supersedes ADR-0027 |
 
 ## Open decisions
 

@@ -1,6 +1,6 @@
 # ADR 0027 – CSV import/export format
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0047
 - **Date:** 2026-11-12
 - **Deciders:** project owner (delegated to the implementer)
 - **Related questions:** Q-011 (D-032), none open

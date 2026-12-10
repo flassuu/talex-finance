@@ -9,6 +9,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.core.csv.CsvParseException
+import io.github.flassuu.talex.core.csv.CsvDataset
 import io.github.flassuu.talex.core.csv.TransactionCsvCodec
 import io.github.flassuu.talex.core.locale.AppLanguage
 import io.github.flassuu.talex.core.locale.LanguagePreferences
@@ -441,6 +442,48 @@ class SettingsViewModel @Inject constructor(
             postSuccess(R.string.settings_csv_exported)
         } else {
             postError(AppError.UNKNOWN)
+        }
+    }
+
+    /** Exports one dataset of the full CSV set (Phase 9.6). */
+    fun exportDataset(dataset: CsvDataset, uri: Uri) = runBusy {
+        val text = dataTransfer.exportDataset(dataset)
+        if (text.isBlank()) {
+            postError(AppError.UNKNOWN)
+        } else if (write(uri, text)) {
+            postSuccess(R.string.settings_csv_exported)
+        } else {
+            postError(AppError.UNKNOWN)
+        }
+    }
+
+    /**
+     * Imports one dataset atomically and reports skipped rows. The transaction
+     * file keeps its own mapping preview, so this path is for the other datasets.
+     */
+    fun importDataset(dataset: CsvDataset, uri: Uri) {
+        viewModelScope.launch {
+            local.update { it.copy(busy = true) }
+            val text = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                }.getOrNull()
+            }
+            if (text == null) {
+                local.update { it.copy(busy = false) }
+                postError(AppError.UNKNOWN)
+                return@launch
+            }
+            when (val result = dataTransfer.importDataset(dataset, text)) {
+                is Outcome.Success -> local.update {
+                    it.copy(busy = false, importReport = result.value)
+                }
+
+                is Outcome.Failure -> {
+                    local.update { it.copy(busy = false) }
+                    postError(result.error)
+                }
+            }
         }
     }
 

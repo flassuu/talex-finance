@@ -637,10 +637,12 @@ same segmented style as the rest of Settings:
 
 - **Encrypted snapshot (`.talex`):** the complete-database backup and restore
   (ADR-0028), presented first as the recommended option.
-- **CSV:** full-fidelity export and import of accounts, categories, transactions,
-  budgets and goals, with a preview, an import report listing skipped rows and a
-  clear plaintext warning (supersedes ADR-0027). No format migration is required
-  before 1.0.0.
+- **CSV:** one dataset list with an export and an import action per row:
+  transactions, accounts, categories, budgets, goals and goal contributions
+  (ADR-0047). The transaction file keeps its interactive column mapping and
+  preview; the other datasets validate the whole file, upsert by id and show an
+  import report with skipped rows. A clear plaintext warning sits above the
+  list. No format migration is required before 1.0.0.
 - **Danger zone:** a `Delete all data` action behind three explicit confirmation
   toggles; it never runs silently.
 

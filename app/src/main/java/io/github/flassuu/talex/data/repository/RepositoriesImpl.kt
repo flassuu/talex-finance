@@ -3,7 +3,13 @@ package io.github.flassuu.talex.data.repository
 import android.content.Context
 import androidx.room.withTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.flassuu.talex.core.csv.AccountCsvCodec
+import io.github.flassuu.talex.core.csv.BudgetCsvCodec
+import io.github.flassuu.talex.core.csv.CategoryCsvCodec
 import io.github.flassuu.talex.core.csv.Csv
+import io.github.flassuu.talex.core.csv.CsvDataset
+import io.github.flassuu.talex.core.csv.GoalContributionCsvCodec
+import io.github.flassuu.talex.core.csv.GoalCsvCodec
 import io.github.flassuu.talex.core.csv.CsvParseException
 import io.github.flassuu.talex.core.csv.TransactionCsvCodec
 import io.github.flassuu.talex.core.id.UuidV7
@@ -2088,6 +2094,306 @@ class DataTransferRepositoryImpl @Inject constructor(
             )
         }
         return Csv.encode(rows)
+    }
+
+    override suspend fun exportDataset(dataset: CsvDataset): String {
+        val database = provider.get() ?: return ""
+        return when (dataset) {
+            CsvDataset.TRANSACTIONS -> exportTransactionsCsv()
+            CsvDataset.CATEGORIES -> exportCategoriesCsv()
+            CsvDataset.ACCOUNTS -> AccountCsvCodec.encode(
+                database.accountDao().getAll().map { account ->
+                    AccountCsvCodec.Source(
+                        id = account.id,
+                        name = account.name,
+                        type = runCatching { AccountType.valueOf(account.type) }
+                            .getOrDefault(AccountType.OTHER),
+                        currency = CurrencyCode.of(account.currency),
+                        archived = account.archived,
+                        role = account.role?.let { runCatching { CapitalRole.valueOf(it) }.getOrNull() },
+                        risk = account.risk?.let { runCatching { RiskTier.valueOf(it) }.getOrNull() },
+                        referenceCashFlowMinor = account.referenceCashFlowMinor,
+                    )
+                },
+            )
+
+            CsvDataset.BUDGETS -> {
+                val paths = categoryPaths(database.categoryDao().getAll())
+                BudgetCsvCodec.encode(
+                    database.budgetDao().getAll().map { budget ->
+                        BudgetCsvCodec.Source(
+                            id = budget.id,
+                            categoryPath = paths[budget.categoryId] ?: "",
+                            amountMinor = budget.amountMinor,
+                            currency = CurrencyCode.of(budget.currency),
+                            effectiveFrom = budget.effectiveFrom,
+                            closedAt = budget.closedAt,
+                        )
+                    },
+                )
+            }
+
+            CsvDataset.GOALS -> GoalCsvCodec.encode(
+                database.goalDao().getAll().map { goal ->
+                    GoalCsvCodec.Source(
+                        id = goal.id,
+                        name = goal.name,
+                        targetMinor = goal.targetMinor,
+                        currency = CurrencyCode.of(goal.currency),
+                        targetDate = goal.targetDate,
+                    )
+                },
+            )
+
+            CsvDataset.GOAL_CONTRIBUTIONS -> GoalContributionCsvCodec.encode(
+                database.goalDao().getAllContributions().map { contribution ->
+                    GoalContributionCsvCodec.Source(
+                        id = contribution.id,
+                        goalId = contribution.goalId,
+                        amountMinor = contribution.amountMinor,
+                        currency = CurrencyCode.of(contribution.currency),
+                        date = contribution.date,
+                        note = contribution.note.orEmpty(),
+                    )
+                },
+            )
+        }
+    }
+
+    override suspend fun importDataset(dataset: CsvDataset, text: String): Outcome<ImportReport> =
+        when (dataset) {
+            CsvDataset.TRANSACTIONS -> importTransactionsCsv(text)
+            CsvDataset.ACCOUNTS -> importAccountsCsv(text)
+            CsvDataset.CATEGORIES -> importCategoriesCsv(text)
+            CsvDataset.BUDGETS -> importBudgetsCsv(text)
+            CsvDataset.GOALS -> importGoalsCsv(text)
+            CsvDataset.GOAL_CONTRIBUTIONS -> importGoalContributionsCsv(text)
+        }
+
+    private suspend fun importAccountsCsv(text: String): Outcome<ImportReport> {
+        val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
+        val rows = try {
+            AccountCsvCodec.decode(text)
+        } catch (e: CsvParseException) {
+            return Outcome.Failure(AppError.IMPORT_INVALID_ROW)
+        }
+        if (rows.isEmpty()) return Outcome.Failure(AppError.IMPORT_EMPTY)
+        val skipped = mutableListOf<ImportSkip>()
+        var imported = 0
+        return try {
+            database.withTransaction {
+                val now = System.currentTimeMillis()
+                val existing = database.accountDao().getAll().associateBy { it.id }
+                rows.forEach { row ->
+                    val current = existing[row.id]
+                    // Changing the type or currency of an account that already has
+                    // entries would rewrite history, so the row is skipped instead.
+                    if (current != null &&
+                        (current.type != row.type.name || current.currency != row.currency.value)
+                    ) {
+                        skipped += ImportSkip(row.line, AppError.IMPORT_INVALID_ROW)
+                        return@forEach
+                    }
+                    database.accountDao().upsert(
+                        AccountEntity(
+                            id = row.id,
+                            name = row.name,
+                            type = row.type.name,
+                            currency = row.currency.value,
+                            archived = row.archived,
+                            role = row.role?.name,
+                            risk = row.risk?.name,
+                            referenceCashFlowMinor = row.referenceCashFlowMinor,
+                            createdAt = current?.createdAt ?: now,
+                            updatedAt = now,
+                        ),
+                    )
+                    imported += 1
+                }
+            }
+            Outcome.Success(ImportReport(imported, skipped))
+        } catch (t: Throwable) {
+            Outcome.Failure(AppError.UNKNOWN)
+        }
+    }
+
+    private suspend fun importCategoriesCsv(text: String): Outcome<ImportReport> {
+        val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
+        val rows = try {
+            CategoryCsvCodec.decode(text)
+        } catch (e: CsvParseException) {
+            return Outcome.Failure(AppError.IMPORT_INVALID_ROW)
+        }
+        if (rows.isEmpty()) return Outcome.Failure(AppError.IMPORT_EMPTY)
+        val skipped = mutableListOf<ImportSkip>()
+        var imported = 0
+        return try {
+            database.withTransaction {
+                val now = System.currentTimeMillis()
+                val existing = database.categoryDao().getAll()
+                val byId = existing.associateBy { it.id }
+                val idByPath = categoryPaths(existing)
+                    .entries.associate { (id, path) -> path to id }
+                    .toMutableMap()
+                // Parents must resolve before their children, so shallower paths go first.
+                rows.sortedBy { it.path.count { ch -> ch == '/' } }.forEach { row ->
+                    val parentId = if (row.parentPath.isEmpty()) {
+                        null
+                    } else {
+                        idByPath[row.parentPath]
+                    }
+                    if (row.parentPath.isNotEmpty() && parentId == null) {
+                        skipped += ImportSkip(row.line, AppError.IMPORT_UNKNOWN_CATEGORY)
+                        return@forEach
+                    }
+                    val kind = if (row.kind == "income") CategoryKind.INCOME else CategoryKind.EXPENSE
+                    val current = byId[row.id]
+                    if (current != null && current.kind != kind.name) {
+                        skipped += ImportSkip(row.line, AppError.CATEGORY_KIND_MISMATCH)
+                        return@forEach
+                    }
+                    database.categoryDao().upsert(
+                        CategoryEntity(
+                            id = row.id,
+                            kind = kind.name,
+                            name = row.name,
+                            parentId = parentId,
+                            stableKey = row.stableKey.takeIf { it.isNotEmpty() },
+                            archived = row.archived,
+                            unnecessary = row.unnecessary,
+                            icon = row.icon.takeIf { it.isNotEmpty() },
+                            createdAt = current?.createdAt ?: now,
+                            updatedAt = now,
+                        ),
+                    )
+                    idByPath[row.path] = row.id
+                    imported += 1
+                }
+            }
+            Outcome.Success(ImportReport(imported, skipped))
+        } catch (t: Throwable) {
+            Outcome.Failure(AppError.UNKNOWN)
+        }
+    }
+
+    private suspend fun importBudgetsCsv(text: String): Outcome<ImportReport> {
+        val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
+        val rows = try {
+            BudgetCsvCodec.decode(text)
+        } catch (e: CsvParseException) {
+            return Outcome.Failure(AppError.IMPORT_INVALID_ROW)
+        }
+        if (rows.isEmpty()) return Outcome.Failure(AppError.IMPORT_EMPTY)
+        val skipped = mutableListOf<ImportSkip>()
+        var imported = 0
+        return try {
+            database.withTransaction {
+                val now = System.currentTimeMillis()
+                val categories = database.categoryDao().getAll()
+                val idByPath = categoryPaths(categories).entries.associate { (id, path) -> path to id }
+                val existing = database.budgetDao().getAll().associateBy { it.id }
+                rows.forEach { row ->
+                    val categoryId = idByPath[row.categoryPath]
+                    if (categoryId == null) {
+                        skipped += ImportSkip(row.line, AppError.IMPORT_UNKNOWN_CATEGORY)
+                        return@forEach
+                    }
+                    val current = existing[row.id]
+                    database.budgetDao().upsert(
+                        BudgetEntity(
+                            id = row.id,
+                            categoryId = categoryId,
+                            amountMinor = row.amountMinor,
+                            currency = row.currency.value,
+                            effectiveFrom = row.effectiveFrom.toString(),
+                            closedAt = row.closedAt?.toString(),
+                            createdAt = current?.createdAt ?: now,
+                            updatedAt = now,
+                        ),
+                    )
+                    imported += 1
+                }
+            }
+            Outcome.Success(ImportReport(imported, skipped))
+        } catch (t: Throwable) {
+            Outcome.Failure(AppError.UNKNOWN)
+        }
+    }
+
+    private suspend fun importGoalsCsv(text: String): Outcome<ImportReport> {
+        val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
+        val rows = try {
+            GoalCsvCodec.decode(text)
+        } catch (e: CsvParseException) {
+            return Outcome.Failure(AppError.IMPORT_INVALID_ROW)
+        }
+        if (rows.isEmpty()) return Outcome.Failure(AppError.IMPORT_EMPTY)
+        val skipped = mutableListOf<ImportSkip>()
+        var imported = 0
+        return try {
+            database.withTransaction {
+                val now = System.currentTimeMillis()
+                val existing = database.goalDao().getAll().associateBy { it.id }
+                rows.forEach { row ->
+                    val current = existing[row.id]
+                    database.goalDao().upsert(
+                        GoalEntity(
+                            id = row.id,
+                            name = row.name,
+                            targetMinor = row.targetMinor,
+                            currency = row.currency.value,
+                            targetDate = row.targetDate?.toString(),
+                            createdAt = current?.createdAt ?: now,
+                            updatedAt = now,
+                        ),
+                    )
+                    imported += 1
+                }
+            }
+            Outcome.Success(ImportReport(imported, skipped))
+        } catch (t: Throwable) {
+            Outcome.Failure(AppError.UNKNOWN)
+        }
+    }
+
+    private suspend fun importGoalContributionsCsv(text: String): Outcome<ImportReport> {
+        val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
+        val rows = try {
+            GoalContributionCsvCodec.decode(text)
+        } catch (e: CsvParseException) {
+            return Outcome.Failure(AppError.IMPORT_INVALID_ROW)
+        }
+        if (rows.isEmpty()) return Outcome.Failure(AppError.IMPORT_EMPTY)
+        val skipped = mutableListOf<ImportSkip>()
+        var imported = 0
+        return try {
+            database.withTransaction {
+                val now = System.currentTimeMillis()
+                val goalIds = database.goalDao().getAll().mapTo(mutableSetOf()) { it.id }
+                val existing = database.goalDao().getAllContributions().associateBy { it.id }
+                rows.forEach { row ->
+                    if (row.goalId !in goalIds) {
+                        skipped += ImportSkip(row.line, AppError.GOAL_NOT_FOUND)
+                        return@forEach
+                    }
+                    database.goalDao().upsertContribution(
+                        GoalContributionEntity(
+                            id = row.id,
+                            goalId = row.goalId,
+                            amountMinor = row.amountMinor,
+                            currency = row.currency.value,
+                            date = row.date.toString(),
+                            note = row.note.takeIf { it.isNotEmpty() },
+                            createdAt = existing[row.id]?.createdAt ?: now,
+                        ),
+                    )
+                    imported += 1
+                }
+            }
+            Outcome.Success(ImportReport(imported, skipped))
+        } catch (t: Throwable) {
+            Outcome.Failure(AppError.UNKNOWN)
+        }
     }
 
     override suspend fun importTransactionsCsv(

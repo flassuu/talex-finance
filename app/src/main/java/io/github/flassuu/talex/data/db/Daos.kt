@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -56,6 +57,10 @@ interface AccountDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: AccountEntity)
+
+    /** Import-only insert-or-update that never deletes the row (no FK cascade). */
+    @Upsert
+    suspend fun upsert(entity: AccountEntity)
 
     @Query("UPDATE accounts SET name = :name, type = :type, updated_at = :updatedAt WHERE id = :id")
     suspend fun updateNameAndType(id: String, name: String, type: String, updatedAt: Long)
@@ -172,6 +177,9 @@ interface CategoryDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: CategoryEntity)
+
+    @Upsert
+    suspend fun upsert(entity: CategoryEntity)
 
     // Renaming a seeded category clears its stable key so the custom name is shown.
     @Query("UPDATE categories SET name = :name, stable_key = NULL, updated_at = :updatedAt WHERE id = :id")
@@ -389,6 +397,9 @@ interface BudgetDao {
     @Query("SELECT * FROM budget_limits ORDER BY category_id, effective_from")
     fun observeAll(): Flow<List<BudgetEntity>>
 
+    @Query("SELECT * FROM budget_limits")
+    suspend fun getAll(): List<BudgetEntity>
+
     @Query("SELECT * FROM budget_limits WHERE category_id = :categoryId AND closed_at IS NULL LIMIT 1")
     suspend fun activeForCategory(categoryId: String): BudgetEntity?
 
@@ -400,6 +411,9 @@ interface BudgetDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: BudgetEntity)
+
+    @Upsert
+    suspend fun upsert(entity: BudgetEntity)
 
     @Query(
         "UPDATE budget_limits SET amount_minor = :amountMinor, currency = :currency, updated_at = :updatedAt WHERE id = :id",
@@ -436,8 +450,14 @@ interface GoalDao {
     )
     suspend fun getByIdWithTotal(id: String): GoalWithTotal?
 
+    @Query("SELECT * FROM goals")
+    suspend fun getAll(): List<GoalEntity>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: GoalEntity)
+
+    @Upsert
+    suspend fun upsert(entity: GoalEntity)
 
     @Update
     suspend fun update(entity: GoalEntity)
@@ -447,6 +467,9 @@ interface GoalDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertContribution(entity: GoalContributionEntity)
+
+    @Upsert
+    suspend fun upsertContribution(entity: GoalContributionEntity)
 
     @Query("DELETE FROM goal_contributions WHERE id = :id")
     suspend fun deleteContribution(id: String)
@@ -462,6 +485,9 @@ interface GoalDao {
 
     @Query("SELECT * FROM goal_contributions ORDER BY date DESC, created_at DESC")
     fun observeAllContributions(): Flow<List<GoalContributionEntity>>
+
+    @Query("SELECT * FROM goal_contributions")
+    suspend fun getAllContributions(): List<GoalContributionEntity>
 }
 
 @Dao
