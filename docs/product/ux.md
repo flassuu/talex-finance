@@ -351,18 +351,27 @@ centre and the pill and FAB share the available width:
 Screen-level motion is governed by the same spring tokens as the dock; a
 transition never fights the floating chrome.
 
-- **Top-level tab switches** fade through with a short shared-axis slide on
-  `SpatialDefault`, so switching destinations feels connected, not jumpy.
-- **Detail screens** (account, category, goal) slide in and out over their
-  parent with `SpatialSlow`; the parent stays in place underneath.
-- **Shared elements:** the account, category and goal cards morph into their
-  detail headers where it reads naturally, instead of a full-screen cross-fade.
+- **Top-level switches** (both routes live in the dock or the FAB menu) use the
+  Material **fade-through**: the old screen fades out in `120 ms` with the
+  standard accelerate curve, then the new one fades in over `200 ms` after a
+  `60 ms` delay. No slide, no scale and no shared elements, because top-level
+  destinations are peers that do not imply a swipe relationship.
+- **Hierarchy push and pop** (account, category, goal, entry, settings
+  sub-screens) use the platform **forward/backward** pattern: the incoming screen
+  slides one fifth of the width and fades in over `300 ms` with the emphasized
+  decelerate curve; the outgoing screen fades out over `120-160 ms` and slides a
+  small fraction the same direction. Pop mirrors the direction.
+- **Easing:** full-screen transitions use the M3 duration-based tokens
+  (`emphasized decelerate` `cubic-bezier(0.05, 0.7, 0.1, 1)`, `standard
+  accelerate` `cubic-bezier(0.3, 0, 1, 1)`); springs stay for component-level
+  motion such as the dock, sheets and the calculator (ADR-0048).
 - **Predictive back (Android 13+):** the back gesture previews the destination
   behind the edge (`android:enableOnBackInvokedCallback="true"` and the
   on-back-invoked callback). The flat `navigateTopLevel` stack, the calculator's
   own window, bottom sheets and dialogs all dismiss consistently with it. On
   Android 12 and below the app keeps a plain back with no preview.
-- **Reduced motion** disables all screen transitions; the change is instant.
+- **Reduced motion** swaps every transition for a short fade (`120-140 ms`); no
+  slide and no scale, but the change stays legible instead of jumping.
 
 ### 7.5 Quick-add fan of transaction types
 
@@ -379,14 +388,18 @@ type, so a refund, a transfer or a split is one release away instead of two taps
   - An upward drag — either a fast flick straight from the touch-down or a drag
     after the hint appears — opens the fan (`Feel.Rise`, `Feel.Cascade`).
 - **Shape.** A half-ring of equal sectors above the button, spanning `180°`
-  between an inner dead zone (the button and its immediate ring) and an outer
-  radius that the dock caps to the free height. Sectors are ordered left to
-  right; the outer arc and the dividers use `outlineVariant`, each sector is
-  tinted with the accent of its type at a low alpha, and the inner ring stays
-  open so the button remains visible.
-- **Labels.** Each sector shows the type icon and its localized label, placed at
-  the sector bisector at mid-radius and kept horizontal, auto-sized down at large
-  font scales. Labels never rotate with the wedge.
+  between an inner dead zone (the button and its immediate ring) and a `132 dp`
+  outer radius. Sectors are ordered left to right; the outer arc and the
+  dividers use `outlineVariant`, and each sector fill blends its type accent with
+  the surface so the ring stays readable over any content instead of showing the
+  form through it. The dock covers the ring's bottom edge, so the diameter line
+  never cuts across the pill.
+- **Scrim.** The fan is drawn in one full-screen layer above the content and
+  below the dock, with a modal scrim that stops at the dock's top edge, so the
+  form behind calms down while the dock and the plus stay bright and tappable.
+- **Labels.** Each sector shows the type icon and its localized label, drawn in
+  the same layer as the sectors at the bisector at mid-radius and kept
+  horizontal. Labels never rotate with the wedge.
 - **Selection.** The sector under the finger lifts (magnetic hover), and moving
   between sectors fires `Feel.TickSoft`. Releasing on a sector fires
   `Feel.Confirm` and opens `EntryEditScreen` pre-selected to that type. Releasing

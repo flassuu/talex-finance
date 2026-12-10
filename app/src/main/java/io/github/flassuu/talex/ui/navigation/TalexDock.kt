@@ -357,6 +357,37 @@ fun TalexFloatingDock(
                     .semantics { contentDescription = closeLabel },
             )
         }
+        // The fan is drawn above the content but below the dock, so the dock
+        // covers the ring's bottom edge and the scrim stops at its top. The
+        // plus centre is measured, never derived from layout arithmetic.
+        val plus = geometry.plus
+        if (plus != null) {
+            val centre = plus.center - overlayOrigin
+            val scrimBottom = ((geometry.dock?.top ?: plus.top) - overlayOrigin.y)
+                .coerceAtLeast(0f)
+            QuickAddFan(
+                visible = fan.isOpen,
+                sectors = fanSectors,
+                hoveredIndex = fan.hovered,
+                centre = centre,
+                scrimBottom = scrimBottom,
+                modifier = Modifier.matchParentSize(),
+            )
+            QuickAddFanHint(
+                visible = fan.hintVisible && !fan.isOpen,
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            centre.x.roundToInt(),
+                            (centre.y - with(density) { 54.dp.toPx() }).roundToInt(),
+                        )
+                    }
+                    .graphicsLayer {
+                        translationX = -size.width / 2f
+                        translationY = -size.height
+                    },
+            )
+        }
         AnimatedVisibility(
             visible = dockVisible,
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -734,40 +765,6 @@ fun TalexFloatingDock(
             }
         }
 
-        // The fan and its hint live in the dock root, above the pill, so they
-        // are never clipped by the button's 48 dp bounds and always track the
-        // measured plus centre.
-        val plus = geometry.plus
-        if (plus != null) {
-            val centre = plus.center - overlayOrigin
-            val radiusPx = with(density) { QuickAddFanRadius.toPx() }
-            QuickAddFan(
-                sectors = fanSectors,
-                visible = fan.isOpen,
-                hoveredIndex = fan.hovered,
-                outerRadius = QuickAddFanRadius,
-                modifier = Modifier.offset {
-                    IntOffset(
-                        (centre.x - radiusPx).roundToInt(),
-                        (centre.y - radiusPx).roundToInt(),
-                    )
-                },
-            )
-            QuickAddFanHint(
-                visible = fan.hintVisible && !fan.isOpen,
-                modifier = Modifier
-                    .offset {
-                        IntOffset(
-                            centre.x.roundToInt(),
-                            (centre.y - with(density) { 54.dp.toPx() }).roundToInt(),
-                        )
-                    }
-                    .graphicsLayer {
-                        translationX = -size.width / 2f
-                        translationY = -size.height
-                    },
-            )
-        }
     }
 }
 

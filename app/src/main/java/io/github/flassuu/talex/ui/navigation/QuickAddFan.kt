@@ -2,18 +2,14 @@ package io.github.flassuu.talex.ui.navigation
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CallSplit
@@ -26,33 +22,36 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.core.navigation.QuickAddType
-import io.github.flassuu.talex.ui.motion.TalexMotion
 import kotlin.math.cos
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 @get:StringRes
@@ -91,157 +90,169 @@ internal fun QuickAddType.accent(): Color {
     }
 }
 
-/** Inner dead zone around the button and the ring thickness. */
-internal val FanInnerRadius: Dp = 46.dp
-
-/** Outer radius of the fan; small enough to clear the top edge on a short screen. */
-internal val QuickAddFanRadius: Dp = 148.dp
+/** Inner dead zone around the button. */
+internal val FanInnerRadius: Dp = 44.dp
 
 /**
- * The half-ring fan itself: equal sectors above the button, each tinted with its
- * type accent and labelled with the type icon and name. Drawn on a [Canvas];
- * labels are real composables so they follow the theme fonts and scale.
+ * Outer radius of the fan. Kept at roughly three button diameters so the ring
+ * stays thumb-reachable and reads as one control rather than a screen overlay.
+ */
+internal val QuickAddFanRadius: Dp = 132.dp
+
+/**
+ * The quick-add fan (ADR-0046): one opaque, scrimmed half-ring drawn in a single
+ * full-screen Canvas above the content and below the dock, so the dock covers the
+ * ring's bottom edge and the plus stays bright.
  *
- * The caller positions this square so its centre matches the button centre.
+ * [centre] is the plus centre in this Canvas's coordinates and [scrimBottom] is
+ * the dock's top edge, so the dimming never touches the dock or the button.
  */
 @Composable
 internal fun QuickAddFan(
-    sectors: List<QuickAddType>,
     visible: Boolean,
+    sectors: List<QuickAddType>,
     hoveredIndex: Int?,
-    outerRadius: Dp,
+    centre: Offset,
+    scrimBottom: Float,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
     val progress = remember { Animatable(0f) }
     LaunchedEffect(visible, sectors.size) {
         if (visible) {
-            progress.animateTo(1f, TalexMotion.SpatialFast)
+            // A decelerating reveal, not a bouncing spring: a full-screen
+            // overlay that overshoots reads as jank.
+            progress.animateTo(1f, tween(durationMillis = 280, easing = FastOutSlowInEasing))
         } else {
-            progress.animateTo(0f, tween(durationMillis = 120))
+            progress.animateTo(0f, tween(durationMillis = 140, easing = FastOutSlowInEasing))
         }
     }
     val value = progress.value
     if (!visible && value <= 0.001f) return
 
-    val sweep = FanGeometry.sectorSweep(sectors.size)
     val innerPx = with(density) { FanInnerRadius.toPx() }
-    val outerPx = with(density) { outerRadius.toPx() }
-    val rim = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f * value)
-    val labelMid = innerPx + (outerPx - innerPx) * 0.56f
-    val diameter = outerRadius * 2
-    // Accents are resolved in composition; Canvas draws outside that context.
-    val accents = sectors.map { it.accent() }
+    val outerPx = with(density) { QuickAddFanRadius.toPx() }
+    val iconPx = with(density) { 20.dp.toPx() }
+    val iconGapPx = with(density) { 4.dp.toPx() }
+    val labelMid = innerPx + (outerPx - innerPx) * 0.54f
+    val sweep = FanGeometry.sectorSweep(sectors.size)
 
-    Box(modifier = modifier.requiredSize(diameter)) {
-        Canvas(Modifier.matchParentSize()) {
-            val centre = Offset(size.width / 2f, size.height / 2f)
-            val outerRect = Rect(centre, outerPx)
-            val innerRect = Rect(centre, innerPx)
-            sectors.forEachIndexed { index, type ->
-                // Sectors unroll left to right in a short stagger.
-                val local = (value * sectors.size - index).coerceIn(0f, 1f)
-                if (local <= 0f) return@forEachIndexed
-                val start = 180f + index * sweep
-                val accent = accents[index]
-                val highlighted = hoveredIndex == index
-                val path = Path().apply {
-                    addArc(outerRect, start, sweep * local)
-                    arcTo(innerRect, start + sweep * local, -sweep * local, false)
-                    close()
-                }
-                drawPath(
-                    path = path,
-                    color = accent.copy(
-                        alpha = (if (highlighted) 0.42f else 0.22f) * local,
-                    ),
-                )
-                // Rim and dividers appear once the wedge is nearly open.
-                if (local >= 0.98f) {
-                    drawArc(
-                        color = if (highlighted) accent.copy(alpha = 0.5f) else rim,
-                        startAngle = start,
-                        sweepAngle = sweep,
-                        useCenter = false,
-                        topLeft = Offset(centre.x - outerPx, centre.y - outerPx),
-                        size = Size(outerPx * 2, outerPx * 2),
-                        style = Stroke(width = if (highlighted) 2.dp.toPx() else 1.dp.toPx()),
-                    )
-                    drawArc(
-                        color = rim,
-                        startAngle = start,
-                        sweepAngle = sweep,
-                        useCenter = false,
-                        topLeft = Offset(centre.x - innerPx, centre.y - innerPx),
-                        size = Size(innerPx * 2, innerPx * 2),
-                        style = Stroke(width = 1.dp.toPx()),
-                    )
-                }
+    val accents = sectors.map { it.accent() }
+    val labels = sectors.map { stringResource(it.labelRes) }
+    val painters: List<Painter> = sectors.map { rememberVectorPainter(it.icon) }
+    val measurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelMedium.copy(
+        color = Color.White,
+        fontWeight = FontWeight.SemiBold,
+    )
+    val layouts: List<TextLayoutResult> = labels.map {
+        measurer.measure(AnnotatedString(it), labelStyle)
+    }
+    val surface = MaterialTheme.colorScheme.surfaceContainerHigh
+    val rim = MaterialTheme.colorScheme.outlineVariant
+    val scrim = Color.Black
+    // A short tween per sector so the magnet hover never snaps.
+    val hover = sectors.indices.map { index ->
+        animateFloatAsState(
+            targetValue = if (hoveredIndex == index) 1f else 0f,
+            animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+            label = "fanHover$index",
+        ).value
+    }
+
+    Canvas(modifier = modifier) {
+        // A modal scrim that stops at the dock top: the form behind is calmed,
+        // the dock and the plus stay bright and tappable.
+        drawRect(
+            color = scrim.copy(alpha = 0.48f * value),
+            topLeft = Offset.Zero,
+            size = Size(size.width, scrimBottom.coerceIn(0f, size.height)),
+        )
+
+        val outerRect = androidx.compose.ui.geometry.Rect(centre, outerPx)
+        val innerRect = androidx.compose.ui.geometry.Rect(centre, innerPx)
+
+        sectors.forEachIndexed { index, _ ->
+            val local = (value * sectors.size - index).coerceIn(0f, 1f)
+            if (local <= 0f) return@forEachIndexed
+            val start = 180f + index * sweep
+            val hovered = hover[index]
+            // Solid enough to read over any content, tinted by the type accent.
+            val fill = lerp(surface, accents[index], 0.42f + 0.20f * hovered)
+            val path = Path().apply {
+                addArc(outerRect, start, sweep * local)
+                arcTo(innerRect, start + sweep * local, -sweep * local, false)
+                close()
             }
-            // Boundary lines at the shared edges of the sectors.
-            if (value >= 0.98f && sectors.size > 1) {
-                for (edge in 0..sectors.size) {
-                    val angle = Math.toRadians((180f + edge * sweep).toDouble())
-                    val dx = cos(angle).toFloat()
-                    val dy = sin(angle).toFloat()
-                    drawLine(
-                        color = rim,
-                        start = Offset(centre.x + dx * innerPx, centre.y + dy * innerPx),
-                        end = Offset(centre.x + dx * outerPx, centre.y + dy * outerPx),
-                        strokeWidth = 1.dp.toPx(),
-                    )
-                }
+            drawPath(path = path, color = fill.copy(alpha = 0.97f * local))
+            if (local >= 0.98f) {
+                drawArc(
+                    color = lerp(rim.copy(alpha = 0.55f), accents[index], hovered),
+                    startAngle = start,
+                    sweepAngle = sweep,
+                    useCenter = false,
+                    topLeft = Offset(centre.x - outerPx, centre.y - outerPx),
+                    size = Size(outerPx * 2, outerPx * 2),
+                    style = Stroke(width = (1f + 1.5f * hovered) * density.density),
+                )
             }
         }
-        sectors.forEachIndexed { index, type ->
+
+        // Hairline dividers between sectors and the inner rim.
+        if (value >= 0.98f && sectors.size > 1) {
+            for (edge in 0..sectors.size) {
+                val angle = Math.toRadians((180f + edge * sweep).toDouble())
+                val dx = cos(angle).toFloat()
+                val dy = sin(angle).toFloat()
+                drawLine(
+                    color = rim.copy(alpha = 0.5f),
+                    start = Offset(centre.x + dx * innerPx, centre.y + dy * innerPx),
+                    end = Offset(centre.x + dx * outerPx, centre.y + dy * outerPx),
+                    strokeWidth = density.density,
+                )
+            }
+            drawArc(
+                color = rim.copy(alpha = 0.5f),
+                startAngle = 180f,
+                sweepAngle = 180f,
+                useCenter = false,
+                topLeft = Offset(centre.x - innerPx, centre.y - innerPx),
+                size = Size(innerPx * 2, innerPx * 2),
+                style = Stroke(width = density.density),
+            )
+        }
+
+        // Labels and icons last so they always sit above the fills.
+        sectors.forEachIndexed { index, _ ->
             val local = (value * sectors.size - index).coerceIn(0f, 1f)
             if (local <= 0f) return@forEachIndexed
             val angle = Math.toRadians(
                 FanGeometry.bisectorDegrees(index, sectors.size).toDouble(),
             )
-            // Compose's y axis grows downward, so the physical point is -sin.
-            val x = (cos(angle) * labelMid).toFloat()
-            val y = (-sin(angle) * labelMid).toFloat()
-            val highlighted = hoveredIndex == index
-            Column(
-                modifier = Modifier
-                    .centreAt(x, y)
-                    .widthIn(max = 86.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Icon(
-                    imageVector = type.icon,
-                    contentDescription = null,
-                    tint = type.accent().copy(alpha = (if (highlighted) 1f else 0.85f) * local),
-                    modifier = Modifier.size(if (highlighted) 20.dp else 18.dp),
-                )
-                Text(
-                    text = stringResource(type.labelRes),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(
-                        alpha = (if (highlighted) 1f else 0.82f) * local,
-                    ),
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                    autoSize = TextAutoSize.StepBased(
-                        minFontSize = 9.sp,
-                        maxFontSize = 12.sp,
-                        stepSize = 1.sp,
-                    ),
-                )
+            val x = centre.x + cos(angle).toFloat() * labelMid
+            val y = centre.y - sin(angle).toFloat() * labelMid
+            val layout = layouts[index]
+            val textTop = y - layout.size.height / 2f
+            val iconCentreY = textTop - iconGapPx - iconPx / 2f
+
+            translate(left = x - iconPx / 2f, top = iconCentreY - iconPx / 2f) {
+                with(painters[index]) {
+                    draw(
+                        size = Size(iconPx, iconPx),
+                        alpha = local,
+                        colorFilter = ColorFilter.tint(Color.White),
+                    )
+                }
             }
+            drawText(
+                textLayoutResult = layout,
+                color = Color.White,
+                topLeft = Offset(x - layout.size.width / 2f, textTop),
+                alpha = local,
+            )
         }
     }
 }
-
-/** Centres the node on ([x], [y]) without needing its measured size up front. */
-private fun Modifier.centreAt(x: Float, y: Float): Modifier =
-    offset { IntOffset(x.roundToInt(), y.roundToInt()) }
-        .graphicsLayer {
-            translationX = -size.width / 2f
-            translationY = -size.height / 2f
-        }
 
 /** The small hint above the button after a hold: "swipe up for types". */
 @Composable
@@ -253,7 +264,7 @@ internal fun QuickAddFanHint(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
         tonalElevation = 3.dp,
     ) {
         Row(
