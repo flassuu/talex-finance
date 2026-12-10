@@ -84,6 +84,9 @@ import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.categoryDisplayName
 import io.github.flassuu.talex.ui.component.categoryIconVector
 import io.github.flassuu.talex.ui.component.errorMessage
+import io.github.flassuu.talex.ui.component.ListSortOption
+import io.github.flassuu.talex.ui.component.SortMenuButton
+import io.github.flassuu.talex.ui.component.rememberListSort
 import io.github.flassuu.talex.ui.component.labelRes
 import io.github.flassuu.talex.ui.component.segmentShape
 import io.github.flassuu.talex.ui.component.vector
@@ -290,6 +293,7 @@ fun CategoriesScreen(
         }
     }
     val viewTransactionsLabel = stringResource(R.string.view_transactions)
+    val sort = rememberListSort("categories", CategorySortOptions, CategorySort.NAME_ASC.key)
 
     LaunchedEffect(state.message) {
         val message = state.message ?: return@LaunchedEffect
@@ -305,6 +309,7 @@ fun CategoriesScreen(
 
     TalexScreen(
         title = stringResource(R.string.categories_title),
+        actions = { SortMenuButton(sort) },
         snackbarHost = { TalexSnackbarHost(snackbarHostState) },
     ) { padding ->
         LazyColumn(
@@ -318,7 +323,7 @@ fun CategoriesScreen(
                     onAdd = { viewModel.openCreate(CategoryKind.EXPENSE) },
                 )
             }
-            items(categoryGroups(state.categories, CategoryKind.EXPENSE), key = { it.parent.id }) { group ->
+            items(categoryGroups(state.categories, CategoryKind.EXPENSE, sort.key), key = { it.parent.id }) { group ->
                 CategoryGroup(
                     group = group,
                     colors = state.colors,
@@ -335,7 +340,7 @@ fun CategoriesScreen(
                     onAdd = { viewModel.openCreate(CategoryKind.INCOME) },
                 )
             }
-            items(categoryGroups(state.categories, CategoryKind.INCOME), key = { it.parent.id }) { group ->
+            items(categoryGroups(state.categories, CategoryKind.INCOME, sort.key), key = { it.parent.id }) { group ->
                 CategoryGroup(
                     group = group,
                     colors = state.colors,
@@ -369,16 +374,20 @@ private data class CategoryGroupData(
     val children: List<Category>,
 )
 
-private fun categoryGroups(categories: List<Category>, kind: CategoryKind): List<CategoryGroupData> {
+private fun categoryGroups(
+    categories: List<Category>,
+    kind: CategoryKind,
+    sortKey: String = CategorySort.NAME_ASC.key,
+): List<CategoryGroupData> {
     val ofKind = categories.filter { it.kind == kind }
     val childrenByParent = ofKind.filter { it.parentId != null }.groupBy { it.parentId }
+    val comparator = CategorySort.comparator(sortKey)
     return ofKind.filter { it.parentId == null }
-        .sortedBy { it.name.lowercase(Locale.ROOT) }
+        .sortedWith(comparator)
         .map { parent ->
             CategoryGroupData(
                 parent = parent,
-                children = childrenByParent[parent.id].orEmpty()
-                    .sortedBy { it.name.lowercase(Locale.ROOT) },
+                children = childrenByParent[parent.id].orEmpty().sortedWith(comparator),
             )
         }
 }
@@ -867,3 +876,25 @@ private fun CategoryIconPicker(
         }
     }
 }
+
+private enum class CategorySort(val key: String) {
+    NAME_ASC("name_asc"),
+    NAME_DESC("name_desc"),
+    UNNECESSARY_FIRST("unnecessary_first"),
+    ;
+
+    companion object {
+        fun comparator(key: String): Comparator<Category> = when (key) {
+            NAME_DESC.key -> compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.name }
+            UNNECESSARY_FIRST.key -> compareByDescending<Category> { it.unnecessary }
+                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }
+            else -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }
+        }
+    }
+}
+
+private val CategorySortOptions = listOf(
+    ListSortOption(CategorySort.NAME_ASC.key, R.string.sort_name_asc),
+    ListSortOption(CategorySort.NAME_DESC.key, R.string.sort_name_desc),
+    ListSortOption(CategorySort.UNNECESSARY_FIRST.key, R.string.sort_unnecessary_first),
+)

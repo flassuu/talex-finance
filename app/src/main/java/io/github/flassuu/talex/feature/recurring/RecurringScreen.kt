@@ -97,6 +97,9 @@ import io.github.flassuu.talex.ui.component.categoryDisplayName
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.entryTypeLabel
 import io.github.flassuu.talex.ui.component.errorMessage
+import io.github.flassuu.talex.ui.component.ListSortOption
+import io.github.flassuu.talex.ui.component.SortMenuButton
+import io.github.flassuu.talex.ui.component.rememberListSort
 import io.github.flassuu.talex.ui.component.amountSemantics
 import io.github.flassuu.talex.ui.component.formatMoney
 import io.github.flassuu.talex.ui.component.segmentShape
@@ -309,10 +312,23 @@ class RecurringViewModel @Inject constructor(
 @Composable
 fun RecurringScreen(viewModel: RecurringViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val sort = rememberListSort("recurring", RecurringSortOptions, RecurringSort.NEXT_DUE_ASC.key)
+    val rules = remember(state.rules, sort.key) {
+        state.rules.sortedWith(
+            when (sort.key) {
+                RecurringSort.AMOUNT_DESC.key -> compareByDescending { it.amount.amountMinor }
+                RecurringSort.NAME_ASC.key ->
+                    compareBy(String.CASE_INSENSITIVE_ORDER) { it.description }
+                else -> compareBy<RecurringRule> { it.nextDueDate }
+                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.description }
+            },
+        )
+    }
 
     TalexScreen(
         title = stringResource(R.string.recurring_title),
         actions = {
+            SortMenuButton(sort)
             IconButton(onClick = viewModel::openCreate) {
                 Icon(
                     imageVector = Icons.Outlined.Add,
@@ -396,13 +412,13 @@ fun RecurringScreen(viewModel: RecurringViewModel = hiltViewModel()) {
                         }
                     }
                 }
-                itemsIndexed(state.rules, key = { _, rule -> rule.id }) { index, rule ->
+                itemsIndexed(rules, key = { _, rule -> rule.id }) { index, rule ->
                     RecurringRow(
                         rule = rule,
                         accountName = state.accounts[rule.accountId]?.name,
                         category = rule.categoryId?.let { state.categories[it] },
                         index = index,
-                        count = state.rules.size,
+                        count = rules.size,
                         onEdit = { viewModel.openEdit(rule) },
                         onDelete = { viewModel.delete(rule) },
                         onActiveChange = { viewModel.setActive(rule, it) },
@@ -775,4 +791,16 @@ private fun frequencyLabel(frequency: Frequency): String = stringResource(
         Frequency.MONTHLY -> R.string.frequency_monthly
         Frequency.YEARLY -> R.string.frequency_yearly
     },
+)
+
+private enum class RecurringSort(val key: String) {
+    NEXT_DUE_ASC("next_due_asc"),
+    AMOUNT_DESC("amount_desc"),
+    NAME_ASC("name_asc"),
+}
+
+private val RecurringSortOptions = listOf(
+    ListSortOption(RecurringSort.NEXT_DUE_ASC.key, R.string.sort_next_due),
+    ListSortOption(RecurringSort.AMOUNT_DESC.key, R.string.sort_amount_desc),
+    ListSortOption(RecurringSort.NAME_ASC.key, R.string.sort_name_asc),
 )

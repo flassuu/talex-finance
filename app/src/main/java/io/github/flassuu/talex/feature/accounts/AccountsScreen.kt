@@ -89,6 +89,9 @@ import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
 import io.github.flassuu.talex.ui.component.accountTypeLabel
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.errorMessage
+import io.github.flassuu.talex.ui.component.ListSortOption
+import io.github.flassuu.talex.ui.component.SortMenuButton
+import io.github.flassuu.talex.ui.component.rememberListSort
 import io.github.flassuu.talex.ui.component.amountSemantics
 import io.github.flassuu.talex.ui.component.formatMoney
 import io.github.flassuu.talex.ui.component.segmentShape
@@ -209,12 +212,14 @@ fun AccountsScreen(
     viewModel: AccountsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val sort = rememberListSort("accounts", AccountSortOptions, AccountSort.NAME_ASC.key)
     val visibleAccounts = if (state.showArchived) state.accounts else state.accounts.filter { !it.archived }
     val hasArchived = state.accounts.any { it.archived }
 
     TalexScreen(
         title = stringResource(R.string.accounts_title),
         actions = {
+            SortMenuButton(sort)
             // The toggle is only shown when there is something to reveal, so it is
             // never a no-op button.
             if (hasArchived || state.showArchived) {
@@ -253,6 +258,7 @@ fun AccountsScreen(
                 .groupBy { it.type }
                 .toList()
                 .sortedBy { accountTypeOrder.indexOf(it.first) }
+                .map { (type, accounts) -> type to accounts.sortedWith(AccountSort.comparator(sort.key)) }
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 contentPadding = dockContentPadding(vertical = 8.dp),
@@ -502,3 +508,27 @@ private fun AccountTypeSelector(selected: AccountType, onSelect: (AccountType) -
         }
     }
 }
+
+private enum class AccountSort(val key: String) {
+    NAME_ASC("name_asc"),
+    NAME_DESC("name_desc"),
+    BALANCE_DESC("balance_desc"),
+    BALANCE_ASC("balance_asc"),
+    ;
+
+    companion object {
+        fun comparator(key: String): Comparator<Account> = when (key) {
+            BALANCE_DESC.key -> compareByDescending { it.balance.amountMinor }
+            BALANCE_ASC.key -> compareBy { it.balance.amountMinor }
+            NAME_DESC.key -> compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.name }
+            else -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }
+        }
+    }
+}
+
+private val AccountSortOptions = listOf(
+    ListSortOption(AccountSort.NAME_ASC.key, R.string.sort_name_asc),
+    ListSortOption(AccountSort.NAME_DESC.key, R.string.sort_name_desc),
+    ListSortOption(AccountSort.BALANCE_DESC.key, R.string.sort_balance_desc),
+    ListSortOption(AccountSort.BALANCE_ASC.key, R.string.sort_balance_asc),
+)

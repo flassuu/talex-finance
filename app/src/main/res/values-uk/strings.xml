@@ -174,6 +174,16 @@
     <string name="ok_action">OK</string>
     <string name="add_action_title">Додати</string>
     <string name="sort_action">Сортувати</string>
+    <string name="sort_name_asc">Назва (А–Я)</string>
+    <string name="sort_name_desc">Назва (Я–А)</string>
+    <string name="sort_balance_desc">Баланс (від більшого)</string>
+    <string name="sort_balance_asc">Баланс (від меншого)</string>
+    <string name="sort_unnecessary_first">Спочатку непотрібні</string>
+    <string name="sort_progress_desc">Прогрес (від більшого)</string>
+    <string name="sort_target_date_asc">Дата цілі (найближча)</string>
+    <string name="sort_spent_desc">Витрачено (від більшого)</string>
+    <string name="sort_remaining_asc">Залишок (від меншого)</string>
+    <string name="sort_next_due">Наступний платіж (найближчий)</string>
     <string name="sort_date_desc">Дата: спочатку нові</string>
     <string name="sort_date_asc">Дата: спочатку старі</string>
     <string name="sort_amount_desc">Сума: від більшої</string>
@@ -726,4 +736,20 @@
     <string name="settings_categories_hint">Створення, редагування й архів</string>
     <string name="settings_tags_hint">Перейменування й видалення</string>
     <string name="settings_security_group_hint">Пароль, біометрія та блокування</string>
+    <string name="settings_wipe_title">Небезпечна зона</string>
+    <string name="settings_wipe_hint">Стирає всі рахунки, операції, бюджети, цілі та активи на цьому пристрої. Без резервної копії шляху назад немає.</string>
+    <string name="settings_wipe_step_understood">Я розумію, що всі дані Talex на цьому пристрої буде стерто</string>
+    <string name="settings_wipe_step_backup">У мене є резервна копія, або я приймаю втрату даних</string>
+    <string name="settings_wipe_step_irreversible">Я знаю, що це неможливо скасувати</string>
+    <string name="settings_wipe_action">Видалити всі дані</string>
+    <string name="overview_edit_layout">Змінити вигляд</string>
+    <string name="overview_layout_title">Вигляд огляду</string>
+    <string name="overview_layout_empty">Усі блоки приховано. Виберіть, що показувати.</string>
+    <string name="overview_layout_reset">Скинути до типових</string>
+    <string name="overview_layout_hint">Перетягніть за ручку, щоб змінити порядок. Перемикач ховає блок.</string>
+    <string name="overview_block_net_worth">Чистий капітал</string>
+    <string name="overview_block_capital">Розподіл капіталу</string>
+    <string name="overview_block_profile">Профіль капіталу</string>
+    <string name="overview_block_cash_flow">Грошовий потік</string>
+    <string name="overview_block_categories">Топ-категорії</string>
 </resources>

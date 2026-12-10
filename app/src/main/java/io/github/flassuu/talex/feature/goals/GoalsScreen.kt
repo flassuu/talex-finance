@@ -79,6 +79,9 @@ import io.github.flassuu.talex.ui.component.EmptyStateCard
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.errorMessage
+import io.github.flassuu.talex.ui.component.ListSortOption
+import io.github.flassuu.talex.ui.component.SortMenuButton
+import io.github.flassuu.talex.ui.component.rememberListSort
 import io.github.flassuu.talex.ui.component.amountSemantics
 import io.github.flassuu.talex.ui.component.formatMoney
 import io.github.flassuu.talex.ui.component.segmentShape
@@ -200,9 +203,14 @@ fun GoalsScreen(
     viewModel: GoalsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val sort = rememberListSort("goals", GoalSortOptions, GoalSort.NAME_ASC.key)
+    val goals = remember(state.goals, sort.key) {
+        state.goals.sortedWith(GoalSort.comparator(sort.key))
+    }
 
     TalexScreen(
         title = stringResource(R.string.goals_title),        actions = {
+            SortMenuButton(sort)
             IconButton(onClick = viewModel::openCreate) {
                 Icon(
                     imageVector = Icons.Outlined.Add,
@@ -230,11 +238,11 @@ fun GoalsScreen(
                 contentPadding = dockContentPadding(vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                itemsIndexed(state.goals, key = { _, goal -> goal.id }) { index, goal ->
+                itemsIndexed(goals, key = { _, goal -> goal.id }) { index, goal ->
                     GoalCard(
                         goal = goal,
                         index = index,
-                        count = state.goals.size,
+                        count = goals.size,
                         onOpen = { onOpenGoal(goal.id) },
                         onEdit = { viewModel.openEdit(goal) },
                         onDelete = { viewModel.delete(goal) },
@@ -454,3 +462,35 @@ private fun GoalDialog(
         }
     }
 }
+
+private enum class GoalSort(val key: String) {
+    NAME_ASC("name_asc"),
+    NAME_DESC("name_desc"),
+    PROGRESS_DESC("progress_desc"),
+    TARGET_DATE_ASC("target_date_asc"),
+    ;
+
+    companion object {
+        fun comparator(key: String): Comparator<Goal> = when (key) {
+            PROGRESS_DESC.key -> compareByDescending { goal ->
+                if (goal.targetAmount.amountMinor == 0L) {
+                    0.0
+                } else {
+                    goal.currentAmount.amountMinor.toDouble() / goal.targetAmount.amountMinor
+                }
+            }
+
+            TARGET_DATE_ASC.key -> compareBy<Goal> { it.targetDate == null }
+                .thenBy { it.targetDate ?: LocalDate.MAX }
+            NAME_DESC.key -> compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.name }
+            else -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }
+        }
+    }
+}
+
+private val GoalSortOptions = listOf(
+    ListSortOption(GoalSort.NAME_ASC.key, R.string.sort_name_asc),
+    ListSortOption(GoalSort.NAME_DESC.key, R.string.sort_name_desc),
+    ListSortOption(GoalSort.PROGRESS_DESC.key, R.string.sort_progress_desc),
+    ListSortOption(GoalSort.TARGET_DATE_ASC.key, R.string.sort_target_date_asc),
+)

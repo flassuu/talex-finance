@@ -29,8 +29,15 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.view.WindowManager
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
@@ -49,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -67,6 +75,7 @@ import io.github.flassuu.talex.core.navigation.QuickAddType
 import io.github.flassuu.talex.core.undo.UndoBus
 import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.data.session.LockState
+import io.github.flassuu.talex.data.preferences.SortPreferences
 import io.github.flassuu.talex.domain.usecase.RecurringGeneration
 import io.github.flassuu.talex.feature.accounts.AccountDetailScreen
 import io.github.flassuu.talex.feature.accounts.AccountsScreen
@@ -106,6 +115,7 @@ import io.github.flassuu.talex.ui.component.DialogLayer
 import io.github.flassuu.talex.ui.component.EntrySaveController
 import io.github.flassuu.talex.ui.component.LocalAmountsHidden
 import io.github.flassuu.talex.ui.component.LocalCalculatorController
+import io.github.flassuu.talex.ui.component.LocalSortPreferences
 import io.github.flassuu.talex.ui.component.LocalEntrySaveController
 import io.github.flassuu.talex.ui.component.SegmentedListItem
 import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
@@ -114,6 +124,8 @@ import io.github.flassuu.talex.ui.component.formatMoney
 import io.github.flassuu.talex.ui.component.showTalexSnackbar
 import io.github.flassuu.talex.ui.haptics.Feel
 import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
+import io.github.flassuu.talex.ui.motion.TalexMotion
+import io.github.flassuu.talex.ui.motion.rememberReducedMotion
 import io.github.flassuu.talex.ui.theme.LocalFrostedBlurEnabled
 import kotlinx.coroutines.flow.collectLatest
 
@@ -145,6 +157,7 @@ fun TalexApp(viewModel: AppViewModel = hiltViewModel()) {
                     dock = setup.dock,
                     fab = setup.fab,
                     fanSectors = fanSectors,
+                    sortPreferences = viewModel.sortPreferences,
                     undoBus = viewModel.undoBus,
                 )
                 summary?.let {
@@ -203,6 +216,7 @@ private fun MainShell(
     dock: List<String>,
     fab: List<String>,
     fanSectors: List<QuickAddType>,
+    sortPreferences: SortPreferences,
     undoBus: UndoBus,
 ) {
     val navController = rememberNavController()
@@ -214,6 +228,8 @@ private fun MainShell(
     val dockScroll = rememberDockScrollState()
     val calculator = remember { CalculatorController() }
     val entrySave = remember { EntrySaveController() }
+    // Screen transitions honour the system "Remove animations" setting (7.4).
+    val reducedMotion = rememberReducedMotion()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
@@ -246,6 +262,7 @@ private fun MainShell(
         LocalCalculatorController provides calculator,
         LocalEntrySaveController provides entrySave,
         LocalDockScrollState provides dockScroll,
+        LocalSortPreferences provides sortPreferences,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
         Box(
@@ -257,6 +274,10 @@ private fun MainShell(
             NavHost(
                 navController = navController,
                 startDestination = Routes.OVERVIEW,
+                enterTransition = { if (reducedMotion) EnterTransition.None else screenEnter() },
+                exitTransition = { if (reducedMotion) ExitTransition.None else screenExit() },
+                popEnterTransition = { if (reducedMotion) EnterTransition.None else screenPopEnter() },
+                popExitTransition = { if (reducedMotion) ExitTransition.None else screenPopExit() },
             ) {
                 composable(Routes.OVERVIEW) {
                     OverviewScreen(
@@ -604,3 +625,24 @@ private fun NavHostController.navigateTopLevel(route: String) {
         popUpTo(graph.findStartDestination().id) { inclusive = false }
     }
 }
+
+/*
+ * Screen-level motion (product/ux.md 7.4): a short shared-axis slide with a
+ * cross-fade on the TalexMotion springs. Reduced motion swaps all of these for
+ * `None`, so the change is instant.
+ */
+
+private fun screenEnter(): EnterTransition =
+    fadeIn(animationSpec = tween(durationMillis = 180)) +
+        slideInHorizontally(animationSpec = spring<IntOffset>(dampingRatio = 0.78f, stiffness = 220f)) { width -> width / 14 }
+
+private fun screenExit(): ExitTransition =
+    fadeOut(animationSpec = tween(durationMillis = 110))
+
+private fun screenPopEnter(): EnterTransition =
+    fadeIn(animationSpec = tween(durationMillis = 180)) +
+        slideInHorizontally(animationSpec = spring<IntOffset>(dampingRatio = 0.78f, stiffness = 220f)) { width -> -width / 14 }
+
+private fun screenPopExit(): ExitTransition =
+    fadeOut(animationSpec = tween(durationMillis = 110)) +
+        slideOutHorizontally(animationSpec = spring<IntOffset>(dampingRatio = 0.78f, stiffness = 220f)) { width -> width / 14 }

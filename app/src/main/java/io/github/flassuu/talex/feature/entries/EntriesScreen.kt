@@ -79,6 +79,7 @@ import io.github.flassuu.talex.domain.repository.AccountRepository
 import io.github.flassuu.talex.domain.repository.CategoryRepository
 import io.github.flassuu.talex.domain.repository.EntryRepository
 import io.github.flassuu.talex.data.preferences.CategoryColorPreferences
+import io.github.flassuu.talex.data.preferences.SortPreferences
 import io.github.flassuu.talex.ui.component.EmptyStateCard
 import io.github.flassuu.talex.ui.component.TalexDayHeader
 import io.github.flassuu.talex.ui.component.TalexScreen
@@ -103,15 +104,22 @@ import java.util.Locale
 import kotlin.math.abs
 import javax.inject.Inject
 
-enum class TransactionSort {
-    DATE_DESC,
-    DATE_ASC,
-    AMOUNT_DESC,
-    AMOUNT_ASC,
-    TYPE,
-    ACCOUNT,
-    CATEGORY,
+enum class TransactionSort(val key: String) {
+    DATE_DESC("date_desc"),
+    DATE_ASC("date_asc"),
+    AMOUNT_DESC("amount_desc"),
+    AMOUNT_ASC("amount_asc"),
+    TYPE("type"),
+    ACCOUNT("account"),
+    CATEGORY("category"),
+    ;
+
+    companion object {
+        fun fromKey(key: String?): TransactionSort? = entries.firstOrNull { it.key == key }
+    }
 }
+
+private const val SORT_SCREEN = "transactions"
 
 @HiltViewModel
 class EntriesViewModel @Inject constructor(
@@ -120,10 +128,14 @@ class EntriesViewModel @Inject constructor(
     accountRepository: AccountRepository,
     categoryRepository: CategoryRepository,
     colorPreferences: CategoryColorPreferences,
+    private val sortPreferences: SortPreferences,
 ) : ViewModel() {
 
     private val categoryFilter = MutableStateFlow(savedStateHandle.get<String>("categoryId"))
-    private val sort = MutableStateFlow(TransactionSort.DATE_DESC)
+    private val sort = MutableStateFlow(
+        TransactionSort.fromKey(sortPreferences.get(SORT_SCREEN, TransactionSort.DATE_DESC.key))
+            ?: TransactionSort.DATE_DESC,
+    )
     private val query = MutableStateFlow("")
 
     data class UiState(
@@ -202,6 +214,7 @@ class EntriesViewModel @Inject constructor(
 
     fun setSort(value: TransactionSort) {
         sort.value = value
+        sortPreferences.set(SORT_SCREEN, value.key)
     }
 
     fun clearFilter() {

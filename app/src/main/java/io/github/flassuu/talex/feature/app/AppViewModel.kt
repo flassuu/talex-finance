@@ -9,6 +9,7 @@ import io.github.flassuu.talex.core.undo.UndoBus
 import io.github.flassuu.talex.data.preferences.FanPreferences
 import io.github.flassuu.talex.data.preferences.NavigationPreferences
 import io.github.flassuu.talex.data.preferences.NavigationSetup
+import io.github.flassuu.talex.data.preferences.SortPreferences
 import io.github.flassuu.talex.data.session.AppSessionManager
 import io.github.flassuu.talex.data.session.LockState
 import io.github.flassuu.talex.domain.usecase.GenerateRecurringUseCase
@@ -30,6 +31,7 @@ class AppViewModel @Inject constructor(
     private val autoRefreshRates: AutoRefreshRatesUseCase,
     navigationPreferences: NavigationPreferences,
     fanPreferences: FanPreferences,
+    val sortPreferences: SortPreferences,
     val undoBus: UndoBus,
 ) : ViewModel() {
 

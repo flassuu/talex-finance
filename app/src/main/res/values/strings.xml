@@ -181,6 +181,16 @@
     <string name="ok_action">OK</string>
     <string name="add_action_title">Add</string>
     <string name="sort_action">Sort</string>
+    <string name="sort_name_asc">Name (A–Z)</string>
+    <string name="sort_name_desc">Name (Z–A)</string>
+    <string name="sort_balance_desc">Balance (high to low)</string>
+    <string name="sort_balance_asc">Balance (low to high)</string>
+    <string name="sort_unnecessary_first">Unnecessary first</string>
+    <string name="sort_progress_desc">Progress (high to low)</string>
+    <string name="sort_target_date_asc">Target date (soonest)</string>
+    <string name="sort_spent_desc">Spent (high to low)</string>
+    <string name="sort_remaining_asc">Remaining (low to high)</string>
+    <string name="sort_next_due">Next due (soonest)</string>
     <string name="sort_date_desc">Date: newest</string>
     <string name="sort_date_asc">Date: oldest</string>
     <string name="sort_amount_desc">Amount: high to low</string>
@@ -614,6 +624,12 @@
     <string name="settings_hide_amounts_hint">Mask every balance and total on screen.</string>
     <string name="settings_allow_screenshots">Allow screenshots</string>
     <string name="settings_allow_screenshots_hint">Let the system capture the screen. Off keeps the app private.</string>
+    <string name="settings_wipe_title">Danger zone</string>
+    <string name="settings_wipe_hint">Erase every account, transaction, budget, goal and asset on this device. Without a backup there is no way back.</string>
+    <string name="settings_wipe_step_understood">I understand that all Talex data on this device will be erased</string>
+    <string name="settings_wipe_step_backup">I have a backup, or I accept losing my data</string>
+    <string name="settings_wipe_step_irreversible">I know this cannot be undone</string>
+    <string name="settings_wipe_action">Delete all data</string>
     <string name="settings_passphrase_changed">Passphrase changed. Unlock with the new one.</string>
     <string name="passphrase_current_label">Current passphrase</string>
     <string name="passphrase_new_label">New passphrase</string>
@@ -744,4 +760,14 @@
     <string name="cd_chart_net_worth">Net worth chart. Latest %1$s.</string>
     <string name="cd_chart_categories">Top category breakdown across %1$d categories.</string>
     <string name="cd_chart_sparkline">Net worth over the last %1$d days. Latest %2$s.</string>
+    <string name="overview_edit_layout">Edit layout</string>
+    <string name="overview_layout_title">Overview layout</string>
+    <string name="overview_layout_empty">Every block is hidden. Pick what to show.</string>
+    <string name="overview_layout_reset">Reset to default</string>
+    <string name="overview_layout_hint">Drag the handle to reorder. The switch hides a block.</string>
+    <string name="overview_block_net_worth">Net worth</string>
+    <string name="overview_block_capital">Capital split</string>
+    <string name="overview_block_profile">Capital profile</string>
+    <string name="overview_block_cash_flow">Cash flow</string>
+    <string name="overview_block_categories">Top categories</string>
 </resources>

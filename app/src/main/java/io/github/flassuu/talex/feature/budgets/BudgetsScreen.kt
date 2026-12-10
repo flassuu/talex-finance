@@ -83,6 +83,9 @@ import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.categoryDisplayName
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.errorMessage
+import io.github.flassuu.talex.ui.component.ListSortOption
+import io.github.flassuu.talex.ui.component.SortMenuButton
+import io.github.flassuu.talex.ui.component.rememberListSort
 import io.github.flassuu.talex.ui.component.amountSemantics
 import io.github.flassuu.talex.ui.component.formatMoney
 import io.github.flassuu.talex.ui.component.segmentShape
@@ -257,6 +260,20 @@ class BudgetsViewModel @Inject constructor(
 fun BudgetsScreen(viewModel: BudgetsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val categoryById = state.categories.associateBy { it.id }
+    val sort = rememberListSort("budgets", BudgetSortOptions, BudgetSort.NAME_ASC.key)
+    val statuses = remember(state.statuses, sort.key, categoryById) {
+        val name: (BudgetStatus) -> String = { status ->
+            categoryById[status.budget.categoryId]?.name.orEmpty()
+        }
+        state.statuses.sortedWith(
+            when (sort.key) {
+                BudgetSort.SPENT_DESC.key -> compareByDescending { it.spent.amountMinor }
+                BudgetSort.PERCENT_DESC.key -> compareByDescending { it.percent }
+                BudgetSort.REMAINING_ASC.key -> compareBy { it.remaining.amountMinor }
+                else -> compareBy(String.CASE_INSENSITIVE_ORDER, name)
+            },
+        )
+    }
     val form = state.form
     val editable = state.month == YearMonth.now()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -280,6 +297,7 @@ fun BudgetsScreen(viewModel: BudgetsViewModel = hiltViewModel()) {
         title = stringResource(R.string.budgets_title),
         snackbarHost = { TalexSnackbarHost(snackbarHostState) },
         actions = {
+            SortMenuButton(sort)
             if (editable) {
                 IconButton(onClick = viewModel::openCreate) {
                     Icon(
@@ -319,13 +337,13 @@ fun BudgetsScreen(viewModel: BudgetsViewModel = hiltViewModel()) {
                     contentPadding = dockContentPadding(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    itemsIndexed(state.statuses, key = { _, status -> status.budget.id }) { index, status ->
+                    itemsIndexed(statuses, key = { _, status -> status.budget.id }) { index, status ->
                         BudgetCard(
                             status = status,
                             category = categoryById[status.budget.categoryId],
                             editable = editable,
                             index = index,
-                            count = state.statuses.size,
+                            count = statuses.size,
                             onEdit = { viewModel.openEdit(status) },
                             onRemove = { viewModel.remove(status) },
                         )
@@ -531,3 +549,17 @@ private fun BudgetDialog(
         )
     }
 }
+
+private enum class BudgetSort(val key: String) {
+    NAME_ASC("name_asc"),
+    SPENT_DESC("spent_desc"),
+    PERCENT_DESC("percent_desc"),
+    REMAINING_ASC("remaining_asc"),
+}
+
+private val BudgetSortOptions = listOf(
+    ListSortOption(BudgetSort.NAME_ASC.key, R.string.sort_name_asc),
+    ListSortOption(BudgetSort.SPENT_DESC.key, R.string.sort_spent_desc),
+    ListSortOption(BudgetSort.PERCENT_DESC.key, R.string.sort_progress_desc),
+    ListSortOption(BudgetSort.REMAINING_ASC.key, R.string.sort_remaining_asc),
+)
