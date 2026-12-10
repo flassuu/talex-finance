@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CallSplit
@@ -131,7 +133,7 @@ internal fun QuickAddFan(
     // Accents are resolved in composition; Canvas draws outside that context.
     val accents = sectors.map { it.accent() }
 
-    Box(modifier = modifier.size(diameter)) {
+    Box(modifier = modifier.requiredSize(diameter)) {
         Canvas(Modifier.matchParentSize()) {
             val centre = Offset(size.width / 2f, size.height / 2f)
             val outerRect = Rect(centre, outerPx)

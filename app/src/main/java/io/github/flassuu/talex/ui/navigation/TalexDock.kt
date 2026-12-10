@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -860,6 +861,7 @@ private fun QuickAddButton(
                 visible = hintVisible && !fanVisible,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
+                    .wrapContentSize(unbounded = true)
                     .offset { IntOffset(0, -hintOffsetPx.roundToInt()) },
             )
             Box(
