@@ -5,6 +5,7 @@ import androidx.compose.ui.unit.sp
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,7 +15,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DragHandle
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Card
@@ -55,11 +61,16 @@ import io.github.flassuu.talex.domain.repository.RateRepository
 import io.github.flassuu.talex.domain.repository.SettingsRepository
 import io.github.flassuu.talex.domain.repository.ValuationRepository
 import io.github.flassuu.talex.feature.settings.PrivacyViewModel
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import io.github.flassuu.talex.ui.component.LocalAmountsHidden
+import io.github.flassuu.talex.ui.component.TalexSheet
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.amountSemantics
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import io.github.flassuu.talex.ui.component.capitalRoleLabel
 import io.github.flassuu.talex.ui.component.categoryDisplayName
 import io.github.flassuu.talex.ui.component.dockContentPadding
@@ -86,7 +97,10 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -104,6 +118,9 @@ import io.github.flassuu.talex.ui.haptics.Feel
 import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
 import io.github.flassuu.talex.ui.haptics.TalexHaptics
 import kotlin.math.roundToInt
+import io.github.flassuu.talex.data.preferences.OverviewBlock
+import io.github.flassuu.talex.data.preferences.OverviewLayout
+import io.github.flassuu.talex.data.preferences.OverviewPreferences
 
 @HiltViewModel
 class OverviewViewModel @Inject constructor(
@@ -113,6 +130,7 @@ class OverviewViewModel @Inject constructor(
     settingsRepository: SettingsRepository,
     rateRepository: RateRepository,
     valuationRepository: ValuationRepository,
+    private val overviewPreferences: OverviewPreferences,
 ) : ViewModel() {
 
     data class CategoryTotal(val category: Category, val amount: Money)
@@ -168,12 +186,24 @@ class OverviewViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
+    /** The persisted block order and visibility (Phase 9.1, ADR-0043). */
+    val layout: StateFlow<OverviewLayout> = overviewPreferences.layout
+
+    fun setBlockVisible(block: OverviewBlock, visible: Boolean) =
+        overviewPreferences.setVisible(block, visible)
+
+    fun setBlockOrder(order: List<OverviewBlock>) =
+        overviewPreferences.setOrder(order)
+
+    fun moveBlockBy(block: OverviewBlock, delta: Int) =
+        overviewPreferences.moveBy(block, delta)
+
+    fun resetLayout() = overviewPreferences.reset()
+
     companion object {
         const val TREND_DAYS = 30
     }
-}
-
-internal fun computeCapital(
+}internal fun computeCapital(
     accounts: List<Account>,
     entries: List<Entry>,
     categories: List<Category>,
@@ -331,12 +361,20 @@ fun OverviewScreen(
     onOpenSearch: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val layout by viewModel.layout.collectAsStateWithLifecycle()
     val amountsHidden by privacy.hidden.collectAsStateWithLifecycle()
     val haptics = LocalTalexHaptics.current
+    var editing by remember { mutableStateOf(false) }
 
     TalexScreen(
         title = stringResource(R.string.overview_title),
         actions = {
+            IconButton(onClick = { editing = true }) {
+                Icon(
+                    imageVector = Icons.Outlined.Edit,
+                    contentDescription = stringResource(R.string.overview_edit_layout),
+                )
+            }
             IconButton(onClick = onOpenSearch) {
                 Icon(
                     imageVector = Icons.Outlined.Search,
@@ -355,36 +393,215 @@ fun OverviewScreen(
             }
         },
     ) { padding ->
+        val visible = layout.visible
+        if (visible.isEmpty()) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.overview_layout_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                FilledTonalButton(onClick = { editing = true }) {
+                    Text(stringResource(R.string.overview_edit_layout))
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentPadding = dockContentPadding(),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                items(visible, key = { it.key }) { block ->
+                    OverviewBlockContent(
+                        block = block,
+                        state = state,
+                        haptics = haptics,
+                        modifier = Modifier.animateItem(),
+                    )
+                }
+            }
+        }
+    }
+
+    if (editing) {
+        OverviewLayoutSheet(
+            layout = layout,
+            onDismiss = { editing = false },
+            onVisibleChange = viewModel::setBlockVisible,
+            onOrderChange = viewModel::setBlockOrder,
+            onMoveBy = viewModel::moveBlockBy,
+            onReset = viewModel::resetLayout,
+        )
+    }
+}
+
+/** One Overview block, kept independent so the order and visibility are pure UI. */
+@Composable
+private fun OverviewBlockContent(
+    block: OverviewBlock,
+    state: OverviewViewModel.UiState,
+    haptics: TalexHaptics?,
+    modifier: Modifier = Modifier,
+) {
+    when (block) {
+        OverviewBlock.NET_WORTH -> NetWorthHero(
+            netWorth = state.netWorth,
+            trend = state.trend,
+            savingsRate = state.savingsRate,
+            haptics = haptics,
+            modifier = modifier,
+        )
+
+        OverviewBlock.CAPITAL -> CapitalTrio(state, modifier = modifier)
+        OverviewBlock.CAPITAL_PROFILE -> Box(modifier = modifier) {
+            CapitalProfile(
+                roles = state.roleTotals,
+                risks = state.riskTotals,
+                riskyShare = state.riskyShare,
+            )
+        }
+
+        OverviewBlock.CASH_FLOW -> Box(modifier = modifier) {
+            MonthlyCashFlow(income = state.monthIncome, expenses = state.monthExpenses)
+        }
+
+        OverviewBlock.CATEGORIES -> Box(modifier = modifier) {
+            TopCategories(
+                categories = state.topCategories,
+                monthExpenses = state.monthExpenses,
+            )
+        }
+    }
+}
+
+@Composable
+private fun OverviewLayoutSheet(
+    layout: OverviewLayout,
+    onDismiss: () -> Unit,
+    onVisibleChange: (OverviewBlock, Boolean) -> Unit,
+    onOrderChange: (List<OverviewBlock>) -> Unit,
+    onMoveBy: (OverviewBlock, Int) -> Unit,
+    onReset: () -> Unit,
+) {
+    val haptics = LocalTalexHaptics.current
+    val listState = rememberLazyListState()
+    val order = remember(layout.order) { layout.order }
+    val reorderState = rememberReorderableLazyListState(listState) { from, to ->
+        val next = order.toMutableList()
+        val moved = next.removeAt(from.index)
+        next.add(to.index.coerceIn(0, next.size), moved)
+        onOrderChange(next)
+    }
+    TalexSheet(onDismiss = onDismiss, fullHeight = true, title = stringResource(R.string.overview_layout_title)) {
+        Text(
+            text = stringResource(R.string.overview_layout_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 10.dp),
+        )
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = dockContentPadding(),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            state = listState,
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            item {
-                NetWorthHero(
-                    netWorth = state.netWorth,
-                    trend = state.trend,
-                    savingsRate = state.savingsRate,
-                    haptics = haptics,
-                )
+            items(order, key = { it.key }) { block ->
+                ReorderableItem(reorderState, key = block.key) { dragging ->
+                    OverviewBlockRow(
+                        block = block,
+                        visible = block !in layout.hidden,
+                        dragging = dragging,
+                        onVisibleChange = { onVisibleChange(block, it) },
+                        onMoveUp = { onMoveBy(block, -1) },
+                        onMoveDown = { onMoveBy(block, 1) },
+                        dragHandle = Modifier.draggableHandle(
+                            onDragStarted = { haptics?.perform(Feel.Press) },
+                            onDragStopped = { haptics?.perform(Feel.Confirm) },
+                        ),
+                    )
+                }
             }
-            item { CapitalTrio(state) }
-            item {
-                CapitalProfile(
-                    roles = state.roleTotals,
-                    risks = state.riskTotals,
-                    riskyShare = state.riskyShare,
-                )
+            item(key = "reset") {
+                FilledTonalButton(
+                    onClick = {
+                        haptics?.perform(Feel.Confirm)
+                        onReset()
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp),
+                    shape = RoundedCornerShape(20.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.RestartAlt,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.overview_layout_reset))
+                }
             }
-            item { MonthlyCashFlow(income = state.monthIncome, expenses = state.monthExpenses) }
-            item {
-                TopCategories(
-                    categories = state.topCategories,
-                    monthExpenses = state.monthExpenses,
+        }
+    }
+}
+
+@Composable
+private fun OverviewBlockRow(
+    block: OverviewBlock,
+    visible: Boolean,
+    dragging: Boolean,
+    onVisibleChange: (Boolean) -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    dragHandle: Modifier,
+) {
+    val label = stringResource(overviewBlockLabel(block))
+    val up = stringResource(R.string.settings_navigation_move_up)
+    val down = stringResource(R.string.settings_navigation_move_down)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(4.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = if (dragging) 6.dp else 0.dp,
+        shadowElevation = if (dragging) 8.dp else 0.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 4.dp)
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction(up) { onMoveUp(); true },
+                        CustomAccessibilityAction(down) { onMoveDown(); true },
+                    )
+                },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            Switch(checked = visible, onCheckedChange = onVisibleChange)
+            IconButton(onClick = {}, modifier = dragHandle) {
+                Icon(
+                    imageVector = Icons.Outlined.DragHandle,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
     }
+}
+
+private fun overviewBlockLabel(block: OverviewBlock): Int = when (block) {
+    OverviewBlock.NET_WORTH -> R.string.overview_block_net_worth
+    OverviewBlock.CAPITAL -> R.string.overview_block_capital
+    OverviewBlock.CAPITAL_PROFILE -> R.string.overview_block_profile
+    OverviewBlock.CASH_FLOW -> R.string.overview_block_cash_flow
+    OverviewBlock.CATEGORIES -> R.string.overview_block_categories
 }
 
 @Composable
@@ -393,6 +610,7 @@ private fun NetWorthHero(
     trend: List<Long>,
     savingsRate: Double?,
     haptics: TalexHaptics?,
+    modifier: Modifier = Modifier,
 ) {
     val today = remember { LocalDate.now() }
     var selected by remember(trend) { mutableStateOf<Int?>(null) }
@@ -415,7 +633,7 @@ private fun NetWorthHero(
     val chartHidden = stringResource(R.string.cd_chart_hidden)
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
             .background(
@@ -622,7 +840,10 @@ private fun indexAt(x: Float, width: Int, count: Int): Int {
 }
 
 @Composable
-private fun CapitalTrio(state: OverviewViewModel.UiState) {
+private fun CapitalTrio(
+    state: OverviewViewModel.UiState,
+    modifier: Modifier = Modifier,
+) {
     val total = (state.works.amountMinor + state.idle.amountMinor + state.lost.amountMinor)
         .coerceAtLeast(1L)
     val worksShare = state.works.amountMinor.coerceAtLeast(0L).toFloat() / total.toFloat()
@@ -630,7 +851,10 @@ private fun CapitalTrio(state: OverviewViewModel.UiState) {
     val lostShare = state.lost.amountMinor.coerceAtLeast(0L).toFloat() / total.toFloat()
     val lostAccent = state.lost.amountMinor > 0L
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricTile(
                 title = stringResource(R.string.capital_works),

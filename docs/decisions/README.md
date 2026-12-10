@@ -117,6 +117,9 @@ These are established by the project brief and are binding until superseded.
 | [ADR-0040](0040-font-family-outfit.md) | Outfit replaces Google Sans Flex as the expressive font | Accepted |
 | [ADR-0041](0041-insights-feed.md) | Dedicated insights feed with motivation and forecasts | Accepted |
 | [ADR-0042](0042-navigation-zones-and-session.md) | Navigation zones, Never timeout and screenshot opt-out | Accepted |
+| [ADR-0043](0043-overview-block-layout.md) | Customizable Overview block layout | Accepted |
+| [ADR-0044](0044-screen-transitions.md) | Screen transitions and predictive back | Accepted |
+| [ADR-0047](0047-delete-all-data.md) | Delete all data behind three confirmations | Accepted |
 | [ADR-0048](0048-quick-add-fan.md) | Quick-add fan of transaction types | Accepted |
 
 ## Open decisions
