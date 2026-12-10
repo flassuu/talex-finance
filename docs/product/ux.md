@@ -291,10 +291,10 @@ centre and the pill and FAB share the available width:
   - `48.dp × 48.dp` circular button (`CircleShape`), `primary` container with an
     `onPrimary` `+` icon.
   - During a dock drag, passing over the add button clears the slot highlight and
-    enlarges the button; releasing over it runs its action (a placeholder for the
-    quick-entry fan).
+    enlarges the button; releasing over it runs its action.
   - Tapping plays `Feel.Tap` and opens `EntryEditScreen` defaulting to `EXPENSE`
-    (D-041).
+    (D-041). Holding without moving opens the quick-add sheet; holding and
+    swiping up opens the quick-add fan (7.5, ADR-0048).
 - **Interactive Drag-to-Select:** long-pressing or dragging horizontally across the
   slots enters pill-drag mode (`Feel.Press`); the active highlight follows the
   finger (`LiquidStretch`), fires `Feel.Tick` when the hovered slot changes, and
@@ -363,6 +363,42 @@ transition never fights the floating chrome.
   own window, bottom sheets and dialogs all dismiss consistently with it. On
   Android 12 and below the app keeps a plain back with no preview.
 - **Reduced motion** disables all screen transitions; the change is instant.
+
+### 7.5 Quick-add fan of transaction types
+
+Holding the centre `+` and swiping up opens a radial chooser for the transaction
+type, so a refund, a transfer or a split is one release away instead of two taps
+(ADR-0048).
+
+- **Gesture.** One continuous gesture handles tap, long-press and the fan:
+  - A tap keeps its current action (open an expense, save a ready form, or open
+    the calculator from the form).
+  - A hold that stays still for the long-press timeout shows a small hint pill
+    above the button (`Feel.Press`); releasing without moving opens the existing
+    quick-add sheet.
+  - An upward drag — either a fast flick straight from the touch-down or a drag
+    after the hint appears — opens the fan (`Feel.Rise`, `Feel.Cascade`).
+- **Shape.** A half-ring of equal sectors above the button, spanning `180°`
+  between an inner dead zone (the button and its immediate ring) and an outer
+  radius that the dock caps to the free height. Sectors are ordered left to
+  right; the outer arc and the dividers use `outlineVariant`, each sector is
+  tinted with the accent of its type at a low alpha, and the inner ring stays
+  open so the button remains visible.
+- **Labels.** Each sector shows the type icon and its localized label, placed at
+  the sector bisector at mid-radius and kept horizontal, auto-sized down at large
+  font scales. Labels never rotate with the wedge.
+- **Selection.** The sector under the finger lifts (magnetic hover), and moving
+  between sectors fires `Feel.TickSoft`. Releasing on a sector fires
+  `Feel.Confirm` and opens `EntryEditScreen` pre-selected to that type. Releasing
+  in the inner dead zone opens an Expense; releasing outside the ring fires
+  `Feel.Fall` and cancels.
+- **Configuration.** **Settings ▸ Navigation ▸ Quick-add fan** lists two to five
+  active sectors with drag handles and add/remove actions from the five types;
+  the default is Transfer, Expense, Income, Refund. The order and the set live in
+  plaintext preferences (the ADR-0034 pattern).
+- **Accessibility.** The button exposes `onClick` and `onLongClick` actions, so a
+  screen-reader user can reach the same destinations without the drag; the fan
+  never becomes the only path to a type.
 
 ---
 

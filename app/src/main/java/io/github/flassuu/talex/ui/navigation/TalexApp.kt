@@ -63,6 +63,7 @@ import androidx.navigation.navArgument
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.core.navigation.QuickAddType
 import io.github.flassuu.talex.core.undo.UndoBus
 import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.data.session.LockState
@@ -88,6 +89,7 @@ import io.github.flassuu.talex.feature.settings.AppearanceSettingsScreen
 import io.github.flassuu.talex.feature.settings.BackupSettingsScreen
 import io.github.flassuu.talex.feature.settings.ChangeBaseCurrencyScreen
 import io.github.flassuu.talex.feature.settings.CurrencySettingsScreen
+import io.github.flassuu.talex.feature.settings.FanSettingsScreen
 import io.github.flassuu.talex.feature.settings.InsightsSettingsScreen
 import io.github.flassuu.talex.feature.settings.LanguageSettingsScreen
 import io.github.flassuu.talex.feature.settings.NavigationSettingsScreen
@@ -120,6 +122,7 @@ fun TalexApp(viewModel: AppViewModel = hiltViewModel()) {
     val lockState by viewModel.lockState.collectAsStateWithLifecycle()
     val summary by viewModel.recurringSummary.collectAsStateWithLifecycle()
     val setup by viewModel.navigationSetup.collectAsStateWithLifecycle()
+    val fanSectors by viewModel.fanSectors.collectAsStateWithLifecycle()
     val haptics = LocalTalexHaptics.current
     var wasLocked by remember { mutableStateOf(false) }
 
@@ -138,7 +141,12 @@ fun TalexApp(viewModel: AppViewModel = hiltViewModel()) {
             val privacy: PrivacyViewModel = hiltViewModel()
             val amountsHidden by privacy.hidden.collectAsStateWithLifecycle()
             CompositionLocalProvider(LocalAmountsHidden provides amountsHidden) {
-                MainShell(dock = setup.dock, fab = setup.fab, undoBus = viewModel.undoBus)
+                MainShell(
+                    dock = setup.dock,
+                    fab = setup.fab,
+                    fanSectors = fanSectors,
+                    undoBus = viewModel.undoBus,
+                )
                 summary?.let {
                     RecurringSummaryDialog(
                         summary = it,
@@ -191,7 +199,12 @@ private fun RecurringSummaryDialog(summary: RecurringGeneration, onDismiss: () -
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MainShell(dock: List<String>, fab: List<String>, undoBus: UndoBus) {
+private fun MainShell(
+    dock: List<String>,
+    fab: List<String>,
+    fanSectors: List<QuickAddType>,
+    undoBus: UndoBus,
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -363,6 +376,7 @@ private fun MainShell(dock: List<String>, fab: List<String>, undoBus: UndoBus) {
                     SettingsScreen(
                         onOpenAppearance = { navController.navigate(Routes.APPEARANCE) },
                         onOpenNavigation = { navController.navigate(Routes.NAVIGATION) },
+                        onOpenFan = { navController.navigate(Routes.FAN) },
                         onOpenCurrency = { navController.navigate(Routes.CURRENCY) },
                         onOpenCategories = { navController.navigate(Routes.CATEGORIES) },
                         onOpenTags = { navController.navigate(Routes.TAGS) },
@@ -378,6 +392,9 @@ private fun MainShell(dock: List<String>, fab: List<String>, undoBus: UndoBus) {
                 }
                 composable(Routes.NAVIGATION) {
                     NavigationSettingsScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Routes.FAN) {
+                    FanSettingsScreen(onBack = { navController.popBackStack() })
                 }
                 composable(Routes.CURRENCY) {
                     CurrencySettingsScreen(
@@ -431,6 +448,16 @@ private fun MainShell(dock: List<String>, fab: List<String>, undoBus: UndoBus) {
                 }
             },
             onQuickAddLongPress = { quickAddOpen = true },
+            fanSectors = fanSectors,
+            onFanSelect = { type ->
+                val route = when (type) {
+                    QuickAddType.TRANSFER -> Routes.TRANSFER_NEW
+                    else -> Routes.entryNew(type.key)
+                }
+                if (route != navController.currentDestination?.route) {
+                    navController.navigate(route)
+                }
+            },
             calculatorOpen = calculator.visible,
             saveReady = entrySave.ready,
             modifier = Modifier.fillMaxSize(),

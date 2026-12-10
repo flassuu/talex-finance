@@ -3,8 +3,10 @@ package io.github.flassuu.talex.feature.app
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.flassuu.talex.core.navigation.QuickAddType
 import io.github.flassuu.talex.core.result.Outcome
 import io.github.flassuu.talex.core.undo.UndoBus
+import io.github.flassuu.talex.data.preferences.FanPreferences
 import io.github.flassuu.talex.data.preferences.NavigationPreferences
 import io.github.flassuu.talex.data.preferences.NavigationSetup
 import io.github.flassuu.talex.data.session.AppSessionManager
@@ -27,6 +29,7 @@ class AppViewModel @Inject constructor(
     private val generateRecurring: GenerateRecurringUseCase,
     private val autoRefreshRates: AutoRefreshRatesUseCase,
     navigationPreferences: NavigationPreferences,
+    fanPreferences: FanPreferences,
     val undoBus: UndoBus,
 ) : ViewModel() {
 
@@ -34,6 +37,9 @@ class AppViewModel @Inject constructor(
 
     /** The three navigation zones, available before the database is opened (ADR-0034). */
     val navigationSetup: StateFlow<NavigationSetup> = navigationPreferences.setup
+
+    /** The quick-add fan sectors, available before unlock (ADR-0048). */
+    val fanSectors: StateFlow<List<QuickAddType>> = fanPreferences.sectors
 
     private val _isDemo = MutableStateFlow(session.isDemoProfile())
     val isDemo: StateFlow<Boolean> = _isDemo.asStateFlow()

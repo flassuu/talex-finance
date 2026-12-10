@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.ViewCarousel
 import androidx.compose.material3.AlertDialog
@@ -83,6 +84,7 @@ import io.github.flassuu.talex.ui.component.errorMessage
 fun SettingsScreen(
     onOpenAppearance: () -> Unit = {},
     onOpenNavigation: () -> Unit = {},
+    onOpenFan: () -> Unit = {},
     onOpenCurrency: () -> Unit = {},
     onOpenCategories: () -> Unit = {},
     onOpenTags: () -> Unit = {},
@@ -145,6 +147,12 @@ fun SettingsScreen(
                         R.string.settings_navigation_hint,
                         Icons.Outlined.ViewCarousel,
                         onOpenNavigation,
+                    ),
+                    HubItem(
+                        R.string.settings_fan_title,
+                        R.string.settings_fan_hint,
+                        Icons.Outlined.PieChart,
+                        onOpenFan,
                     ),
                     HubItem(
                         R.string.settings_currency_title,

@@ -24,6 +24,7 @@ object Routes {
     const val SETTINGS = RouteKeys.SETTINGS
     const val APPEARANCE = "appearance"
     const val NAVIGATION = "navigation"
+    const val FAN = "quick_add_fan"
     const val CURRENCY = "currency"
     const val SECURITY = "security"
     const val INSIGHTS_SETTINGS = "insights_settings"

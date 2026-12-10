@@ -157,8 +157,13 @@ class EntryEditViewModel @Inject constructor(
 
     private val initialType: EntryType = savedStateHandle.get<String>("type")
         ?.let { runCatching { EntryType.valueOf(it) }.getOrNull() }
-        ?.takeIf { it == EntryType.INCOME || it == EntryType.EXPENSE }
+        ?.takeIf {
+            it == EntryType.INCOME || it == EntryType.EXPENSE || it == EntryType.REFUND
+        }
         ?: EntryType.EXPENSE
+
+    /** The quick-add fan can land directly on a split (ADR-0048). */
+    private val initialSplit: Boolean = savedStateHandle.get<String>("type") == "SPLIT"
 
     data class LineState(
         val categoryId: String? = null,
@@ -265,6 +270,8 @@ class EntryEditViewModel @Inject constructor(
                 FormState(
                     type = initialType,
                     accountId = accounts.firstOrNull { !it.archived }?.id,
+                    split = initialSplit,
+                    lines = if (initialSplit) listOf(LineState(), LineState()) else emptyList(),
                 )
             }
             _uiState.value = UiState(

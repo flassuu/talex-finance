@@ -58,6 +58,7 @@ the [decision log](decisions/README.md); unresolved choices live in
 | Category and account icons | Account icons derived from the account type; assignable category icons stored in a new `categories.icon` column (schema v6) | 9 |
 | Extended export | Full-fidelity CSV (accounts, categories, transactions, budgets, goals) plus the encrypted `.talex` snapshot; supersedes ADR-0027 | 9 |
 | Delete all data | A danger-zone wipe of the entire database behind a triple confirmation | 9 |
+| Quick-add fan | A configurable half-ring of two to five transaction types opened by holding and swiping up from the centre `+` (ADR-0048) | 9 |
 | CSV format | Transactions and categories; one row per split line, linked transfer pairs, stable id or content-hash dedup (ADR-0027) | 4 |
 | Backup | Single-file encrypted snapshot container (ADR-0028) | 4 |
 | Portability | Encrypted snapshot backup, CSV import/export, migration (D-032) | 4 |
@@ -1205,9 +1206,26 @@ table, and the app returns to the setup flow.
 **Done when:** every user-facing string has a German value and the language
 picker lists the three languages localized to the active language.
 
+### 9.10 Quick-add fan
+
+- Hold the centre `+` and swipe up to open a half-ring of transaction types above
+  the button; release on a sector to open the entry form with that type selected
+  (ADR-0048).
+- Two to five sectors from Expense, Income, Split, Transfer and Refund; the
+  default set is Transfer, Expense, Income and Refund, matching the sketch. The
+  set is reordered and toggled in **Settings ▸ Navigation ▸ Quick-add fan** and
+  stored in plaintext preferences.
+- The plain long-press sheet stays as the discoverable and screen-reader path;
+  the entry route learns `SPLIT` and `REFUND` so the fan can land on them.
+
+**Done when:** a hold-and-swipe release on a sector opens the right form; the
+dead zone opens an Expense and an outside release cancels; the configured set
+survives a restart; the hit test is covered by unit tests.
+
 **Decisions:** a dashboard-block ADR (model and plaintext layout), a transitions
 and predictive-back ADR, an extended-CSV ADR superseding ADR-0027, a
-delete-all-data ADR, and the `categories.icon` migration under ADR-0021.
+delete-all-data ADR, the `categories.icon` migration under ADR-0021, and
+ADR-0048 for the quick-add fan.
 
 **Blockers:** none; the decisions above are recorded before their code.
 
@@ -1272,7 +1290,7 @@ and web or desktop clients.
 10. **Phase 9 completes** the release feature set: the customizable Overview
     blocks, screen transitions and predictive back, category and account icons,
     full sorting, a realistic demo profile, the rebuilt export/import surface,
-    analytics polish, delete-all-data and German localization.
+    analytics polish, delete-all-data, German localization and the quick-add fan.
 11. **Phase 10 hardens** security, performance and release, then ships 1.0.0.
 
 Do not start a phase before its blockers are closed. If a decision changes after

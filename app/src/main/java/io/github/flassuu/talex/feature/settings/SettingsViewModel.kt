@@ -12,11 +12,13 @@ import io.github.flassuu.talex.core.csv.CsvParseException
 import io.github.flassuu.talex.core.csv.TransactionCsvCodec
 import io.github.flassuu.talex.core.locale.AppLanguage
 import io.github.flassuu.talex.core.locale.LanguagePreferences
+import io.github.flassuu.talex.core.navigation.QuickAddType
 import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
 import io.github.flassuu.talex.core.security.LockTimeout
 import io.github.flassuu.talex.core.security.PassphrasePolicy
 import io.github.flassuu.talex.data.preferences.NavZone
+import io.github.flassuu.talex.data.preferences.FanPreferences
 import io.github.flassuu.talex.data.preferences.NavigationPreferences
 import io.github.flassuu.talex.data.preferences.NavigationSetup
 import io.github.flassuu.talex.data.security.SecurityPreferences
@@ -45,6 +47,7 @@ class SettingsViewModel @Inject constructor(
     private val dataTransfer: DataTransferRepository,
     private val settingsRepository: SettingsRepository,
     private val navigationPreferences: NavigationPreferences,
+    private val fanPreferences: FanPreferences,
 ) : ViewModel() {
 
     data class UiMessage(
@@ -214,6 +217,17 @@ class SettingsViewModel @Inject constructor(
     fun setNavigation(dock: List<String>, fab: List<String>, hidden: List<String>) {
         navigationPreferences.set(dock, fab, hidden)
     }
+
+    /** The sectors of the quick-add fan (ADR-0048), ordered left to right. */
+    val fanSectors: StateFlow<List<QuickAddType>> = fanPreferences.sectors
+
+    fun setFan(sectors: List<QuickAddType>) = fanPreferences.set(sectors)
+
+    fun toggleFan(type: QuickAddType) = fanPreferences.toggle(type)
+
+    fun moveFanBy(type: QuickAddType, delta: Int) = fanPreferences.moveBy(type, delta)
+
+    fun resetFan() = fanPreferences.reset()
 
     fun setAlertsEnabled(enabled: Boolean) = updateInsights { it.copy(alertsEnabled = enabled) }
 

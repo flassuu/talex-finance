@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -82,6 +83,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -91,10 +93,12 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.chrisbanes.haze.HazeState
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.core.navigation.QuickAddType
 import io.github.flassuu.talex.ui.component.NavDestination
 import io.github.flassuu.talex.ui.haptics.Feel
 import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
@@ -102,6 +106,10 @@ import io.github.flassuu.talex.ui.haptics.TalexHaptics
 import io.github.flassuu.talex.ui.motion.TalexMotion
 import io.github.flassuu.talex.ui.theme.LocalFrostedTintAlpha
 import io.github.flassuu.talex.ui.theme.frostedGlass
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.roundToInt
 
 /** An overflow destination shown in the `=FABs` speed-dial. */
 data class DockDestination(
@@ -230,6 +238,8 @@ fun TalexFloatingDock(
     onNavigate: (String) -> Unit,
     onQuickAdd: () -> Unit,
     onQuickAddLongPress: () -> Unit = {},
+    fanSectors: List<QuickAddType> = QuickAddType.DEFAULT_ORDER,
+    onFanSelect: (QuickAddType) -> Unit = {},
     calculatorOpen: Boolean = false,
     saveReady: Boolean = false,
     modifier: Modifier = Modifier,
@@ -644,6 +654,8 @@ fun TalexFloatingDock(
                             QuickAddButton(
                                 onClick = onQuickAdd,
                                 onLongPress = onQuickAddLongPress,
+                                onFanSelect = onFanSelect,
+                                fanSectors = fanSectors,
                                 haptics = haptics,
                                 calculatorOpen = calculatorOpen,
                                 saveReady = saveReady,
@@ -799,6 +811,8 @@ private fun DockSlot(
 private fun QuickAddButton(
     onClick: () -> Unit,
     onLongPress: () -> Unit,
+    onFanSelect: (QuickAddType) -> Unit,
+    fanSectors: List<QuickAddType>,
     haptics: TalexHaptics?,
     calculatorOpen: Boolean,
     saveReady: Boolean,
@@ -814,12 +828,40 @@ private fun QuickAddButton(
     // otherwise keep the first lambda, replaying a stale route after navigation.
     val currentOnClick by rememberUpdatedState(onClick)
     val currentOnLongPress by rememberUpdatedState(onLongPress)
+    val currentOnFanSelect by rememberUpdatedState(onFanSelect)
+    val currentSectors by rememberUpdatedState(fanSectors)
+    val currentSaveReady by rememberUpdatedState(saveReady)
     val addLabel = stringResource(R.string.cd_add)
     val quickAddLabel = stringResource(R.string.quick_add_title)
     val saveLabel = stringResource(R.string.save_action)
     val actionLabel = if (saveReady) saveLabel else addLabel
+
+    val density = LocalDensity.current
+    val innerPx = with(density) { FanInnerRadius.toPx() }
+    val outerPx = with(density) { QuickAddFanRadius.toPx() }
+    val openThresholdPx = with(density) { 18.dp.toPx() }
+    val hintOffsetPx = with(density) { 52.dp.toPx() }
+
+    var hintVisible by remember { mutableStateOf(false) }
+    var fanVisible by remember { mutableStateOf(false) }
+    var hovered by remember { mutableStateOf<Int?>(null) }
+
     Box(modifier = modifier.size(48.dp), contentAlignment = Alignment.Center) {
         if (!calculatorOpen) {
+            // The fan and its hint are drawn first so the button stays on top.
+            // Both extend outside the 48 dp box; nothing here clips them.
+            QuickAddFan(
+                sectors = fanSectors,
+                visible = fanVisible,
+                hoveredIndex = hovered,
+                outerRadius = QuickAddFanRadius,
+            )
+            QuickAddFanHint(
+                visible = hintVisible && !fanVisible,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset { IntOffset(0, -hintOffsetPx.roundToInt()) },
+            )
             Box(
                 modifier = Modifier
                     .size(48.dp)
@@ -842,16 +884,110 @@ private fun QuickAddButton(
                         }
                     }
                     .pointerInput(Unit) {
-                        detectTapGestures(
-                            onTap = {
-                                haptics?.perform(Feel.Tap)
-                                currentOnClick()
-                            },
-                            onLongPress = {
-                                haptics?.perform(Feel.Rise)
-                                currentOnLongPress()
-                            },
-                        )
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val start = down.position
+                            var armed = false
+                            var moved = false
+                            var open = false
+                            var hover: Int? = null
+
+                            while (true) {
+                                val event = if (!armed && !moved && !open) {
+                                    val awaited = withTimeoutOrNull(
+                                        viewConfiguration.longPressTimeoutMillis,
+                                    ) { awaitPointerEvent() }
+                                    if (awaited == null) {
+                                        // Still finger: arm the hint. Releasing
+                                        // now keeps the discoverable sheet.
+                                        armed = true
+                                        hintVisible = true
+                                        haptics?.perform(Feel.Press)
+                                        continue
+                                    }
+                                    awaited
+                                } else {
+                                    awaitPointerEvent()
+                                }
+                                val change = event.changes
+                                    .firstOrNull { it.id == down.id } ?: break
+                                val dx = change.position.x - start.x
+                                val dy = change.position.y - start.y
+                                if (!moved &&
+                                    hypot(dx, dy) > viewConfiguration.touchSlop
+                                ) {
+                                    moved = true
+                                }
+                                // A downward touch that travels up opens the fan;
+                                // a fast flick works without waiting for the hold.
+                                if (!open && !currentSaveReady &&
+                                    dy < -openThresholdPx && abs(dy) > abs(dx)
+                                ) {
+                                    open = true
+                                    hintVisible = false
+                                    fanVisible = true
+                                    haptics?.perform(Feel.Rise)
+                                    haptics?.cascade(currentSectors.size)
+                                }
+                                if (open) {
+                                    val index = (
+                                        FanGeometry.classify(
+                                            dx,
+                                            dy,
+                                            innerPx,
+                                            outerPx,
+                                            currentSectors.size,
+                                        ) as? FanHit.Sector
+                                        )?.index
+                                    if (index != hover) {
+                                        hover = index
+                                        hovered = index
+                                        if (index != null) haptics?.perform(Feel.TickSoft)
+                                    }
+                                    change.consume()
+                                }
+
+                                if (!change.pressed) {
+                                    if (open) {
+                                        val hit = FanGeometry.classify(
+                                            dx,
+                                            dy,
+                                            innerPx,
+                                            outerPx,
+                                            currentSectors.size,
+                                        )
+                                        when (hit) {
+                                            FanHit.Center -> {
+                                                haptics?.perform(Feel.Confirm)
+                                                currentOnFanSelect(QuickAddType.EXPENSE)
+                                            }
+
+                                            is FanHit.Sector -> {
+                                                val type = currentSectors.getOrNull(hit.index)
+                                                if (type != null) {
+                                                    haptics?.perform(Feel.Confirm)
+                                                    currentOnFanSelect(type)
+                                                } else {
+                                                    haptics?.perform(Feel.Fall)
+                                                }
+                                            }
+
+                                            FanHit.Outside -> haptics?.perform(Feel.Fall)
+                                        }
+                                    } else if (armed && !moved) {
+                                        haptics?.perform(Feel.Rise)
+                                        currentOnLongPress()
+                                    } else if (!moved) {
+                                        haptics?.perform(Feel.Tap)
+                                        currentOnClick()
+                                    }
+                                    hintVisible = false
+                                    fanVisible = false
+                                    hovered = null
+                                    break
+                                }
+                            }
+                        }
                     },
                 contentAlignment = Alignment.Center,
             ) {
