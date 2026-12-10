@@ -9,6 +9,7 @@ enum class AppLanguage(val tag: String) {
     SYSTEM(""),
     ENGLISH("en"),
     UKRAINIAN("uk"),
+    GERMAN("de"),
     ;
 
     companion object {

@@ -679,4 +679,5 @@ internal fun AppLanguage.labelRes(): Int = when (this) {
     AppLanguage.SYSTEM -> R.string.language_system
     AppLanguage.ENGLISH -> R.string.language_english
     AppLanguage.UKRAINIAN -> R.string.language_ukrainian
+    AppLanguage.GERMAN -> R.string.language_german
 }

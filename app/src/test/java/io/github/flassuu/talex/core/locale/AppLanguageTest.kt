@@ -11,6 +11,7 @@ class AppLanguageTest {
         assertEquals(AppLanguage.SYSTEM, AppLanguage.fromTag(""))
         assertEquals(AppLanguage.ENGLISH, AppLanguage.fromTag("en"))
         assertEquals(AppLanguage.UKRAINIAN, AppLanguage.fromTag("uk"))
-        assertEquals(AppLanguage.SYSTEM, AppLanguage.fromTag("de"))
+        assertEquals(AppLanguage.GERMAN, AppLanguage.fromTag("de"))
+        assertEquals(AppLanguage.SYSTEM, AppLanguage.fromTag("fr"))
     }
 }

@@ -72,5 +72,14 @@ fun FlagIcon(language: AppLanguage, modifier: Modifier = Modifier) {
             drawRect(Color(0xFF0057B7), Offset.Zero, Size(w, h / 2f))
             drawRect(Color(0xFFFFD700), Offset(0f, h / 2f), Size(w, h / 2f))
         }
+
+        // German: the black, red and gold horizontal bands.
+        AppLanguage.GERMAN -> Canvas(modifier = size.clip(CircleShape)) {
+            val w = this.size.width
+            val h = this.size.height
+            drawRect(Color(0xFF000000), Offset.Zero, Size(w, h / 3f))
+            drawRect(Color(0xFFDD0000), Offset(0f, h / 3f), Size(w, h / 3f))
+            drawRect(Color(0xFFFFCE00), Offset(0f, h * 2f / 3f), Size(w, h / 3f))
+        }
     }
 }
