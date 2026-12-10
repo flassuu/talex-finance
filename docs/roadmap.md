@@ -1097,15 +1097,26 @@ guarded delete-all-data action and German localization. Nothing here changes the
 core ledger model; the only schema change is the additive category-icon column
 (v6).
 
-**Status:** planned. No ADR is written yet; the decisions listed below are
-recorded before their code.
+**Status:** in progress (2026-12-10). Implemented: 9.1 the customizable Overview
+block stack (ADR-0043), 9.2 screen transitions and predictive back (ADR-0044),
+9.3 assignable category icons with schema v6, 9.4 the shared sort control on
+transactions, accounts, categories, goals, budgets and recurring rules, 9.5 the
+multi-currency demo with cross-currency transfers and subscriptions, 9.8 the
+triple-confirmed wipe (ADR-0047) and 9.10 the quick-add fan (ADR-0048). 9.7 is
+covered by the 0.8.3 account redesign and the existing analytics summaries.
+Remaining: 9.6 the rebuilt full-fidelity CSV and 9.9 the German translation.
 
 ### 9.1 Customizable Overview dashboard
 
+**Status:** implemented for the five shipped blocks (2026-12-10). The extra
+blocks listed below (Investments, Budgets, Goals, Assets, Subscriptions and the
+Insights summary) still need their own state computation and are the next
+increment.
+
 - The Overview becomes a reorderable stack of blocks, each a self-contained
-  metric or chart: Net Worth hero, Capital (works/idle/lost), Investments,
-  Expenses by category, Income vs expenses, Budgets, Goals, Assets and
-  liabilities, Subscriptions and a compact Insights summary.
+  metric or chart: Net Worth hero, Capital (works/idle/lost), Expenses by
+  category, Income vs expenses, Budgets, Goals, Assets and liabilities,
+  Subscriptions and a compact Insights summary.
 - An edit mode (a pencil action or a long-press) reveals the block list with
   drag handles, a per-block visibility switch and a reset-to-default action.
 - The layout is UI chrome, not financial data, so it lives in plaintext
