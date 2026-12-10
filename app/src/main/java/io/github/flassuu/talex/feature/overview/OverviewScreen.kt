@@ -29,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Path
@@ -490,12 +491,18 @@ private fun OverviewLayoutSheet(
 ) {
     val haptics = LocalTalexHaptics.current
     val listState = rememberLazyListState()
-    val order = remember(layout.order) { layout.order }
+    // The local order is the authority while a drag is in progress; it is
+    // persisted when the finger lifts, like the navigation editor.
+    val orderState = remember { mutableStateOf(layout.order) }
+    val dragActive = remember { mutableStateOf(false) }
+    LaunchedEffect(layout.order) {
+        if (!dragActive.value) orderState.value = layout.order
+    }
     val reorderState = rememberReorderableLazyListState(listState) { from, to ->
-        val next = order.toMutableList()
+        val next = orderState.value.toMutableList()
         val moved = next.removeAt(from.index)
         next.add(to.index.coerceIn(0, next.size), moved)
-        onOrderChange(next)
+        orderState.value = next
     }
     TalexSheet(onDismiss = onDismiss, fullHeight = true, title = stringResource(R.string.overview_layout_title)) {
         Text(
@@ -509,7 +516,7 @@ private fun OverviewLayoutSheet(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            items(order, key = { it.key }) { block ->
+            items(orderState.value, key = { it.key }) { block ->
                 ReorderableItem(reorderState, key = block.key) { dragging ->
                     OverviewBlockRow(
                         block = block,
@@ -519,8 +526,15 @@ private fun OverviewLayoutSheet(
                         onMoveUp = { onMoveBy(block, -1) },
                         onMoveDown = { onMoveBy(block, 1) },
                         dragHandle = Modifier.draggableHandle(
-                            onDragStarted = { haptics?.perform(Feel.Press) },
-                            onDragStopped = { haptics?.perform(Feel.Confirm) },
+                            onDragStarted = {
+                                dragActive.value = true
+                                haptics?.perform(Feel.Press)
+                            },
+                            onDragStopped = {
+                                dragActive.value = false
+                                onOrderChange(orderState.value)
+                                haptics?.perform(Feel.Confirm)
+                            },
                         ),
                     )
                 }
@@ -530,6 +544,7 @@ private fun OverviewLayoutSheet(
                     onClick = {
                         haptics?.perform(Feel.Confirm)
                         onReset()
+                        orderState.value = OverviewPreferences.DEFAULT_ORDER
                     },
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp),
                     shape = RoundedCornerShape(20.dp),
