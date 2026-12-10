@@ -1,6 +1,6 @@
 # ADR-0044 – Screen transitions and predictive back
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0048
 - **Date:** 2026-12-10
 - **Deciders:** project owner
 - **Related questions:** none open

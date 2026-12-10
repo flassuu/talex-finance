@@ -118,10 +118,11 @@ These are established by the project brief and are binding until superseded.
 | [ADR-0041](0041-insights-feed.md) | Dedicated insights feed with motivation and forecasts | Accepted |
 | [ADR-0042](0042-navigation-zones-and-session.md) | Navigation zones, Never timeout and screenshot opt-out | Accepted |
 | [ADR-0043](0043-overview-block-layout.md) | Customizable Overview block layout | Accepted |
-| [ADR-0044](0044-screen-transitions.md) | Screen transitions and predictive back | Accepted |
+| [ADR-0044](0044-screen-transitions.md) | Screen transitions and predictive back | Superseded by ADR-0048 |
 | [ADR-0045](0045-delete-all-data.md) | Delete all data behind three confirmations | Accepted |
 | [ADR-0046](0046-quick-add-fan.md) | Quick-add fan of transaction types | Accepted |
 | [ADR-0047](0047-full-csv-datasets.md) | Full-fidelity CSV dataset set | Accepted; supersedes ADR-0027 |
+| [ADR-0048](0048-screen-transition-patterns.md) | Material transition patterns for screen changes | Accepted; supersedes the motion mechanics of ADR-0044 |
 
 ## Open decisions
 

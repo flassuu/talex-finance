@@ -1129,10 +1129,15 @@ the current Overview hierarchy.
 
 ### 9.2 Screen transitions and predictive back
 
-- The NavHost gains enter/exit transitions on the `TalexMotion` spring tokens
-  (fade-through and shared-axis), disabled under reduced motion.
-- Shared-element transitions connect the account, category and goal cards to
-  their detail screens where it reads naturally.
+**Status:** implemented (2026-12-10, refined in 0.9.2). Top-level switches use
+the Material fade-through and hierarchy pushes use the platform
+fade-while-sliding pattern with M3 duration easing (ADR-0048, supersedes the
+spring mechanics of ADR-0044); reduced motion keeps short fades.
+
+- The NavHost gains enter/exit transitions: a clean fade-through for top-level
+  destinations and a short fade while sliding for hierarchy pushes and pops.
+- Shared-element transitions were dropped from the first release: the account,
+  category and goal cards stay static while their detail screens slide in.
 - The Android back gesture previews the destination on Android 13+ through the
   on-back-invoked callback; older devices keep a plain back. The flat
   `navigateTopLevel` stack and the calculator, sheet and dialog back paths are

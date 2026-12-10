@@ -31,6 +31,7 @@ import android.os.Build
 import android.view.WindowManager
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -56,7 +57,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -274,10 +274,42 @@ private fun MainShell(
             NavHost(
                 navController = navController,
                 startDestination = Routes.OVERVIEW,
-                enterTransition = { if (reducedMotion) EnterTransition.None else screenEnter() },
-                exitTransition = { if (reducedMotion) ExitTransition.None else screenExit() },
-                popEnterTransition = { if (reducedMotion) EnterTransition.None else screenPopEnter() },
-                popExitTransition = { if (reducedMotion) ExitTransition.None else screenPopExit() },
+                enterTransition = {
+                    when {
+                        reducedMotion -> fadeIn(tween(durationMillis = 140))
+                        isTopLevelRoute(initialState.destination.route) &&
+                            isTopLevelRoute(targetState.destination.route) -> fadeThroughEnter()
+                        else -> sharedAxisEnter()
+                    }
+                },
+                exitTransition = {
+                    if (reducedMotion) {
+                        fadeOut(tween(durationMillis = 120))
+                    } else {
+                        fadeOut(tween(durationMillis = 120, easing = StandardAccelerate))
+                    }
+                },
+                popEnterTransition = {
+                    when {
+                        reducedMotion -> fadeIn(tween(durationMillis = 140))
+                        isTopLevelRoute(initialState.destination.route) &&
+                            isTopLevelRoute(targetState.destination.route) -> fadeThroughEnter()
+                        else -> sharedAxisPopEnter()
+                    }
+                },
+                popExitTransition = {
+                    if (reducedMotion) {
+                        fadeOut(tween(durationMillis = 120))
+                    } else {
+                        fadeOut(tween(durationMillis = 160, easing = StandardAccelerate)) +
+                            slideOutHorizontally(
+                                animationSpec = tween(
+                                    durationMillis = 160,
+                                    easing = StandardAccelerate,
+                                ),
+                            ) { width -> width / 5 }
+                    }
+                },
             ) {
                 composable(Routes.OVERVIEW) {
                     OverviewScreen(
@@ -627,22 +659,56 @@ private fun NavHostController.navigateTopLevel(route: String) {
 }
 
 /*
- * Screen-level motion (product/ux.md 7.4): a short shared-axis slide with a
- * cross-fade on the TalexMotion springs. Reduced motion swaps all of these for
- * `None`, so the change is instant.
+ * Screen-level motion (product/ux.md 7.4, M3 transitions): a top-level switch
+ * is a clean fade-through with no shared elements; a hierarchy push is the
+ * platform forward/backward pattern — a short fade while the screens slide.
+ * Duration-based easing is used here on purpose: full-screen transitions are
+ * not receptive to bouncy springs, and overshoot reads as jank.
  */
 
-private fun screenEnter(): EnterTransition =
-    fadeIn(animationSpec = tween(durationMillis = 180)) +
-        slideInHorizontally(animationSpec = spring<IntOffset>(dampingRatio = 0.78f, stiffness = 220f)) { width -> width / 14 }
+private val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+private val StandardAccelerate = CubicBezierEasing(0.3f, 0f, 1f, 1f)
+private val StandardDecelerate = CubicBezierEasing(0f, 0f, 0f, 1f)
 
-private fun screenExit(): ExitTransition =
-    fadeOut(animationSpec = tween(durationMillis = 110))
+/** The destinations that live in the dock or the FAB menu. */
+private val TopLevelRoutes = setOf(
+    Routes.OVERVIEW,
+    Routes.TRANSACTIONS,
+    Routes.ACCOUNTS,
+    Routes.BUDGETS,
+    Routes.GOALS,
+    Routes.ASSETS,
+    Routes.ANALYTICS,
+    Routes.RECURRING,
+    Routes.INSIGHTS,
+    Routes.CATEGORIES,
+    Routes.REPORTS,
+    Routes.TAGS,
+    Routes.SETTINGS,
+)
 
-private fun screenPopEnter(): EnterTransition =
-    fadeIn(animationSpec = tween(durationMillis = 180)) +
-        slideInHorizontally(animationSpec = spring<IntOffset>(dampingRatio = 0.78f, stiffness = 220f)) { width -> -width / 14 }
+private fun isTopLevelRoute(route: String?): Boolean = route in TopLevelRoutes
 
-private fun screenPopExit(): ExitTransition =
-    fadeOut(animationSpec = tween(durationMillis = 110)) +
-        slideOutHorizontally(animationSpec = spring<IntOffset>(dampingRatio = 0.78f, stiffness = 220f)) { width -> width / 14 }
+/** Top-level: the old screen fades out first, then the new one settles in. */
+private fun fadeThroughEnter(): EnterTransition =
+    fadeIn(
+        animationSpec = tween(
+            durationMillis = 200,
+            delayMillis = 60,
+            easing = StandardDecelerate,
+        ),
+    )
+
+/** Hierarchy push: a short fade while sliding a fifth of the width. */
+private fun sharedAxisEnter(): EnterTransition =
+    fadeIn(tween(durationMillis = 300, easing = EmphasizedDecelerate)) +
+        slideInHorizontally(
+            animationSpec = tween(durationMillis = 300, easing = EmphasizedDecelerate),
+        ) { width -> width / 5 }
+
+/** Hierarchy pop: the revealed parent settles back from the left. */
+private fun sharedAxisPopEnter(): EnterTransition =
+    fadeIn(tween(durationMillis = 300, easing = EmphasizedDecelerate)) +
+        slideInHorizontally(
+            animationSpec = tween(durationMillis = 300, easing = EmphasizedDecelerate),
+        ) { width -> -width / 5 }
