@@ -799,4 +799,36 @@
         <item quantity="many">%1$d підписок</item>
         <item quantity="other">%1$d підписки</item>
     </plurals>
+    <string name="appearance_theme">Тема</string>
+    <string name="appearance_theme_system">Системна</string>
+    <string name="appearance_theme_light">Світла</string>
+    <string name="appearance_theme_dark">Темна</string>
+    <string name="appearance_dynamic_color">Динамічний колір</string>
+    <string name="appearance_dynamic_color_hint">Брати кольори теми зі шпалер</string>
+    <string name="appearance_color_scheme">Кольорова схема</string>
+    <string name="appearance_color_scheme_hint">Застосовується, коли динамічний колір вимкнено</string>
+    <string name="appearance_amoled">Чорна тема (AMOLED)</string>
+    <string name="appearance_amoled_hint">Використовувати чисто чорну темну тему</string>
+    <string name="appearance_font">Шрифт</string>
+    <string name="appearance_font_expressive">Виразний</string>
+    <string name="appearance_font_jakarta">Jakarta</string>
+    <string name="appearance_font_manrope">Manrope</string>
+    <string name="appearance_font_system">Системний</string>
+    <string name="appearance_haptics">Тактильний відгук</string>
+    <string name="appearance_haptics_hint">Вібрація на жести та клавіші</string>
+    <string name="settings_appearance_title">Вигляд</string>
+    <string name="settings_appearance_subtitle">Налаштування</string>
+    <string name="settings_currency_title">Валюта та курси</string>
+    <string name="settings_group_experience">Досвід і фінанси</string>
+    <string name="settings_group_protection">Захист та інсайти</string>
+    <string name="settings_group_system">Система</string>
+    <string name="settings_navigation_pick">Виберіть пункт</string>
+    <string name="settings_allow_screenshots">Дозволити знімки екрана</string>
+    <string name="settings_allow_screenshots_hint">Дозволити системі знімати екран. Вимкнено – приватність збережено.</string>
+    <string name="new_split_title">Новий спліт</string>
+    <string name="new_refund_title">Новий рефанд</string>
+    <string name="previous_day_action">Попередній день</string>
+    <string name="next_day_action">Наступний день</string>
+    <string name="overview_trend_30d">Тренд за 30 днів</string>
+    <string name="cd_search_history">Пошук в історії</string>
 </resources>

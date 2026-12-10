@@ -24,6 +24,7 @@ All notable changes to Talex are documented here. The format follows
 ### Changed
 
 - The entry route accepts `SPLIT` and `REFUND`, so the fan can open either form directly.
+- The remaining Ukrainian strings for appearance, navigation and the new Phase 9 keys are filled in, so both translations are complete.
 - The Backup and restore screen groups the CSV actions into one dataset list with export and import per row.
 ### Added
 
