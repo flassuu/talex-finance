@@ -13,7 +13,10 @@ import io.github.flassuu.talex.domain.model.ValuationInput
 import io.github.flassuu.talex.domain.repository.AccountRepository
 import io.github.flassuu.talex.domain.repository.BudgetRepository
 import io.github.flassuu.talex.domain.repository.CategoryRepository
+import io.github.flassuu.talex.domain.model.Frequency
+import io.github.flassuu.talex.domain.model.RecurringInput
 import io.github.flassuu.talex.domain.repository.GoalRepository
+import io.github.flassuu.talex.domain.repository.RecurringRepository
 import io.github.flassuu.talex.domain.repository.ValuationRepository
 import java.time.LocalDate
 import javax.inject.Inject
@@ -30,6 +33,8 @@ class SeedDemoDataUseCase @Inject constructor(
     private val budgets: BudgetRepository,
     private val goals: GoalRepository,
     private val valuations: ValuationRepository,
+    private val recurring: RecurringRepository,
+    private val saveTransfer: SaveTransferUseCase,
 ) {
 
     suspend operator fun invoke(today: LocalDate = LocalDate.now()): Outcome<Unit> {
@@ -46,6 +51,14 @@ class SeedDemoDataUseCase @Inject constructor(
             ?: return Outcome.Failure(AppError.UNKNOWN)
         createAccount("Car loan", AccountType.LOAN, currency, -450_000, today)
             ?: return Outcome.Failure(AppError.UNKNOWN)
+        // A second currency makes the cross-currency history and conversions real.
+        val travel = createAccount(
+            "Travel card",
+            AccountType.CHECKING,
+            CurrencyCode.USD,
+            90_000,
+            today,
+        ) ?: return Outcome.Failure(AppError.UNKNOWN)
 
         val byKey = categories.observeCategories().first().associateBy { it.stableKey }
 
@@ -98,6 +111,41 @@ class SeedDemoDataUseCase @Inject constructor(
             if (saveEntry(entry) is Outcome.Failure) {
                 return Outcome.Failure(AppError.UNKNOWN)
             }
+        }
+
+        // A cross-currency transfer from the EUR checking account to the USD card
+        // stores both amounts and the rate, so analytics has a real exchange path.
+        saveTransfer(
+            SaveTransferInput(
+                sourceAccountId = checking.id,
+                destinationAccountId = travel.id,
+                sourceAmount = Money(50_000, currency),
+                destinationAmount = Money(54_500, CurrencyCode.USD),
+                date = today.minusMonths(2).plusDays(4),
+                description = "Trip budget",
+            ),
+        )
+
+        // Active subscriptions give the recurring overview and the lost metric a
+        // believable base instead of one streamer.
+        val subscriptions = listOf(
+            Triple("housing", 95_000L, "Rent"),
+            Triple("entertainment", 1_299L, "Streaming"),
+            Triple("health", 2_400L, "Gym"),
+        )
+        subscriptions.forEach { (key, amount, title) ->
+            recurring.create(
+                RecurringInput(
+                    accountId = checking.id,
+                    type = EntryType.EXPENSE,
+                    amount = Money(amount, currency),
+                    description = title,
+                    categoryId = byKey[key]?.id,
+                    frequency = Frequency.MONTHLY,
+                    anchorDate = today.minusMonths(1).withDayOfMonth(1),
+                    active = true,
+                ),
+            )
         }
 
         byKey["food_groceries"]?.let { budgets.setLimit(it.id, Money(35_000, currency), today) }
