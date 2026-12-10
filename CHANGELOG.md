@@ -6,6 +6,25 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-10
+
+### Added
+
+- German translation: every string and plural is localized, and the language picker lists German next to English and Ukrainian.
+- Full-fidelity CSV datasets: accounts, categories, transactions, budgets, goals and goal contributions each export and import from the Backup and restore screen, with idempotent upserts by id, atomic writes and an import report listing skipped rows (ADR-0047, supersedes ADR-0027).
+- Overview blocks for investments, budgets, goals, assets and liabilities, subscriptions and a compact insights summary; they ship hidden so the default dashboard keeps its five-block hierarchy.
+- Quick-add fan: hold the plus button and swipe up to open a half-ring of transaction types, then release on a sector to open that form directly. Two to five sectors (Transfer, Expense, Income, Refund by default) are ordered by drag in Settings, Navigation, Quick-add fan; a plain long-press still opens the quick-add sheet and a dead-zone release opens an Expense.
+- Assignable category icons from a curated set, stored in the new nullable `categories.icon` column (schema v6); the transaction list and category rows render the chosen glyph.
+- Customizable Overview: a pencil action opens a sheet where the blocks are reordered by drag, shown or hidden with a switch and reset to the shipped order; the layout lives in plaintext preferences.
+- Screen transitions with a short shared-axis slide and cross-fade, disabled under reduced motion, and predictive back on Android 13+ through the on-back-invoked callback.
+- A shared sort control on transactions, accounts, categories, goals, budgets and recurring rules, remembered per screen.
+- Delete all data in Settings, Security and Privacy: a danger zone that requires three explicit switches and wipes the database, its metadata and the in-memory key before returning to setup.
+- The demo profile now has a second currency (a USD travel card), a cross-currency transfer and three active subscriptions.
+
+### Changed
+
+- The entry route accepts `SPLIT` and `REFUND`, so the fan can open either form directly.
+- The Backup and restore screen groups the CSV actions into one dataset list with export and import per row.
 ### Added
 
 - Quick-add fan: hold the plus button and swipe up to open a half-ring of transaction types, then release on a sector to open that form directly. Two to five sectors (Transfer, Expense, Income, Refund by default) are ordered by drag in Settings, Navigation, Quick-add fan; a plain long-press still opens the quick-add sheet and a dead-zone release opens an Expense.

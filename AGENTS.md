@@ -9,18 +9,17 @@ schema are implemented.
 
 ## Current state
 
-- Phases 0-8 are complete (0.8.0). Phase 7 delivered the expressive design and
-  accessibility pass; Phase 8 added the dedicated Insights feed (alerts, advice,
-  motivation and forecasts), three navigation zones, the `Never` timeout, the
-  expanded palettes, nested categories, tag autosuggest, the shared dialog and
-  menu wrappers and the remaining quality-of-life items. 0.8.0 was built on
-  2026-12-03.
+- Phases 0-9 are complete (0.9.0). Phase 8 added the dedicated Insights feed,
+  three navigation zones and the settings depth. Phase 9 added the customizable
+  Overview blocks, screen transitions and predictive back, category icons, full
+  sorting, the quick-add fan, the full-fidelity CSV dataset set, delete-all-data
+  and the German translation. 0.9.0 was built on 2026-12-10.
 - One `:app` module: Kotlin 2.2.20, Compose, Room 2.8.5 over SQLCipher 4.20.0,
   Argon2id via `argon2kt`, Hilt. Versions live in `gradle/libs.versions.toml`.
-- Schema v5 includes accounts, entries, categories, tags, settings, transfers,
+- Schema v6 includes accounts, entries, categories, tags, settings, transfers,
   rates, split lines, recurring rules, budgets, goals and valuations, plus the
-  account role/risk columns and the entry refund link (ADR-0020, ADR-0021,
-  ADR-0035, ADR-0038).
+  account role/risk columns, the entry refund link and the category icon column
+  (ADR-0020, ADR-0021, ADR-0035, ADR-0038).
 - The encrypted database uses a `talex.db.meta` sidecar for the Argon2 salt and
   parameters (ADR-0019). Biometric unlock is local convenience only.
 - Unit tests and lint pass; instrumentation tests run on a physical device.

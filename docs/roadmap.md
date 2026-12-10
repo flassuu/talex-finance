@@ -1097,21 +1097,20 @@ guarded delete-all-data action and German localization. Nothing here changes the
 core ledger model; the only schema change is the additive category-icon column
 (v6).
 
-**Status:** in progress (2026-12-10). Implemented: 9.1 the customizable Overview
-block stack (ADR-0043), 9.2 screen transitions and predictive back (ADR-0044),
-9.3 assignable category icons with schema v6, 9.4 the shared sort control on
-transactions, accounts, categories, goals, budgets and recurring rules, 9.5 the
-multi-currency demo with cross-currency transfers and subscriptions, 9.8 the
-triple-confirmed wipe (ADR-0045) and 9.10 the quick-add fan (ADR-0046). 9.7 is
-covered by the 0.8.3 account redesign and the existing analytics summaries.
-Remaining: 9.6 the rebuilt full-fidelity CSV and 9.9 the German translation.
+**Status:** complete (2026-12-10, 0.9.0). 9.1 the customizable Overview with
+eleven blocks (the five shipped ones plus investments, budgets, goals, assets,
+subscriptions and insights; ADR-0043), 9.2 screen transitions and predictive
+back (ADR-0044), 9.3 assignable category icons with schema v6, 9.4 the shared
+sort control, 9.5 the multi-currency demo with cross-currency transfers and
+subscriptions, 9.6 the full-fidelity CSV dataset set (ADR-0047, supersedes
+ADR-0027), 9.7 the account redesign and analytics summaries, 9.8 the
+triple-confirmed wipe (ADR-0045), 9.9 the German translation and 9.10 the
+quick-add fan (ADR-0046).
 
 ### 9.1 Customizable Overview dashboard
 
-**Status:** implemented for the five shipped blocks (2026-12-10). The extra
-blocks listed below (Investments, Budgets, Goals, Assets, Subscriptions and the
-Insights summary) still need their own state computation and are the next
-increment.
+**Status:** implemented (2026-12-10). All eleven blocks are available; the six
+extra ones ship hidden so the default install keeps the five-block hierarchy.
 
 - The Overview becomes a reorderable stack of blocks, each a self-contained
   metric or chart: Net Worth hero, Capital (works/idle/lost), Expenses by
@@ -1175,6 +1174,9 @@ realistic, readable charts and no placeholder clusters.
 
 ### 9.6 Export, import and backup rebuilt
 
+**Status:** implemented (2026-12-10). Six CSV datasets with idempotent upserts
+and an import report; ADR-0027 is superseded by ADR-0047.
+
 - A single polished Backup & Portability surface replaces the scattered actions.
 - The CSV format is rebuilt to full fidelity: accounts, categories,
   transactions, budgets and goals, keeping the idempotency and validation rules;
@@ -1209,6 +1211,9 @@ an empty state and an accessible summary.
 table, and the app returns to the setup flow.
 
 ### 9.9 German localization
+
+**Status:** implemented (2026-12-10). `values-de` carries every string and
+plural; the language picker lists German next to English and Ukrainian.
 
 - A complete German translation ships alongside English and Ukrainian. It is a
   Phase 9 deliverable but not a 1.0.0 gate; the release proceeds without it if
@@ -1301,7 +1306,8 @@ and web or desktop clients.
 10. **Phase 9 completes** the release feature set: the customizable Overview
     blocks, screen transitions and predictive back, category and account icons,
     full sorting, a realistic demo profile, the rebuilt export/import surface,
-    analytics polish, delete-all-data, German localization and the quick-add fan.
+    analytics polish, delete-all-data, German localization and the quick-add fan
+    (0.9.0).
 11. **Phase 10 hardens** security, performance and release, then ships 1.0.0.
 
 Do not start a phase before its blockers are closed. If a decision changes after
