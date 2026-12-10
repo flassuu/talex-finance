@@ -82,6 +82,9 @@ data class CategoryEntity(
     @ColumnInfo(name = "stable_key") val stableKey: String? = null,
     val archived: Boolean = false,
     @ColumnInfo(name = "unnecessary", defaultValue = "0") val unnecessary: Boolean = false,
+    // An assignable category icon key (schema v6, ADR-0021); null means the
+    // category keeps its colour-only tile.
+    val icon: String? = null,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
 )

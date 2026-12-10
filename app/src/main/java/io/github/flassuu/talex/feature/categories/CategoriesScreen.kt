@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.DropdownMenuItem
@@ -58,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.core.appearance.CategoryIcon
 import io.github.flassuu.talex.ui.component.showTalexSnackbar
 import io.github.flassuu.talex.ui.component.TalexSnackbarHost
 import io.github.flassuu.talex.ui.component.TalexDialog
@@ -79,8 +82,11 @@ import io.github.flassuu.talex.ui.component.SegmentedListItem
 import io.github.flassuu.talex.ui.component.TalexTextField
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.categoryDisplayName
+import io.github.flassuu.talex.ui.component.categoryIconVector
 import io.github.flassuu.talex.ui.component.errorMessage
+import io.github.flassuu.talex.ui.component.labelRes
 import io.github.flassuu.talex.ui.component.segmentShape
+import io.github.flassuu.talex.ui.component.vector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -107,6 +113,7 @@ class CategoriesViewModel @Inject constructor(
         val parentId: String? = null,
         val parentName: String? = null,
         val color: Long = CategoryColorPreferences.random(),
+        val icon: String? = null,
         val error: AppError? = null,
     )
 
@@ -167,6 +174,7 @@ class CategoriesViewModel @Inject constructor(
                 parentId = category.parentId,
                 color = colorPreferences.colors.value[category.id]
                     ?: colorPreferences.defaultFor(category.id),
+                icon = category.icon,
             ),
         )
     }
@@ -187,6 +195,10 @@ class CategoriesViewModel @Inject constructor(
         l.form?.let { l.copy(form = it.copy(color = value)) } ?: l
     }
 
+    fun onIconChange(key: String?) = local.update { l ->
+        l.form?.let { l.copy(form = it.copy(icon = key)) } ?: l
+    }
+
     fun save() {
         val form = local.value.form ?: return
         viewModelScope.launch {
@@ -196,6 +208,7 @@ class CategoriesViewModel @Inject constructor(
                 )) {
                     is Outcome.Success -> {
                         colorPreferences.set(result.value.id, form.color)
+                        categoryRepository.setIcon(result.value.id, form.icon)
                         local.update { it.copy(form = null, message = null) }
                     }
 
@@ -214,6 +227,7 @@ class CategoriesViewModel @Inject constructor(
                 when (val result = renameCategory(form.id, form.name)) {
                     is Outcome.Success -> {
                         colorPreferences.set(form.id, form.color)
+                        categoryRepository.setIcon(form.id, form.icon)
                         local.update { it.copy(form = null, message = null) }
                     }
 
@@ -344,6 +358,7 @@ fun CategoriesScreen(
             onNameChange = viewModel::onNameChange,
             onParentChange = viewModel::onParentChange,
             onColorChange = viewModel::onColorChange,
+            onIconChange = viewModel::onIconChange,
             onConfirm = viewModel::save,
         )
     }
@@ -463,7 +478,17 @@ private fun CategoryRow(
                     .size(22.dp)
                     .clip(RoundedCornerShape(6.dp))
                     .background(color),
-            )
+                contentAlignment = Alignment.Center,
+            ) {
+                categoryIconVector(category.icon)?.let { glyph ->
+                    Icon(
+                        imageVector = glyph,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
+            }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -567,6 +592,7 @@ private fun CategoryDialog(
     onNameChange: (String) -> Unit,
     onParentChange: (String?) -> Unit,
     onColorChange: (Long) -> Unit,
+    onIconChange: (String?) -> Unit,
     onConfirm: () -> Unit,
 ) {
     var parentQuery by remember { mutableStateOf(form.parentName.orEmpty()) }
@@ -683,6 +709,16 @@ private fun CategoryDialog(
                     selected = form.color,
                     onSelect = onColorChange,
                 )
+                Text(
+                    text = stringResource(R.string.category_icon_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                CategoryIconPicker(
+                    selected = form.icon,
+                    accent = Color(form.color),
+                    onSelect = onIconChange,
+                )
                 form.error?.let { error ->
                     Text(
                         text = errorMessage(error),
@@ -757,3 +793,77 @@ private fun ColorPalette(
 
 private fun contrastOn(color: Color): Color =
     if (color.luminance() > 0.5f) Color(0xE6000000) else Color(0xE6FFFFFF)
+
+/** A compact grid of the curated category icons plus a "no icon" choice. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun CategoryIconPicker(
+    selected: String?,
+    accent: Color,
+    onSelect: (String?) -> Unit,
+) {
+    val size = 44.dp
+    val border = MaterialTheme.colorScheme.outlineVariant
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val noneActive = selected == null
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(RoundedCornerShape(12.dp))
+                .background(
+                    if (noneActive) {
+                        accent.copy(alpha = 0.22f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                )
+                .border(
+                    width = if (noneActive) 2.dp else 1.dp,
+                    color = if (noneActive) accent else border,
+                    shape = RoundedCornerShape(12.dp),
+                )
+                .clickable { onSelect(null) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Close,
+                contentDescription = stringResource(R.string.category_icon_none),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        CategoryIcon.entries.forEach { icon ->
+            val active = selected == icon.key
+            Box(
+                modifier = Modifier
+                    .size(size)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        if (active) {
+                            accent.copy(alpha = 0.22f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                    )
+                    .border(
+                        width = if (active) 2.dp else 1.dp,
+                        color = if (active) accent else border,
+                        shape = RoundedCornerShape(12.dp),
+                    )
+                    .clickable { onSelect(if (active) null else icon.key) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon.vector,
+                    contentDescription = stringResource(icon.labelRes),
+                    tint = if (active) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+    }
+}

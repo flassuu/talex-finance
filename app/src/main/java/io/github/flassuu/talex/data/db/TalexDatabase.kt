@@ -4,9 +4,8 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 
 /**
- * Schema version 5 adds capital roles and risk tiers on accounts (ADR-0035) and
- * the refund link on entries (Q-042). See ADR-0021 for the migration policy;
- * version 5 is additive.
+ * Schema version 6 adds an assignable icon key to categories (Phase 9.3). See
+ * ADR-0021 for the migration policy; every version bump is additive.
  */
 @Database(
     entities = [
@@ -25,7 +24,7 @@ import androidx.room.RoomDatabase
         GoalEntity::class,
         GoalContributionEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class TalexDatabase : RoomDatabase() {

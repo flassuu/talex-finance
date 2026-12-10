@@ -238,6 +238,10 @@ interface CategoryRepository {
     /** Marks spending in this category as lost money (ADR-0024). */
     suspend fun setUnnecessary(id: String, unnecessary: Boolean): Outcome<Unit>
 
+    /** Assigns a category icon key; `null` clears it (schema v6). */
+    suspend fun setIcon(id: String, icon: String?): Outcome<Unit> =
+        Outcome.Failure(AppError.UNKNOWN)
+
     suspend fun delete(id: String): Outcome<Unit>
 
     /** Restores the category removed by the last [delete] call (undo). */

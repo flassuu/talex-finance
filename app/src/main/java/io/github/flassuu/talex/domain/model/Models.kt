@@ -141,6 +141,8 @@ data class Category(
     val stableKey: String? = null,
     /** When true, spending in this category counts as lost money (ADR-0024). */
     val unnecessary: Boolean = false,
+    /** An assignable icon key (schema v6); null keeps the colour-only tile. */
+    val icon: String? = null,
 )
 
 data class Tag(

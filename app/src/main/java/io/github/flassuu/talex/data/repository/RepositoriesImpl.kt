@@ -108,6 +108,7 @@ private fun CategoryEntity.toDomain() = Category(
     archived = archived,
     stableKey = stableKey,
     unnecessary = unnecessary,
+    icon = icon,
 )
 
 private fun TagEntity.toDomain() = Tag(id = id, name = name)
@@ -574,6 +575,16 @@ class CategoryRepositoryImpl @Inject constructor(
         val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
         return try {
             database.categoryDao().setUnnecessary(id, unnecessary, System.currentTimeMillis())
+            Outcome.Success(Unit)
+        } catch (t: Throwable) {
+            Outcome.Failure(AppError.UNKNOWN)
+        }
+    }
+
+    override suspend fun setIcon(id: String, icon: String?): Outcome<Unit> {
+        val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
+        return try {
+            database.categoryDao().setIcon(id, icon, System.currentTimeMillis())
             Outcome.Success(Unit)
         } catch (t: Throwable) {
             Outcome.Failure(AppError.UNKNOWN)
@@ -2066,13 +2077,14 @@ class DataTransferRepositoryImpl @Inject constructor(
         val database = provider.get() ?: return ""
         val categories = database.categoryDao().getAll()
         val pathById = categoryPaths(categories)
-        val rows = mutableListOf(listOf("path", "kind", "stable_key", "unnecessary"))
+        val rows = mutableListOf(listOf("path", "kind", "stable_key", "unnecessary", "icon"))
         categories.sortedWith(compareBy({ it.kind }, { pathById[it.id] ?: it.name })).forEach { category ->
             rows += listOf(
                 pathById[category.id] ?: category.name,
                 category.kind.lowercase(Locale.ROOT),
                 category.stableKey.orEmpty(),
                 if (category.unnecessary) "true" else "false",
+                category.icon.orEmpty(),
             )
         }
         return Csv.encode(rows)

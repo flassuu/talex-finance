@@ -64,7 +64,13 @@ class MigrationInstrumentedTest {
     }
 
     @Test
-    fun migratesVersion1To5AndKeepsData() = runBlocking {
+    fun migratesVersion5To6() {
+        helper.createDatabase(databaseName, 5).close()
+        helper.runMigrationsAndValidate(databaseName, 6, true, TalexMigrations.MIGRATION_5_6).close()
+    }
+
+    @Test
+    fun migratesVersion1To6AndKeepsData() = runBlocking {
         helper.createDatabase(databaseName, 1).use { db ->
             db.execSQL(
                 "INSERT INTO accounts (id, name, type, currency, archived, created_at, updated_at) " +
@@ -82,12 +88,13 @@ class MigrationInstrumentedTest {
 
         helper.runMigrationsAndValidate(
             databaseName,
-            5,
+            6,
             true,
             TalexMigrations.MIGRATION_1_2,
             TalexMigrations.MIGRATION_2_3,
             TalexMigrations.MIGRATION_3_4,
             TalexMigrations.MIGRATION_4_5,
+            TalexMigrations.MIGRATION_5_6,
         ).close()
 
         val database = Room.databaseBuilder(context, TalexDatabase::class.java, databaseName)
@@ -102,6 +109,8 @@ class MigrationInstrumentedTest {
         assertEquals(null, database.accountDao().getById("acc")?.role)
         assertEquals(null, database.accountDao().getById("acc")?.risk)
         assertEquals(null, database.entryDao().getById("e1")?.refundedEntryId)
+        // v6 leaves an existing category without an icon assigned.
+        assertEquals(null, database.categoryDao().getById("c1")?.icon)
         database.close()
     }
 }

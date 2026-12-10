@@ -186,6 +186,9 @@ interface CategoryDao {
     @Query("UPDATE categories SET unnecessary = :unnecessary, updated_at = :updatedAt WHERE id = :id")
     suspend fun setUnnecessary(id: String, unnecessary: Boolean, updatedAt: Long)
 
+    @Query("UPDATE categories SET icon = :icon, updated_at = :updatedAt WHERE id = :id")
+    suspend fun setIcon(id: String, icon: String?, updatedAt: Long)
+
     @Query("DELETE FROM categories WHERE id = :id")
     suspend fun deleteById(id: String)
 
