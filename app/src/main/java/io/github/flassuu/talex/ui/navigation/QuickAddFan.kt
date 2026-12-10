@@ -153,7 +153,7 @@ internal fun QuickAddFan(
                 drawPath(
                     path = path,
                     color = accent.copy(
-                        alpha = (if (highlighted) 0.34f else 0.16f) * local,
+                        alpha = (if (highlighted) 0.42f else 0.22f) * local,
                     ),
                 )
                 // Rim and dividers appear once the wedge is nearly open.

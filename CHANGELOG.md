@@ -6,6 +6,14 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-10
+
+### Fixed
+
+- Holding the plus button opens the quick-add sheet again: the gesture no longer arms the long press with a coroutine timeout inside the pointer scope, which cancelled the handler before the release branch could run.
+- The quick-add fan and its hint are rendered by the dock above the pill from the measured plus centre, so the ring is no longer constrained by the button's 48 dp bounds and cannot be clipped.
+- A cancelled gesture (a system back or a window change mid-press) can no longer leave the fan or the hint stuck open.
+
 ## [0.9.0] - 2026-12-10
 
 ### Added

@@ -61,3 +61,42 @@ object FanGeometry {
         return FanHit.Sector(index)
     }
 }
+
+/** What a release of the plus button should do, decided from the gesture state. */
+internal sealed interface PlusRelease {
+    data object Tap : PlusRelease
+
+    data object LongPress : PlusRelease
+
+    data class Fan(val hit: FanHit) : PlusRelease
+
+    data object Cancel : PlusRelease
+}
+
+/**
+ * The release decision for the centre button (ADR-0046), kept pure so the tap,
+ * long-press and fan branches are covered by unit tests:
+ *
+ * - an open fan dispatches the sector under the finger;
+ * - a hold of at least the platform long-press timeout inside the fan's opening
+ *   threshold opens the quick-add sheet;
+ * - a short release that never left the touch slop is a tap;
+ * - anything else (a drag that did not open the fan) is cancelled.
+ */
+internal fun decidePlusRelease(
+    opened: Boolean,
+    hit: FanHit?,
+    distancePx: Float,
+    elapsedMillis: Long,
+    longPressTimeoutMillis: Long,
+    moved: Boolean,
+    openThresholdPx: Float,
+): PlusRelease {
+    if (opened) {
+        return PlusRelease.Fan(hit ?: FanHit.Outside)
+    }
+    if (elapsedMillis >= longPressTimeoutMillis && distancePx <= openThresholdPx) {
+        return PlusRelease.LongPress
+    }
+    return if (!moved) PlusRelease.Tap else PlusRelease.Cancel
+}
