@@ -30,6 +30,7 @@ class OverviewPreferencesTest {
                 OverviewBlock.CAPITAL_PROFILE,
                 OverviewBlock.CASH_FLOW,
                 OverviewBlock.CATEGORIES,
+                OverviewBlock.DONUT,
             ),
             layout.visible,
         )
@@ -86,7 +87,12 @@ class OverviewPreferencesTest {
                 setOf(OverviewBlock.CAPITAL, OverviewBlock.CATEGORIES),
         )
         assertEquals(
-            listOf(OverviewBlock.NET_WORTH, OverviewBlock.CAPITAL_PROFILE, OverviewBlock.CASH_FLOW),
+            listOf(
+                OverviewBlock.NET_WORTH,
+                OverviewBlock.CAPITAL_PROFILE,
+                OverviewBlock.CASH_FLOW,
+                OverviewBlock.DONUT,
+            ),
             layout.visible,
         )
     }

@@ -1,4 +1,14 @@
 package io.github.flassuu.talex.feature.overview
+import io.github.flassuu.talex.core.appearance.SeedColor
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.Orientation
 import io.github.flassuu.talex.ui.component.DockClearance
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -210,6 +220,8 @@ class OverviewViewModel @Inject constructor(
         val subscriptionCount: Int = 0,
         val nextSubscription: LocalDate? = null,
         val insights: InsightSummary = InsightSummary(),
+        /** (income, expenses) in base minor units for the last six months. */
+        val cashFlowMonths: List<Pair<Long, Long>> = emptyList(),
     )
 
     private data class Extras(
@@ -484,6 +496,26 @@ class OverviewViewModel @Inject constructor(
         goals = goals,
         recurring = recurring,
     )
+    val monthlyFlow = (5 downTo 0).map { monthsAgo ->
+        val month = YearMonth.from(today).minusMonths(monthsAgo.toLong())
+        val start = month.atDay(1)
+        val end = month.atEndOfMonth()
+        var inc = 0L
+        var exp = 0L
+        entries.forEach { entry ->
+            if (entry.deletedAt != null) return@forEach
+            if (entry.date.isBefore(start) || entry.date.isAfter(end) || entry.date.isAfter(today)) {
+                return@forEach
+            }
+            when (entry.type) {
+                EntryType.INCOME -> inc += convert(entry.amount)
+                EntryType.EXPENSE -> exp +=
+                    (convert(entry.amount) * -refundFactor(entry, refunds)).roundToLong()
+                else -> Unit
+            }
+        }
+        inc to exp
+    }
     val insightSummary = OverviewViewModel.InsightSummary(
         alerts = feed.alerts.size,
         advice = feed.advice.size,
@@ -515,6 +547,7 @@ class OverviewViewModel @Inject constructor(
         subscriptionCount = activeExpenses.size,
         nextSubscription = activeExpenses.minOfOrNull { it.nextDueDate },
         insights = insightSummary,
+        cashFlowMonths = monthlyFlow,
     )
 }
 
@@ -637,7 +670,11 @@ private fun OverviewBlockContent(
         }
 
         OverviewBlock.CASH_FLOW -> Box(modifier = modifier) {
-            MonthlyCashFlow(income = state.monthIncome, expenses = state.monthExpenses)
+            MonthlyCashFlow(
+                income = state.monthIncome,
+                expenses = state.monthExpenses,
+                months = state.cashFlowMonths,
+            )
         }
 
         OverviewBlock.CATEGORIES -> Box(modifier = modifier) {
@@ -646,6 +683,12 @@ private fun OverviewBlockContent(
                 monthExpenses = state.monthExpenses,
             )
         }
+
+        OverviewBlock.DONUT -> SpendingDonut(
+            categories = state.topCategories,
+            monthExpenses = state.monthExpenses,
+            modifier = modifier,
+        )
 
         OverviewBlock.INVESTMENTS -> OverviewValueCard(
             title = stringResource(R.string.overview_block_investments),
@@ -1383,26 +1426,187 @@ private fun StackedBar(segments: List<ProfileSegment>, marker: Float?) {
 }
 
 @Composable
-private fun MonthlyCashFlow(income: Money, expenses: Money) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        MetricTile(
-            title = stringResource(R.string.month_income),
-            value = formatMoney(income),
-            hint = stringResource(R.string.this_month),
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            valueStyle = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f),
+private fun MonthlyCashFlow(
+    income: Money,
+    expenses: Money,
+    months: List<Pair<Long, Long>>,
+    modifier: Modifier = Modifier,
+) {
+    OverviewCard(modifier = modifier) {
+        Text(
+            text = stringResource(R.string.overview_block_cash_flow),
+            style = MaterialTheme.typography.titleMedium,
         )
-        MetricTile(
-            title = stringResource(R.string.month_expenses),
-            value = formatMoney(expenses),
-            hint = stringResource(R.string.this_month),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            valueStyle = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f),
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MetricTile(
+                title = stringResource(R.string.month_income),
+                value = formatMoney(income),
+                hint = stringResource(R.string.this_month),
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                valueStyle = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f),
+            )
+            MetricTile(
+                title = stringResource(R.string.month_expenses),
+                value = formatMoney(expenses),
+                hint = stringResource(R.string.this_month),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                valueStyle = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (months.any { it.first > 0L || it.second > 0L }) {
+            CashFlowBars(months)
+        }
+    }
+}
+
+/** Six paired bars: income above the baseline, expenses beside it. */
+@Composable
+private fun CashFlowBars(months: List<Pair<Long, Long>>) {
+    val max = months.maxOfOrNull { maxOf(it.first, it.second) }?.coerceAtLeast(1L) ?: 1L
+    val formatter = remember { DateTimeFormatter.ofPattern("LLL", Locale.getDefault()) }
+    val now = YearMonth.now()
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        months.forEachIndexed { index, (inc, exp) ->
+            val month = now.minusMonths((months.size - 1 - index).toLong())
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(
+                    modifier = Modifier.height(40.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(6.dp)
+                            .height((36f * inc / max).coerceAtLeast(2f).dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(MaterialTheme.colorScheme.primary),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(6.dp)
+                            .height((36f * exp / max).coerceAtLeast(2f).dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(MaterialTheme.colorScheme.error),
+                    )
+                }
+                Text(
+                    text = month.format(formatter).removeSuffix("."),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** A donut of this month's spending with a compact legend. */
+@Composable
+private fun SpendingDonut(
+    categories: List<OverviewViewModel.CategoryTotal>,
+    monthExpenses: Money,
+    modifier: Modifier = Modifier,
+) {
+    val palette = remember { SeedColor.entries.map { Color(it.argb) } }
+    val total = monthExpenses.amountMinor.coerceAtLeast(0L)
+    val other = stringResource(R.string.overview_donut_other)
+    val slices = remember(categories, total, other) {
+        val items = categories.map { it.category.name to it.amount.amountMinor }
+        val shown = items.sumOf { it.second }
+        val rest = total - shown
+        if (rest > 0L) items + (other to rest) else items
+    }
+    OverviewCard(modifier = modifier) {
+        Text(
+            text = stringResource(R.string.overview_block_donut),
+            style = MaterialTheme.typography.titleMedium,
         )
+        if (total <= 0L || slices.isEmpty()) {
+            Text(
+                text = stringResource(R.string.top_categories_empty),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Box(modifier = Modifier.size(132.dp), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.matchParentSize()) {
+                        val stroke = 18.dp.toPx()
+                        val inset = stroke / 2 + 2.dp.toPx()
+                        val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
+                        var start = -90f
+                        val gap = if (slices.size > 1) 1.5f else 0f
+                        slices.forEachIndexed { index, (_, amount) ->
+                            val share = amount.toFloat() / total.toFloat()
+                            val sweep = (share * 360f - gap).coerceAtLeast(0.5f)
+                            drawArc(
+                                color = palette[index % palette.size],
+                                startAngle = start + gap / 2f,
+                                sweepAngle = sweep,
+                                useCenter = false,
+                                topLeft = Offset(inset, inset),
+                                size = arcSize,
+                                style = Stroke(width = stroke),
+                            )
+                            start += share * 360f
+                        }
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = stringResource(R.string.this_month),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = formatMoney(monthExpenses),
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            modifier = Modifier.amountSemantics(),
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    slices.take(5).forEachIndexed { index, (name, amount) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(palette[index % palette.size]),
+                            )
+                            Text(
+                                text = name,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f).padding(start = 6.dp),
+                            )
+                            Text(
+                                text = formatPercent(amount.toDouble() / total),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1500,22 +1704,51 @@ private fun OverviewLayoutOverlay(
     onReset: () -> Unit,
 ) {
     val haptics = LocalTalexHaptics.current
+    val density = LocalDensity.current
+    val spacingPx = with(density) { 2.dp.toPx() }
     val listState = rememberLazyListState()
     val orderState = remember { mutableStateOf(layout.order) }
-    val dragging = remember { mutableStateOf(false) }
+    var draggedKey by remember { mutableStateOf<String?>(null) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(layout.order) {
-        if (!dragging.value) orderState.value = layout.order
+        if (draggedKey == null) orderState.value = layout.order
     }
-    val reorderState = rememberReorderableLazyListState(listState) { from, to ->
+    fun moveDragged(delta: Float) {
+        val key = draggedKey ?: return
         val current = orderState.value
-        val fromBlock = current.getOrNull(from.index) ?: return@rememberReorderableLazyListState
-        val toBlock = current.getOrNull(to.index) ?: return@rememberReorderableLazyListState
-        if (fromBlock == toBlock) return@rememberReorderableLazyListState
+        val index = current.indexOfFirst { it.key == key }
+        if (index < 0) return
+        dragOffset += delta
+        val info = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return
+        val centre = info.offset + dragOffset + info.size / 2f
+        // Auto-scroll near the edges, keeping the dragged row under the finger.
+        val edge = with(density) { 56.dp.toPx() }
+        val viewportTop = listState.layoutInfo.viewportStartOffset
+        val viewportBottom = listState.layoutInfo.viewportEndOffset
+        if (centre < viewportTop + edge) {
+            val consumed = listState.dispatchRawDelta(-14f)
+            dragOffset += consumed
+        } else if (centre > viewportBottom - edge) {
+            val consumed = listState.dispatchRawDelta(14f)
+            dragOffset += consumed
+        }
+        val target = listState.layoutInfo.visibleItemsInfo
+            .firstOrNull { centre >= it.offset && centre <= it.offset + it.size }
+            ?.index
+            ?: if (centre < (listState.layoutInfo.visibleItemsInfo.firstOrNull()?.offset ?: 0)) {
+                listState.layoutInfo.visibleItemsInfo.firstOrNull()?.index ?: return
+            } else {
+                listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: return
+            }
+        if (target == index) return
         val next = current.toMutableList()
-        next.remove(fromBlock)
-        val target = next.indexOf(toBlock).let { if (it < 0) next.size else it }
-        next.add(target, fromBlock)
+        val moved = next.removeAt(index)
+        next.add(target.coerceIn(0, next.size), moved)
         orderState.value = next
+        val crossed = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
+        val step = (crossed?.size ?: info.size) + spacingPx
+        dragOffset += if (target > index) -step else step
+        haptics?.perform(Feel.TickSoft)
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -1566,28 +1799,34 @@ private fun OverviewLayoutOverlay(
                     modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    items(orderState.value, key = { it.key }) { block ->
-                        ReorderableItem(reorderState, key = block.key) { isDragging ->
-                            OverviewBlockRow(
-                                block = block,
-                                visible = block !in layout.hidden,
-                                dragging = isDragging,
-                                onVisibleChange = { onVisibleChange(block, it) },
-                                onMoveUp = { onMoveBy(block, -1) },
-                                onMoveDown = { onMoveBy(block, 1) },
-                                dragHandle = Modifier.draggableHandle(
-                                    onDragStarted = {
-                                        dragging.value = true
-                                        haptics?.perform(Feel.Press)
-                                    },
-                                    onDragStopped = {
-                                        dragging.value = false
-                                        onOrderChange(orderState.value)
-                                        haptics?.perform(Feel.Confirm)
-                                    },
-                                ),
-                            )
-                        }
+                    itemsIndexed(orderState.value, key = { _, block -> block.key }) { index, block ->
+                        val isDragged = draggedKey == block.key
+                        OverviewBlockRow(
+                            block = block,
+                            visible = block !in layout.hidden,
+                            dragging = isDragged,
+                            onVisibleChange = { onVisibleChange(block, it) },
+                            onMoveUp = { onMoveBy(block, -1) },
+                            onMoveDown = { onMoveBy(block, 1) },
+                            modifier = Modifier.graphicsLayer {
+                                if (isDragged) translationY = dragOffset
+                            }.zIndex(if (isDragged) 1f else 0f),
+                            dragHandle = Modifier.draggable(
+                                orientation = Orientation.Vertical,
+                                state = rememberDraggableState { delta -> moveDragged(delta) },
+                                onDragStarted = {
+                                    draggedKey = block.key
+                                    dragOffset = 0f
+                                    haptics?.perform(Feel.Press)
+                                },
+                                onDragStopped = {
+                                    draggedKey = null
+                                    dragOffset = 0f
+                                    onOrderChange(orderState.value)
+                                    haptics?.perform(Feel.Confirm)
+                                },
+                            ),
+                        )
                     }
                 }
                 FilledTonalButton(
@@ -1620,13 +1859,14 @@ private fun OverviewBlockRow(
     onVisibleChange: (Boolean) -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
+    modifier: Modifier = Modifier,
     dragHandle: Modifier,
 ) {
     val label = stringResource(overviewBlockLabel(block))
     val up = stringResource(R.string.settings_navigation_move_up)
     val down = stringResource(R.string.settings_navigation_move_down)
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(4.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = if (dragging) 6.dp else 0.dp,
@@ -1650,7 +1890,12 @@ private fun OverviewBlockRow(
                 modifier = Modifier.weight(1f),
             )
             Switch(checked = visible, onCheckedChange = onVisibleChange)
-            IconButton(onClick = {}, modifier = dragHandle) {
+            Box(
+                modifier = dragHandle
+                    .size(48.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(
                     imageVector = Icons.Outlined.DragHandle,
                     contentDescription = null,
@@ -1667,6 +1912,7 @@ internal fun overviewBlockLabel(block: OverviewBlock): Int = when (block) {
     OverviewBlock.CAPITAL_PROFILE -> R.string.overview_block_profile
     OverviewBlock.CASH_FLOW -> R.string.overview_block_cash_flow
     OverviewBlock.CATEGORIES -> R.string.overview_block_categories
+    OverviewBlock.DONUT -> R.string.overview_block_donut
     OverviewBlock.INVESTMENTS -> R.string.overview_block_investments
     OverviewBlock.BUDGETS -> R.string.overview_block_budgets
     OverviewBlock.GOALS -> R.string.overview_block_goals

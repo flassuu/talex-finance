@@ -876,6 +876,8 @@
     <string name="filter_all_categories">Alle Kategorien</string>
     <string name="filter_all_accounts">Alle Konten</string>
     <string name="sort_and_filters">Sortierung und Filter</string>
+    <string name="overview_block_donut">Ausgabenaufteilung</string>
+    <string name="overview_donut_other">Sonstiges</string>
 </resources>
 
 
