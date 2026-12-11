@@ -496,7 +496,8 @@ fun TalexFloatingDock(
                                 val config = DockGestureConfig(
                                     slopPx = viewConfiguration.touchSlop,
                                     openThresholdPx = 18.dp.toPx(),
-                                    fanBackDownPx = 8.dp.toPx(),
+                                    fanOpenGapPx = 2.dp.toPx(),
+                                    fanCloseGapPx = 10.dp.toPx(),
                                     sectorCount = fanSectors.size,
                                 )
                                 val machine = DockGestureMachine()
@@ -522,10 +523,9 @@ fun TalexFloatingDock(
                                     }
                                     return DockPoint(
                                         rootY = root.y,
+                                        dockTopY = geometry.dock?.top ?: root.y,
                                         dx = root.x - start.x,
                                         dy = root.y - start.y,
-                                        dyFromPlus = geometry.plus
-                                            ?.let { root.y - it.center.y } ?: 0f,
                                         onPlus = geometry.plus?.contains(root) == true,
                                         onFab = geometry.fab?.contains(root) == true,
                                         onPill = geometry.pill?.contains(root) == true,

@@ -11,27 +11,30 @@ class DockGestureMachineTest {
     private val config = DockGestureConfig(
         slopPx = 8f,
         openThresholdPx = 18f,
-        fanBackDownPx = 8f,
+        fanOpenGapPx = 2f,
+        fanCloseGapPx = 10f,
         sectorCount = 4,
     )
+
+    private val dockTop = 968f
 
     private fun point(
         dx: Float = 0f,
         dy: Float = 0f,
         rootY: Float = 1000f + dy,
-        dyFromPlus: Float = dy,
+        dockTopY: Float = dockTop,
         onPlus: Boolean = false,
         onFab: Boolean = false,
         onPill: Boolean = false,
-        aboveDock: Boolean = false,
+        aboveDock: Boolean = rootY < dockTopY,
         slot: Int? = null,
         menu: Int? = null,
         fanHit: FanHit? = null,
     ) = DockPoint(
         rootY = rootY,
+        dockTopY = dockTopY,
         dx = dx,
         dy = dy,
-        dyFromPlus = dyFromPlus,
         onPlus = onPlus,
         onFab = onFab,
         onPill = onPill,
@@ -58,6 +61,9 @@ class DockGestureMachineTest {
 
     private fun List<DockEffect>.opensFan(): Boolean =
         any { it is DockEffect.Fan && it.open }
+
+    private fun List<DockEffect>.closesFan(): Boolean =
+        any { it is DockEffect.Fan && !it.open }
 
     private fun List<DockEffect>.showsQuickAdd(): Boolean = any { it == DockEffect.QuickAdd }
 
@@ -89,8 +95,6 @@ class DockGestureMachineTest {
         assertTrue(hold.any { it == DockEffect.Hint(true) })
         assertTrue(hold.any { it is DockEffect.Haptic && it.feel == Feel.Press })
 
-        // The owner's flow: a hold released without movement keeps the tap
-        // meaning and opens an expense.
         val effects = release(machine, point(onPlus = true), held = 600)
         assertTrue(effects.showsQuickAdd())
     }
@@ -98,11 +102,11 @@ class DockGestureMachineTest {
     // --- The fan ---------------------------------------------------------------
 
     @Test
-    fun anUpwardFlickOpensTheFan() {
+    fun anUpwardFlickFromThePlusOpensTheFan() {
         val machine = DockGestureMachine()
         down(machine, point(onPlus = true))
 
-        val effects = machine.onMove(point(dy = -20f, onPlus = true), config)
+        val effects = machine.onMove(point(dy = -25f, onPlus = true), config)
 
         assertTrue(effects.opensFan())
         assertTrue(effects.any { it is DockEffect.Cascade })
@@ -110,22 +114,7 @@ class DockGestureMachineTest {
     }
 
     @Test
-    fun theOuterSectorsStayReachableWithAHorizontalDominantPull() {
-        val machine = DockGestureMachine()
-        down(machine, point(onPlus = true))
-
-        // Mostly sideways, but far enough up: the half-ring is 180 degrees, so a
-        // strict vertical dominance check would make the outer slices dead.
-        val effects = machine.onMove(
-            point(dx = -80f, dy = -40f, onPlus = true),
-            config,
-        )
-
-        assertTrue(effects.opensFan())
-    }
-
-    @Test
-    fun aHorizontalTabSwipeOverThePlusNeverOpensTheFan() {
+    fun aHorizontalTabSwipeInsideTheRowNeverOpensTheFan() {
         val machine = DockGestureMachine()
         down(machine, point(slot = 0, onPill = true))
 
@@ -136,19 +125,29 @@ class DockGestureMachineTest {
         assertTrue(enteringPlus.any { it is DockEffect.HighlightPlus && it.highlighted })
         assertFalse(enteringPlus.opensFan())
 
-        val drifting = machine.onMove(
-            point(dx = 60f, dy = -22f, onPlus = true, onPill = true),
-            config,
-        )
-        assertFalse(drifting.opensFan())
+        listOf(-20f, -30f).forEach { dy ->
+            val drifting = machine.onMove(
+                point(dx = 60f, dy = dy, onPlus = true, onPill = true),
+                config,
+            )
+            assertFalse("dy=$dy", drifting.opensFan())
+        }
+    }
 
-        // A small upward drift inside a tab swipe stays under the fan's arm
-        // distance: the swipe keeps driving the slots.
-        val moreDrift = machine.onMove(
-            point(dx = 60f, dy = -32f, onPlus = true, onPill = true),
+    @Test
+    fun continuingAHorizontalSwipeUpwardsOpensTheFan() {
+        val machine = DockGestureMachine()
+        down(machine, point(slot = 0, onPill = true))
+
+        machine.onMove(point(dx = 40f, dy = -10f, onPlus = true, onPill = true), config)
+        // The finger keeps sliding right while it rises out of the dock row.
+        val effects = machine.onMove(
+            point(dx = 60f, dy = -40f, onPill = false),
             config,
         )
-        assertFalse(moreDrift.opensFan())
+
+        assertTrue(effects.opensFan())
+        assertEquals(DockMode.Fan, machine.mode)
     }
 
     @Test
@@ -156,7 +155,7 @@ class DockGestureMachineTest {
         val machine = DockGestureMachine()
         down(machine, point(onPlus = true), saveReady = true)
 
-        val effects = machine.onMove(point(dy = -40f, onPlus = true), config)
+        val effects = machine.onMove(point(dy = -60f, onPlus = true), config)
 
         assertFalse(effects.opensFan())
     }
@@ -165,16 +164,13 @@ class DockGestureMachineTest {
     fun releasingOnASectorOpensThatType() {
         val machine = DockGestureMachine()
         down(machine, point(onPlus = true))
-        machine.onMove(point(dy = -60f, dyFromPlus = -60f, onPlus = true), config)
+        machine.onMove(point(dy = -70f, onPlus = true), config)
 
-        val effects = release(
-            machine,
-            point(dyFromPlus = -60f, fanHit = FanHit.Sector(2)),
-        )
+        val effects = release(machine, point(dy = -70f, fanHit = FanHit.Sector(2)))
 
         assertEquals(2, effects.sector())
         assertTrue(effects.any { it is DockEffect.Haptic && it.feel == Feel.Confirm })
-        assertTrue(effects.any { it is DockEffect.Fan && !it.open })
+        assertTrue(effects.closesFan())
         assertEquals(DockMode.None, machine.mode)
         assertFalse(machine.fanOpen)
     }
@@ -183,59 +179,88 @@ class DockGestureMachineTest {
     fun releasingInTheDeadZoneUsesTheTapDefault() {
         val machine = DockGestureMachine()
         down(machine, point(onPlus = true))
-        machine.onMove(point(dy = -40f, dyFromPlus = -40f, onPlus = true), config)
+        machine.onMove(point(dy = -40f, onPlus = true), config)
 
-        val effects = release(machine, point(dyFromPlus = -6f, fanHit = FanHit.Center))
+        val effects = release(machine, point(dy = -40f, fanHit = FanHit.Center))
 
         assertTrue(effects.showsQuickAdd())
-        assertTrue(effects.any { it is DockEffect.Fan && !it.open })
+        assertTrue(effects.closesFan())
     }
 
     @Test
     fun releasingOutsideTheRingCancels() {
         val machine = DockGestureMachine()
         down(machine, point(onPlus = true))
-        machine.onMove(point(dy = -40f, dyFromPlus = -40f, onPlus = true), config)
+        machine.onMove(point(dy = -60f, onPlus = true), config)
 
-        val effects = release(machine, point(dyFromPlus = -220f, fanHit = FanHit.Outside))
+        val effects = release(machine, point(dy = -220f, fanHit = FanHit.Outside))
 
         assertFalse(effects.showsQuickAdd())
         assertTrue(effects.any { it is DockEffect.Haptic && it.feel == Feel.Fall })
-        assertTrue(effects.any { it is DockEffect.Fan && !it.open })
+        assertTrue(effects.closesFan())
     }
 
+    // --- Fan back into the dock row --------------------------------------------
+
     @Test
-    fun pullingBackDownOntoASlotClosesTheFanAndPicksTheSlot() {
+    fun droppingTheFanBackOntoASlotResumesTheSlotSwipe() {
         val machine = DockGestureMachine()
         down(machine, point(onPlus = true))
-        machine.onMove(point(dy = -60f, dyFromPlus = -60f, onPlus = true), config)
+        machine.onMove(point(dy = -70f, onPlus = true), config)
 
         val back = machine.onMove(
-            point(dx = 10f, dy = 20f, dyFromPlus = 20f, onPill = true, slot = 1),
+            point(dx = 20f, dy = -15f, rootY = 985f, onPill = true, slot = 1),
             config,
         )
 
-        assertTrue(back.any { it is DockEffect.Fan && !it.open })
+        assertTrue(back.closesFan())
+        assertTrue(back.any { it == DockEffect.DragOn })
+        assertTrue(back.any { it is DockEffect.HighlightSlot && it.index == 1 })
         assertEquals(DockMode.Slots, machine.mode)
 
         val effects = release(
             machine,
-            point(dx = 10f, dy = 20f, dyFromPlus = 20f, onPill = true, slot = 1),
+            point(dx = 20f, dy = -15f, rootY = 985f, onPill = true, slot = 1),
             held = 700,
         )
         assertEquals(1, effects.slot())
     }
 
     @Test
-    fun pullingBackDownOntoThePlusAddsAnEntry() {
+    fun droppingTheFanBackOntoThePlusAddsAnEntry() {
         val machine = DockGestureMachine()
         down(machine, point(onPlus = true))
-        machine.onMove(point(dy = -60f, dyFromPlus = -60f, onPlus = true), config)
+        machine.onMove(point(dy = -70f, onPlus = true), config)
 
-        val effects = release(machine, point(dyFromPlus = 0f, fanHit = FanHit.Center))
+        val back = machine.onMove(
+            point(dy = -10f, rootY = 990f, onPlus = true, onPill = true),
+            config,
+        )
+        assertTrue(back.closesFan())
+        assertEquals(DockMode.Plus, machine.mode)
 
+        val effects = release(
+            machine,
+            point(dy = -10f, rootY = 990f, onPlus = true, onPill = true),
+            held = 700,
+        )
         assertTrue(effects.showsQuickAdd())
-        assertTrue(effects.any { it is DockEffect.Fan && !it.open })
+    }
+
+    @Test
+    fun theFanStaysOpenWhileTheFingerStaysAboveTheDock() {
+        val machine = DockGestureMachine()
+        down(machine, point(onPlus = true))
+        machine.onMove(point(dy = -70f, onPlus = true), config)
+
+        // Still above the row, wandering sideways between slices.
+        val effects = machine.onMove(
+            point(dx = 60f, dy = -80f, fanHit = FanHit.Sector(3)),
+            config,
+        )
+
+        assertFalse(effects.closesFan())
+        assertTrue(effects.any { it is DockEffect.HighlightSector && it.index == 3 })
     }
 
     // --- The pill slots --------------------------------------------------------
@@ -246,7 +271,7 @@ class DockGestureMachineTest {
         down(machine, point(slot = 0, onPill = true))
 
         val move = machine.onMove(
-            point(dx = 60f, dy = 2f, onPill = true, slot = 1),
+            point(dx = 60f, dy = -4f, onPill = true, slot = 1),
             config,
         )
 
@@ -300,17 +325,17 @@ class DockGestureMachineTest {
     fun slidingFromTheFabPicksAMenuItem() {
         val machine = DockGestureMachine()
         down(machine, point(onFab = true))
-        machine.onMove(point(dy = -60f, onFab = true, aboveDock = true), config)
+        machine.onMove(point(dy = -60f, onFab = true), config)
 
         val hover = machine.onMove(
-            point(dy = -90f, aboveDock = true, menu = 1),
+            point(dy = -90f, menu = 1),
             config,
         )
         assertTrue(hover.any { it is DockEffect.HighlightMenu && it.index == 1 })
 
         val effects = release(
             machine,
-            point(dy = -90f, aboveDock = true, menu = 1),
+            point(dy = -90f, menu = 1),
             menuOpen = true,
             held = 300,
         )
@@ -318,13 +343,25 @@ class DockGestureMachineTest {
     }
 
     @Test
+    fun aFabGestureNeverOpensTheFan() {
+        val machine = DockGestureMachine()
+        down(machine, point(onFab = true))
+
+        val effects = machine.onMove(point(dy = -90f, onFab = true), config)
+
+        assertFalse(effects.opensFan())
+    }
+
+    @Test
     fun touchingThePillClosesAnOpenSpeedDial() {
         val machine = DockGestureMachine()
-        down(machine, point(slot = 0, onPill = true), menuOpen = true)
 
-        // The close is emitted by the down itself; assert through the machine's
-        // next move so the effect list of the down is inspected directly.
-        val effects = machine.onDown(point(slot = 0, onPill = true), menuOpen = true, saveReady = false)
+        val effects = machine.onDown(
+            point(slot = 0, onPill = true),
+            menuOpen = true,
+            saveReady = false,
+        )
+
         assertTrue(effects.any { it == DockEffect.CloseMenu })
     }
 
@@ -332,7 +369,7 @@ class DockGestureMachineTest {
     fun aCancelledTouchLeavesNothingOpen() {
         val machine = DockGestureMachine()
         down(machine, point(onPlus = true))
-        machine.onMove(point(dy = -60f, dyFromPlus = -60f, onPlus = true), config)
+        machine.onMove(point(dy = -70f, onPlus = true), config)
 
         machine.onCancel()
 

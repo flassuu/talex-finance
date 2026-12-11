@@ -1,6 +1,6 @@
 # ADR-0050 – One dock gesture state machine
 
-- **Status:** Accepted
+- **Status:** Accepted; fan entry and exit superseded by [ADR-0051](0051-fan-dock-boundary.md)
 - **Date:** 2026-12-11
 - **Deciders:** project owner
 - **Related questions:** none open

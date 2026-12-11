@@ -9,14 +9,15 @@ internal enum class DockMode { None, Slots, Menu, Plus, Fan }
 
 /**
  * One pointer position resolved against the measured dock geometry. Coordinates
- * are root pixels; [dx] and [dy] are offsets from the gesture's touch-down and
- * [dyFromPlus] is the offset from the centre of the add button.
+ * are root pixels; [dx] and [dy] are offsets from the gesture's touch-down,
+ * [dockTopY] is the dock row's top edge and [aboveDock] means the finger has
+ * left the row upward, into the fan's own space.
  */
 internal data class DockPoint(
     val rootY: Float,
+    val dockTopY: Float,
     val dx: Float,
     val dy: Float,
-    val dyFromPlus: Float,
     val onPlus: Boolean,
     val onFab: Boolean,
     val onPill: Boolean,
@@ -30,17 +31,12 @@ internal data class DockPoint(
 internal data class DockGestureConfig(
     val slopPx: Float,
     val openThresholdPx: Float,
-    val fanBackDownPx: Float,
+    /** How far above the dock row's top edge the finger must be to open the fan. */
+    val fanOpenGapPx: Float,
+    /** How far back into the row the finger must drop to close it again. */
+    val fanCloseGapPx: Float,
     val sectorCount: Int,
-) {
-    /**
-     * A pull this far above the entry point opens the fan even when it is not
-     * vertical-dominant. The outer sectors of the half-ring sit almost
-     * horizontally, so a strict vertical check alone would make them
-     * unreachable; a small upward drift inside a tab swipe stays below this.
-     */
-    val fanArmPx: Float get() = openThresholdPx * 2f
-}
+)
 
 /**
  * The side effects a dock gesture asks the shell to perform. The machine never
@@ -94,10 +90,11 @@ internal sealed interface DockEffect {
  * geometry and applies them. Keeping the decisions here removes the duplicated
  * inline branches of the gesture handler and makes the transitions testable.
  *
- * Flow: touch down on the plus or a slot, then either swipe horizontally
- * (slots), hold (hint), pull up (fan) or move onto the FAB (speed-dial). Pulling
- * the finger back down out of the fan closes it and hands the gesture back to
- * the slot row, so nothing ever traps the touch.
+ * Flow: the dock row owns tap, hold, the slot drag and the speed-dial; the fan
+ * owns the space above the row's top edge. Sliding the finger out of the row
+ * upward turns a tab swipe into the fan, and dropping back into the row closes
+ * it and resumes the swipe at the finger, so the two surfaces flow into each
+ * other and nothing ever traps the touch.
  */
 internal class DockGestureMachine {
     var mode: DockMode = DockMode.None
@@ -131,7 +128,6 @@ internal class DockGestureMachine {
         private set
 
     private var plusEntryY: Float? = null
-    private var fanOrigin: DockMode? = null
     private var saveReady = false
     private var holdArmed = false
 
@@ -185,9 +181,16 @@ internal class DockGestureMachine {
         val entryY = plusEntryY ?: point.rootY
         val rise = entryY - point.rootY
         val vertical = abs(point.dy) > abs(point.dx)
-        if (plusHovered && rise >= config.openThresholdPx &&
-            (vertical || rise >= config.fanArmPx) && !saveReady
-        ) {
+        // The fan owns the space above the dock row and the slots own the row
+        // itself, so leaving the row upward is the single physical way in: a
+        // horizontal tab swipe turns into the fan by continuing up, without
+        // lifting the finger. A fast upward flick from the plus opens it a
+        // little sooner, and both directions have a small hysteresis band so a
+        // finger resting on the boundary cannot flicker between the surfaces.
+        val crossedUp = !startedOnFab &&
+            point.rootY <= point.dockTopY - config.fanOpenGapPx
+        val flickUp = plusHovered && vertical && rise >= config.openThresholdPx
+        if (!saveReady && mode != DockMode.Menu && (crossedUp || flickUp)) {
             openFan(config, this)
             moveInFan(point, config, this)
             return@buildList
@@ -375,7 +378,6 @@ internal class DockGestureMachine {
     }
 
     private fun openFan(config: DockGestureConfig, out: MutableList<DockEffect>) {
-        fanOrigin = if (startedOnPlus) DockMode.Plus else DockMode.Slots
         mode = DockMode.Fan
         fanOpen = true
         hintVisible = false
@@ -401,32 +403,38 @@ internal class DockGestureMachine {
         config: DockGestureConfig,
         out: MutableList<DockEffect>,
     ) {
-        if (point.dyFromPlus > config.fanBackDownPx) {
-            // Pulling back down returns to whatever the finger is over: the plus,
-            // a pill slot or, failing both, the surface that started the fan.
-            val origin = when {
-                point.onPlus -> DockMode.Plus
-                point.onPill -> DockMode.Slots
-                else -> fanOrigin ?: DockMode.Plus
-            }
+        if (point.rootY > point.dockTopY + config.fanCloseGapPx) {
+            // Dropping back into the dock row closes the fan and resumes the row
+            // gesture at the finger, so the fan pulls straight back into a slot
+            // swipe or onto the add button without losing the touch.
             fanOpen = false
             hoveredSector = null
-            fanOrigin = null
             out += DockEffect.Fan(false)
             out += DockEffect.HighlightSector(null)
-            plusHovered = point.onPlus
-            plusEntryY = if (point.onPlus) point.rootY else null
-            out += DockEffect.HighlightPlus(plusHovered)
-            if (origin == DockMode.Slots) {
-                mode = DockMode.Slots
-                hoveredSlot = if (point.onPlus) null else point.slotIndex
-                out += DockEffect.DragOn
-                out += DockEffect.HighlightSlot(hoveredSlot)
-            } else {
-                mode = DockMode.Plus
-                hoveredSlot = null
-                out += DockEffect.DragOff
+            if (point.onFab) {
+                plusHovered = false
+                plusEntryY = null
+                out += DockEffect.HighlightPlus(false)
+                enterMenu(point, out)
+                return
             }
+            if (point.onPlus) {
+                mode = DockMode.Plus
+                plusHovered = true
+                plusEntryY = point.rootY
+                hoveredSlot = null
+                out += DockEffect.HighlightPlus(true)
+                out += DockEffect.DragOff
+                return
+            }
+            mode = DockMode.Slots
+            plusHovered = false
+            plusEntryY = null
+            hoveredSlot = point.slotIndex
+            out += DockEffect.HighlightPlus(false)
+            out += DockEffect.DragOn
+            out += DockEffect.HighlightSlot(hoveredSlot)
+            if (hoveredSlot != null) out += DockEffect.Haptic(Feel.TickSoft)
             return
         }
         val index = (point.fanHit as? FanHit.Sector)?.index
@@ -449,7 +457,6 @@ internal class DockGestureMachine {
         startedOnPlus = false
         startedOnFab = false
         plusEntryY = null
-        fanOrigin = null
         holdArmed = false
     }
 }

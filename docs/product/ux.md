@@ -388,13 +388,16 @@ type, so a refund, a transfer or a split is one release away instead of two taps
   - A hold that stays still for the long-press timeout shows a small hint pill
     above the button (`Feel.Press`), and releasing without moving keeps the tap
     action.
-  - An upward pull opens the fan: `18 dp` from the plus when the pull is
-    vertical-dominant (`|dy| > |dx|`), or `36 dp` when it is not. The second
-    threshold keeps the outer slices of the half-ring reachable; a horizontal
-    tab swipe with a small upward drift stays below it and never opens the fan.
-  - Pulling the finger back down out of the ring closes the fan and hands the
-    gesture back: over the plus it keeps the tap action, over a slot that slot is
-    chosen on release.
+  - The dock row owns the space up to its top edge and the fan owns the space
+    above it. Leaving the row upward by `2 dp` opens the fan, so a tab swipe can
+    turn into the fan without lifting the finger; a vertical-dominant `18 dp`
+    pull from the plus opens it a little sooner for a fast flick. A gesture that
+    started on the `=FABs` island never opens the fan.
+  - Dropping back `10 dp` below the row's top edge closes the fan and resumes
+    the slot drag at the finger: the highlight follows it, a release selects the
+    slot under it, and dropping onto the plus keeps the tap action. The gap
+    between the two values is the hysteresis band that stops a finger resting on
+    the edge from flickering between the surfaces.
 - **Shape.** A half-ring of equal sectors above the button, spanning `180°`
   between an inner dead zone (the button and its immediate ring) and a
   `176 dp` outer radius, capped by the free space above the dock. Sectors are
