@@ -831,8 +831,9 @@ private fun QuickAddButton(
 ) {
     val scale by animateFloatAsState(
         targetValue = when {
-            highlighted -> 1.16f
-            fanOpen -> 0.92f
+            // The fan grows out of the button, so the plus stays the focused,
+            // enlarged anchor while the ring is open.
+            highlighted || fanOpen -> 1.16f
             else -> 1f
         },
         animationSpec = TalexMotion.SpatialFast,

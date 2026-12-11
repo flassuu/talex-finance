@@ -408,6 +408,8 @@ type, so a refund, a transfer or a split is one release away instead of two taps
 - **Scrim.** The fan is drawn in one full-screen layer above the content and
   below the dock, with a modal scrim that stops at the dock's top edge, so the
   form behind calms down while the dock and the plus stay bright and tappable.
+  The plus remains the focused anchor: it stays enlarged while the ring is open
+  and the dock highlights no other slot until the finger returns to the row.
 - **Labels.** Each sector shows the type icon and its localized label, drawn in
   the same layer as the sectors at the bisector at mid-radius and kept
   horizontal. Labels never rotate with the wedge.

@@ -3,6 +3,7 @@ package io.github.flassuu.talex.ui.navigation
 import io.github.flassuu.talex.ui.haptics.Feel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -245,6 +246,43 @@ class DockGestureMachineTest {
             held = 700,
         )
         assertTrue(effects.showsQuickAdd())
+    }
+
+    @Test
+    fun theDragStaysAliveWhenTheFanDropsBackOntoThePlus() {
+        val machine = DockGestureMachine()
+        down(machine, point(onPlus = true))
+        machine.onMove(point(dy = -70f, onPlus = true), config)
+        machine.onMove(point(dy = -10f, rootY = 990f, onPlus = true), config)
+
+        // Sliding sideways out of the plus resumes the tab swipe with the live
+        // highlight, as if the fan had never opened.
+        val sideways = machine.onMove(
+            point(dx = 40f, dy = -10f, rootY = 990f, onPill = true, slot = 1),
+            config,
+        )
+
+        assertTrue(sideways.any { it == DockEffect.DragOn })
+        assertTrue(sideways.any { it is DockEffect.HighlightSlot && it.index == 1 })
+        assertEquals(1, machine.hoveredSlot)
+
+        val effects = release(
+            machine,
+            point(dx = 40f, dy = -10f, rootY = 990f, onPill = true, slot = 1),
+            held = 700,
+        )
+        assertEquals(1, effects.slot())
+    }
+
+    @Test
+    fun theOpenFanKeepsNoSlotHovered() {
+        val machine = DockGestureMachine()
+        down(machine, point(slot = 0, onPill = true))
+        machine.onMove(point(dx = 40f, dy = -10f, onPlus = true, onPill = true), config)
+        machine.onMove(point(dx = 60f, dy = -40f, onPill = false), config)
+
+        assertTrue(machine.fanOpen)
+        assertNull(machine.hoveredSlot)
     }
 
     @Test

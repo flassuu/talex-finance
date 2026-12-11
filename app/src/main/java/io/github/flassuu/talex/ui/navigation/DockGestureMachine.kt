@@ -231,6 +231,10 @@ internal class DockGestureMachine {
                     add(DockEffect.Haptic(Feel.Fall))
                 }
                 mode = DockMode.Slots
+                // A drag that arrives back on the row - from the plus, the fan or
+                // the speed-dial - keeps its live highlight, exactly as it had
+                // before it left the row.
+                add(DockEffect.DragOn)
                 val slot = point.slotIndex
                 if (slot != null && slot != hoveredSlot) {
                     hoveredSlot = slot
@@ -424,7 +428,9 @@ internal class DockGestureMachine {
                 plusEntryY = point.rootY
                 hoveredSlot = null
                 out += DockEffect.HighlightPlus(true)
-                out += DockEffect.DragOff
+                // Keep the drag alive so sliding sideways continues the tab
+                // swipe exactly where the fan was left.
+                out += DockEffect.DragOn
                 return
             }
             mode = DockMode.Slots

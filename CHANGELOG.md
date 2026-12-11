@@ -15,6 +15,7 @@ All notable changes to Talex are documented here. The format follows
 - A horizontal tab swipe that stays inside the dock row no longer opens the quick-add fan: the finger has to leave the row upward, and dropping it back into the row closes the fan and selects the slot under it.
 - Releasing a fan slice plays `Confirm`, the inner dead zone keeps the tap default and releasing outside the ring cancels with `Fall`; opening the fan plays the rising cascade.
 - Pulling the finger back down out of the fan resumes the slot swipe with the highlight following the finger instead of doing nothing.
+- The plus stays enlarged and focused while the fan is open, the dock highlights no other section, and dropping the fan back onto the plus keeps the sideways tab swipe alive.
 - The FAB no longer runs a second tap detector beside the dock gesture, so a plain long-press peeks the speed-dial and closes on release without the parent handler fighting it.
 - `+` exposes one TalkBack custom action per configured fan sector.
 
