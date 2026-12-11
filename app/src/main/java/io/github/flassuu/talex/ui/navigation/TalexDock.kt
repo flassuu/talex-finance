@@ -107,6 +107,7 @@ import io.github.flassuu.talex.ui.haptics.TalexHaptics
 import io.github.flassuu.talex.ui.motion.TalexMotion
 import io.github.flassuu.talex.ui.theme.LocalFrostedTintAlpha
 import io.github.flassuu.talex.ui.theme.frostedGlass
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -380,6 +381,8 @@ fun TalexFloatingDock(
                 hoveredIndex = fan.hovered,
                 centre = centre,
                 scrimBottom = scrimBottom,
+                outerRadius = QuickAddFanRadius * fanScale,
+                hazeState = hazeState,
                 modifier = Modifier.matchParentSize(),
             )
             QuickAddFanHint(
@@ -528,6 +531,8 @@ fun TalexFloatingDock(
                                     var hoveredMenu: Int? = null
                                     var moved = false
                                     var fanHover: Int? = null
+                                    var hoverArmJob: Job? = null
+                                    var fanOrigin: DockDragMode? = null
                                     plusHovered = startOnPlus
                                     fan.close()
                                     val armJob = if (startOnPlus) {
@@ -563,11 +568,18 @@ fun TalexFloatingDock(
 
                                         // The plus opens the fan on an upward drag. Every
                                         // other gesture keeps the original dock logic.
-                                        if (startOnPlus && mode != DockDragMode.FAN &&
+                                        if ((startOnPlus || plusHovered) &&
+                                            mode != DockDragMode.FAN &&
                                             !currentSaveReady &&
                                             dy < -openThreshold && abs(dy) > abs(dx)
                                         ) {
+                                            fanOrigin = if (startOnPlus) {
+                                                DockDragMode.PLUS
+                                            } else {
+                                                DockDragMode.SLOTS
+                                            }
                                             mode = DockDragMode.FAN
+                                            hoverArmJob?.cancel()
                                             fan.isOpen = true
                                             fan.hintVisible = false
                                             plusHovered = false
@@ -577,6 +589,26 @@ fun TalexFloatingDock(
 
                                         if (mode == DockDragMode.FAN) {
                                             val centre = fanCentrePx() ?: startRoot
+                                            val backDown = root.y >
+                                                centre.y + with(density) { 8.dp.toPx() }
+                                            if (backDown) {
+                                                // Pulling the finger back down closes the
+                                                // fan and returns to what started it: the
+                                                // slot slide or the plus.
+                                                fan.isOpen = false
+                                                fan.hovered = null
+                                                fan.hintVisible = false
+                                                mode = fanOrigin ?: DockDragMode.PLUS
+                                                plusHovered =
+                                                    geometry.plus?.contains(root) == true
+                                                if (mode == DockDragMode.SLOTS) {
+                                                    hoveredSlot = geometry.slotLayout()
+                                                        .indexAt(root.x, slotExpand)
+                                                    dragTarget = hoveredSlot
+                                                }
+                                                fanOrigin = null
+                                                change.consume()
+                                            } else {
                                             val index = (
                                                 FanGeometry.classify(
                                                     root.x - centre.x,
@@ -594,6 +626,7 @@ fun TalexFloatingDock(
                                                 }
                                             }
                                             change.consume()
+                                            }
                                         } else if (moved) {
                                             val slot = geometry.slotLayout()
                                                 .indexAt(root.x, slotExpand)
@@ -617,10 +650,27 @@ fun TalexFloatingDock(
                                                     mode = DockDragMode.SLOTS
                                                     hoveredSlot = null
                                                     dragTarget = null
+                                                    if (!startOnPlus && !fan.isOpen &&
+                                                        hoverArmJob == null
+                                                    ) {
+                                                        hoverArmJob = gestureScope.launch {
+                                                            delay(
+                                                                viewConfiguration
+                                                                    .longPressTimeoutMillis,
+                                                            )
+                                                            if (plusHovered && !fan.isOpen) {
+                                                                fan.hintVisible = true
+                                                                haptics?.perform(Feel.Press)
+                                                            }
+                                                        }
+                                                    }
                                                 }
 
                                                 overFab -> {
                                                     plusHovered = false
+                                                    hoverArmJob?.cancel()
+                                                    hoverArmJob = null
+                                                    fan.hintVisible = false
                                                     if (mode != DockDragMode.MENU) {
                                                         mode = DockDragMode.MENU
                                                         hoveredSlot = null
@@ -645,6 +695,9 @@ fun TalexFloatingDock(
 
                                                 overPill -> {
                                                     plusHovered = false
+                                                    hoverArmJob?.cancel()
+                                                    hoverArmJob = null
+                                                    fan.hintVisible = false
                                                     if (mode == DockDragMode.MENU) {
                                                         menuState.closeMenu()
                                                         haptics?.perform(Feel.Fall)
@@ -662,6 +715,9 @@ fun TalexFloatingDock(
                                                 aboveDock && (startOnFab ||
                                                     mode == DockDragMode.MENU) -> {
                                                     plusHovered = false
+                                                    hoverArmJob?.cancel()
+                                                    hoverArmJob = null
+                                                    fan.hintVisible = false
                                                     if (mode != DockDragMode.MENU) {
                                                         mode = DockDragMode.MENU
                                                         hoveredSlot = null
@@ -770,6 +826,7 @@ fun TalexFloatingDock(
                                             dragTarget = null
                                             plusHovered = false
                                             armJob?.cancel()
+                                            hoverArmJob?.cancel()
                                             fan.close()
                                             break
                                         }

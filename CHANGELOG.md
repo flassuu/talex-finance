@@ -28,7 +28,9 @@ All notable changes to Talex are documented here. The format follows
 
 - Overview blocks can be reordered again: the editor sheet no longer steals the drag, the list has a bounded height, and the order persists on every move.
 - Horizontal dock swipes and the FAB hold-and-slide work again; the plus no longer swallows the dock gesture.
-- The quick-add fan sits fully above the dock instead of half behind the pill.
+- The quick-add fan sits fully above the dock instead of half behind the pill, is drawn as frosted slices in the dock's material, and only its icons and outer rim carry the type colour.
+- A hold that slides from a dock slot onto the plus arms the same swipe-up hint, so the fan opens from either entry point; pulling the finger back down closes it and returns to the slot slide or the plus.
+- The fan size setting now changes the ring; the radius was not passed to the overlay before.
 - The delete-all-data section is always visible at the bottom of Backup and restore.
 - One sort button now opens a single sheet with sorting and every filter; the separate filter row is gone.
 - Screen transitions and dock label changes are shorter and no longer bounce.

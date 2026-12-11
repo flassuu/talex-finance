@@ -6,6 +6,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -29,10 +30,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
@@ -47,9 +53,13 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.theme.frostedGlass
 import io.github.flassuu.talex.core.navigation.QuickAddType
 import kotlin.math.cos
 import kotlin.math.sin
@@ -114,6 +124,8 @@ internal fun QuickAddFan(
     hoveredIndex: Int?,
     centre: Offset,
     scrimBottom: Float,
+    outerRadius: Dp,
+    hazeState: dev.chrisbanes.haze.HazeState,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -131,7 +143,7 @@ internal fun QuickAddFan(
     if (!visible && value <= 0.001f) return
 
     val innerPx = with(density) { FanInnerRadius.toPx() }
-    val outerPx = with(density) { QuickAddFanRadius.toPx() }
+    val outerPx = with(density) { outerRadius.toPx() }
     val iconPx = with(density) { 20.dp.toPx() }
     val iconGapPx = with(density) { 4.dp.toPx() }
     val labelMid = innerPx + (outerPx - innerPx) * 0.54f
@@ -160,97 +172,138 @@ internal fun QuickAddFan(
         ).value
     }
 
-    Canvas(modifier = modifier) {
+    Box(modifier = modifier) {
         // A modal scrim that stops at the dock top: the form behind is calmed,
         // the dock and the plus stay bright and tappable.
-        drawRect(
-            color = scrim.copy(alpha = 0.36f * value),
-            topLeft = Offset.Zero,
-            size = Size(size.width, scrimBottom.coerceIn(0f, size.height)),
-        )
+        Canvas(Modifier.matchParentSize()) {
+            drawRect(
+                color = scrim.copy(alpha = 0.30f * value),
+                topLeft = Offset.Zero,
+                size = Size(size.width, scrimBottom.coerceIn(0f, size.height)),
+            )
+        }
 
-        val outerRect = androidx.compose.ui.geometry.Rect(centre, outerPx)
-        val innerRect = androidx.compose.ui.geometry.Rect(centre, innerPx)
-
+        // Each sector is a frosted shape over the content, exactly like the dock,
+        // so only the icons and the outer rim carry the type colour.
         sectors.forEachIndexed { index, _ ->
             val local = (value * sectors.size - index).coerceIn(0f, 1f)
             if (local <= 0f) return@forEachIndexed
-            val start = 180f + index * sweep
             val hovered = hover[index]
-            // Solid enough to read over any content, tinted by the type accent.
-            val fill = lerp(surface, accents[index], 0.20f + 0.14f * hovered)
-            val path = Path().apply {
-                addArc(outerRect, start, sweep * local)
-                arcTo(innerRect, start + sweep * local, -sweep * local, false)
-                close()
+            val tint = if (hovered > 0.01f) {
+                lerp(surface, accents[index], 0.18f * hovered)
+            } else {
+                surface
             }
-            drawPath(path = path, color = fill.copy(alpha = 0.97f * local))
-            if (local >= 0.98f) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer { alpha = local }
+                    .frostedGlass(
+                        hazeState = hazeState,
+                        shape = FanSectorShape(
+                            centre = centre,
+                            start = 180f + index * sweep,
+                            sweep = sweep,
+                            inner = innerPx,
+                            outer = outerPx,
+                        ),
+                        tint = tint.copy(alpha = 0.80f),
+                        fallbackColor = surface,
+                    ),
+            )
+        }
+
+        Canvas(Modifier.matchParentSize()) {
+            sectors.forEachIndexed { index, _ ->
+                val local = (value * sectors.size - index).coerceIn(0f, 1f)
+                if (local < 0.98f) return@forEachIndexed
+                val start = 180f + index * sweep
                 drawArc(
-                    color = lerp(rim.copy(alpha = 0.55f), accents[index], hovered),
+                    color = accents[index].copy(alpha = 0.85f),
                     startAngle = start,
                     sweepAngle = sweep,
                     useCenter = false,
                     topLeft = Offset(centre.x - outerPx, centre.y - outerPx),
                     size = Size(outerPx * 2, outerPx * 2),
-                    style = Stroke(width = (1f + 1.5f * hovered) * density.density),
+                    style = Stroke(width = (1.2f + 1.2f * hover[index]) * density.density),
                 )
             }
-        }
 
-        // Hairline dividers between sectors and the inner rim.
-        if (value >= 0.98f && sectors.size > 1) {
-            for (edge in 0..sectors.size) {
-                val angle = Math.toRadians((180f + edge * sweep).toDouble())
-                val dx = cos(angle).toFloat()
-                val dy = sin(angle).toFloat()
-                drawLine(
-                    color = rim.copy(alpha = 0.5f),
-                    start = Offset(centre.x + dx * innerPx, centre.y + dy * innerPx),
-                    end = Offset(centre.x + dx * outerPx, centre.y + dy * outerPx),
-                    strokeWidth = density.density,
-                )
-            }
-            drawArc(
-                color = rim.copy(alpha = 0.5f),
-                startAngle = 180f,
-                sweepAngle = 180f,
-                useCenter = false,
-                topLeft = Offset(centre.x - innerPx, centre.y - innerPx),
-                size = Size(innerPx * 2, innerPx * 2),
-                style = Stroke(width = density.density),
-            )
-        }
-
-        // Labels and icons last so they always sit above the fills.
-        sectors.forEachIndexed { index, _ ->
-            val local = (value * sectors.size - index).coerceIn(0f, 1f)
-            if (local <= 0f) return@forEachIndexed
-            val angle = Math.toRadians(
-                FanGeometry.bisectorDegrees(index, sectors.size).toDouble(),
-            )
-            val x = centre.x + cos(angle).toFloat() * labelMid
-            val y = centre.y - sin(angle).toFloat() * labelMid
-            val layout = layouts[index]
-            val textTop = y - layout.size.height / 2f
-            val iconCentreY = textTop - iconGapPx - iconPx / 2f
-
-            translate(left = x - iconPx / 2f, top = iconCentreY - iconPx / 2f) {
-                with(painters[index]) {
-                    draw(
-                        size = Size(iconPx, iconPx),
-                        alpha = local,
-                        colorFilter = ColorFilter.tint(Color.White),
+            if (value >= 0.98f && sectors.size > 1) {
+                for (edge in 0..sectors.size) {
+                    val angle = Math.toRadians((180f + edge * sweep).toDouble())
+                    val dx = cos(angle).toFloat()
+                    val dy = sin(angle).toFloat()
+                    drawLine(
+                        color = rim.copy(alpha = 0.45f),
+                        start = Offset(centre.x + dx * innerPx, centre.y + dy * innerPx),
+                        end = Offset(centre.x + dx * outerPx, centre.y + dy * outerPx),
+                        strokeWidth = density.density,
                     )
                 }
+                drawArc(
+                    color = rim.copy(alpha = 0.45f),
+                    startAngle = 180f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = Offset(centre.x - innerPx, centre.y - innerPx),
+                    size = Size(innerPx * 2, innerPx * 2),
+                    style = Stroke(width = density.density),
+                )
             }
-            drawText(
-                textLayoutResult = layout,
-                color = Color.White,
-                topLeft = Offset(x - layout.size.width / 2f, textTop),
-                alpha = local,
-            )
+
+            sectors.forEachIndexed { index, _ ->
+                val local = (value * sectors.size - index).coerceIn(0f, 1f)
+                if (local <= 0f) return@forEachIndexed
+                val angle = Math.toRadians(
+                    FanGeometry.bisectorDegrees(index, sectors.size).toDouble(),
+                )
+                val x = centre.x + cos(angle).toFloat() * labelMid
+                val y = centre.y - sin(angle).toFloat() * labelMid
+                val layout = layouts[index]
+                val textTop = y - layout.size.height / 2f
+                val iconCentreY = textTop - iconGapPx - iconPx / 2f
+                val iconTint = lerp(accents[index], Color.White, 0.15f * hover[index])
+
+                translate(left = x - iconPx / 2f, top = iconCentreY - iconPx / 2f) {
+                    with(painters[index]) {
+                        draw(
+                            size = Size(iconPx, iconPx),
+                            alpha = local,
+                            colorFilter = ColorFilter.tint(iconTint),
+                        )
+                    }
+                }
+                drawText(
+                    textLayoutResult = layout,
+                    color = Color.White,
+                    topLeft = Offset(x - layout.size.width / 2f, textTop),
+                    alpha = local,
+                )
+            }
         }
+    }
+}
+
+/** An annular sector used as the Haze clip for one fan slice. */
+private class FanSectorShape(
+    private val centre: Offset,
+    private val start: Float,
+    private val sweep: Float,
+    private val inner: Float,
+    private val outer: Float,
+) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
+        val path = Path().apply {
+            addArc(Rect(centre, outer), start, sweep)
+            arcTo(Rect(centre, inner), start + sweep, -sweep, false)
+            close()
+        }
+        return Outline.Generic(path)
     }
 }
 
