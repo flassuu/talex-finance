@@ -296,8 +296,13 @@ fun TalexFloatingDock(
         label = "dockScale",
     )
     // While dragging, `dragTarget == null` means "no slot highlighted" (over the
-    // FAB or the add button).
-    val visualIndex = if (dragActive) (dragTarget ?: -1) else activeIndex
+    // add button, the FAB or the fan). The open fan takes the whole dock's focus:
+    // no section is highlighted and the plus itself expands.
+    val visualIndex = when {
+        fan.isOpen -> -1
+        dragActive -> dragTarget ?: -1
+        else -> activeIndex
+    }
 
     LaunchedEffect(menuState.isOpen) {
         if (!menuState.isOpen) geometry.bands.clear()
@@ -831,9 +836,10 @@ private fun QuickAddButton(
 ) {
     val scale by animateFloatAsState(
         targetValue = when {
-            // The fan grows out of the button, so the plus stays the focused,
-            // enlarged anchor while the ring is open.
-            highlighted || fanOpen -> 1.16f
+            // The fan grows out of the button, so the plus itself is the focus:
+            // the only element that expands while the ring is open.
+            fanOpen -> 1.2f
+            highlighted -> 1.16f
             else -> 1f
         },
         animationSpec = TalexMotion.SpatialFast,
