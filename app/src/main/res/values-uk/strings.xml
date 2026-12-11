@@ -693,6 +693,7 @@
     <string name="settings_fan_remove">Прибрати з веера</string>
     <string name="settings_fan_add">Додати до веера</string>
     <string name="quick_add_fan_hint">Проведіть угору для типів</string>
+    <string name="quick_add_fan_action">Додати: %1$s</string>
     <string name="settings_about_title">Про Talex</string>
     <string name="settings_about_hint">Версія, ліцензія та посилання</string>
     <string name="about_privacy">Talex працює офлайн і не надсилає персональних даних.</string>

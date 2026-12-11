@@ -24,7 +24,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,15 +47,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Menu
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -86,10 +81,11 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -103,15 +99,12 @@ import io.github.flassuu.talex.core.navigation.QuickAddType
 import io.github.flassuu.talex.ui.component.NavDestination
 import io.github.flassuu.talex.ui.haptics.Feel
 import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
-import io.github.flassuu.talex.ui.haptics.TalexHaptics
 import io.github.flassuu.talex.ui.motion.TalexMotion
 import io.github.flassuu.talex.ui.theme.LocalFrostedTintAlpha
 import io.github.flassuu.talex.ui.theme.frostedGlass
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.abs
-import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /** An overflow destination shown in the `=FABs` speed-dial. */
@@ -221,8 +214,6 @@ private class DockGeometry {
     }
 }
 
-private enum class DockDragMode { NONE, SLOTS, MENU, PLUS, FAN }
-
 /**
  * The transient state of the quick-add fan: the hold hint, the open ring and the
  * sector under the finger (ADR-0046). The dock owns it, the centre button's
@@ -281,9 +272,6 @@ fun TalexFloatingDock(
     val geometry = remember { DockGeometry() }
     val haptics = LocalTalexHaptics.current
     val density = LocalDensity.current
-    // The fan overlay is positioned from the measured plus centre, so the dock
-    // root's own origin is measured once and subtracted.
-    var overlayOrigin by remember { mutableStateOf(Offset.Zero) }
     // The gesture handler below is keyed by the route lists; read the live
     // callbacks so a drag ending on a tab or the add button never replays a
     // callback captured on an earlier screen.
@@ -340,11 +328,7 @@ fun TalexFloatingDock(
         if (fan.isOpen || fan.hintVisible) fan.close()
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .onGloballyPositioned { overlayOrigin = it.boundsInRoot().topLeft },
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
         if (menuState.isOpen) {
             val closeLabel = stringResource(R.string.cd_close_menu)
             Box(
@@ -368,9 +352,11 @@ fun TalexFloatingDock(
         if (plus != null) {
             // The ring sits fully above the dock: its diameter is the dock's top
             // edge, not the plus centre that lives inside the pill.
-            val dockTop = (geometry.dock?.top ?: plus.top) - overlayOrigin.y
+            // The dock layer fills the shell, so measured root coordinates are
+            // already the canvas coordinates.
+            val dockTop = geometry.dock?.top ?: plus.top
             val centre = Offset(
-                x = plus.center.x - overlayOrigin.x,
+                x = plus.center.x,
                 y = dockTop - with(density) { 4.dp.toPx() },
             )
             val scrimBottom = dockTop.coerceAtLeast(0f)
@@ -500,358 +486,139 @@ fun TalexFloatingDock(
                                 geometry.dockCoordinates = it
                                 geometry.dock = it.boundsInRoot()
                             }
-                            .pointerInput(destinations, overflow, fanSectors.size) {
+                            .pointerInput(destinations, overflow.size, fanSectors.size) {
                                 if (calculatorOpen) return@pointerInput
+                                val innerPx = FanInnerRadius.toPx()
+                                val outerPx = QuickAddFanRadius.toPx()
                                 val slotExpand = 14.dp.toPx()
                                 val menuExpand = 12.dp.toPx()
-                                val openThreshold = 18.dp.toPx()
-                                val fanGapPx = with(density) { 4.dp.toPx() }
-                                val innerPx = with(density) { FanInnerRadius.toPx() }
-                                val outerPx = with(density) { QuickAddFanRadius.toPx() }
+                                val fanGapPx = 4.dp.toPx()
+                                val config = DockGestureConfig(
+                                    slopPx = viewConfiguration.touchSlop,
+                                    openThresholdPx = 18.dp.toPx(),
+                                    fanBackDownPx = 8.dp.toPx(),
+                                    sectorCount = fanSectors.size,
+                                )
+                                val machine = DockGestureMachine()
+
                                 fun fanCentrePx(): Offset? {
                                     val p = geometry.plus ?: return null
                                     val top = geometry.dock?.top ?: p.top
                                     return Offset(p.center.x, top - fanGapPx)
                                 }
+
+                                // Resolves the measured dock geometry into the
+                                // facts the pure gesture machine consumes.
+                                fun pointAt(root: Offset, start: Offset): DockPoint {
+                                    val centre = fanCentrePx()
+                                    val hit = centre?.let {
+                                        FanGeometry.classify(
+                                            root.x - it.x,
+                                            root.y - it.y,
+                                            innerPx,
+                                            outerPx,
+                                            fanSectors.size,
+                                        )
+                                    }
+                                    return DockPoint(
+                                        rootY = root.y,
+                                        dx = root.x - start.x,
+                                        dy = root.y - start.y,
+                                        dyFromPlus = geometry.plus
+                                            ?.let { root.y - it.center.y } ?: 0f,
+                                        onPlus = geometry.plus?.contains(root) == true,
+                                        onFab = geometry.fab?.contains(root) == true,
+                                        onPill = geometry.pill?.contains(root) == true,
+                                        aboveDock = geometry.dock?.let { root.y < it.top } == true,
+                                        slotIndex = geometry.slotLayout()
+                                            .indexAt(root.x, slotExpand),
+                                        menuIndex = geometry.bandIndexAt(root.y, menuExpand),
+                                        fanHit = hit,
+                                    )
+                                }
+
+                                var holdJob: Job? = null
+                                fun apply(effects: List<DockEffect>) {
+                                    effects.forEach { effect ->
+                                        when (effect) {
+                                            is DockEffect.Haptic -> haptics?.perform(effect.feel)
+                                            is DockEffect.Cascade -> haptics?.cascade(effect.count)
+                                            DockEffect.ArmHold -> {
+                                                holdJob?.cancel()
+                                                holdJob = gestureScope.launch {
+                                                    delay(viewConfiguration.longPressTimeoutMillis)
+                                                    apply(machine.onHoldTimeout())
+                                                }
+                                            }
+                                            DockEffect.CancelHold -> {
+                                                holdJob?.cancel()
+                                                holdJob = null
+                                            }
+                                            DockEffect.DragOn -> dragActive = true
+                                            DockEffect.DragOff -> {
+                                                dragActive = false
+                                                dragTarget = null
+                                            }
+                                            is DockEffect.HighlightPlus -> plusHovered = effect.highlighted
+                                            is DockEffect.HighlightSlot -> dragTarget = effect.index
+                                            is DockEffect.HighlightMenu ->
+                                                menuState.setHovered(effect.index)
+                                            DockEffect.OpenMenu -> menuState.openMenu()
+                                            DockEffect.CloseMenu -> menuState.closeMenu()
+                                            is DockEffect.Hint -> fan.hintVisible = effect.visible
+                                            is DockEffect.Fan -> {
+                                                fan.isOpen = effect.open
+                                                if (!effect.open) fan.hovered = null
+                                            }
+                                            is DockEffect.HighlightSector -> fan.hovered = effect.index
+                                            DockEffect.QuickAdd -> currentOnQuickAdd()
+                                            is DockEffect.GoSlot -> destinations.getOrNull(effect.index)
+                                                ?.let { currentOnNavigate(it.route) }
+                                            is DockEffect.GoMenu -> overflow.getOrNull(effect.index)
+                                                ?.let { currentOnNavigate(it.route) }
+                                            is DockEffect.GoSector -> fanSectors.getOrNull(effect.index)
+                                                ?.let { currentOnFanSelect(it) }
+                                        }
+                                    }
+                                }
+
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false)
                                     val startRoot = geometry.dockToRoot(down.position)
-                                    val startOnFab = geometry.fab?.contains(startRoot) == true
-                                    val startOnPlus = geometry.plus?.contains(startRoot) == true
-                                    // Touching the pill while the menu is open closes it.
-                                    if (!startOnFab && !startOnPlus && menuState.isOpen) {
-                                        menuState.closeMenu()
-                                        haptics?.perform(Feel.Fall)
-                                    }
-
-                                    var mode = DockDragMode.NONE
-                                    var hoveredSlot =
-                                        geometry.slotLayout().indexAt(startRoot.x, slotExpand)
-                                    var hoveredMenu: Int? = null
-                                    var moved = false
-                                    var fanHover: Int? = null
-                                    var hoverArmJob: Job? = null
-                                    var fanOrigin: DockDragMode? = null
-                                    var plusEntryY: Float? = null
-                                    plusHovered = startOnPlus
-                                    fan.close()
-                                    val armJob = if (startOnPlus) {
-                                        gestureScope.launch {
-                                            delay(viewConfiguration.longPressTimeoutMillis)
-                                            if (!moved && mode != DockDragMode.FAN) {
-                                                fan.hintVisible = true
-                                                plusHovered = true
-                                                haptics?.perform(Feel.Press)
-                                            }
-                                        }
-                                    } else {
-                                        null
-                                    }
-
+                                    apply(
+                                        machine.onDown(
+                                            point = pointAt(startRoot, startRoot),
+                                            menuOpen = menuState.isOpen,
+                                            saveReady = currentSaveReady,
+                                        ),
+                                    )
                                     while (true) {
                                         val event = awaitPointerEvent()
                                         val change = event.changes
                                             .firstOrNull { it.id == down.id } ?: break
                                         val root = geometry.dockToRoot(change.position)
-                                        val dx = root.x - startRoot.x
-                                        val dy = root.y - startRoot.y
-                                        if (!moved &&
-                                            (root - startRoot).getDistance() >
-                                            viewConfiguration.touchSlop
-                                        ) {
-                                            moved = true
-                                            dragActive = true
-                                            fan.hintVisible = false
-                                            armJob?.cancel()
-                                            haptics?.perform(Feel.Press)
-                                        }
-
-                                        // The plus opens the fan on an upward drag. From a
-                                        // slot, the drag first reaches the plus, so the
-                                        // upward move is measured from that entry point.
-                                        val upwardFromPlus = plusHovered &&
-                                            plusEntryY?.let { root.y - it < -openThreshold } == true
-                                        val upwardFromStart = startOnPlus &&
-                                            dy < -openThreshold && abs(dy) > abs(dx)
-                                        if ((upwardFromStart || upwardFromPlus) &&
-                                            mode != DockDragMode.FAN &&
-                                            !currentSaveReady
-                                        ) {
-                                            fanOrigin = if (startOnPlus) {
-                                                DockDragMode.PLUS
-                                            } else {
-                                                DockDragMode.SLOTS
-                                            }
-                                            mode = DockDragMode.FAN
-                                            hoverArmJob?.cancel()
-                                            hoverArmJob = null
-                                            fan.isOpen = true
-                                            fan.hintVisible = false
-                                            plusHovered = false
-                                            plusEntryY = null
-                                            // The dock stops previewing a slot while
-                                            // the ring is the active surface.
-                                            dragActive = false
-                                            dragTarget = null
-                                            haptics?.perform(Feel.TickSoft)
-                                        }
-
-                                        if (mode == DockDragMode.FAN) {
-                                            val centre = fanCentrePx() ?: startRoot
-                                            val plusY = geometry.plus?.center?.y ?: centre.y
-                                            val backDown = root.y >
-                                                plusY + with(density) { 8.dp.toPx() }
-                                            if (backDown) {
-                                                // Pulling the finger back down closes the
-                                                // fan and returns to what started it: the
-                                                // slot slide or the plus.
-                                                fan.isOpen = false
-                                                fan.hovered = null
-                                                fan.hintVisible = false
-                                                mode = fanOrigin ?: DockDragMode.PLUS
-                                                plusHovered =
-                                                    geometry.plus?.contains(root) == true
-                                                plusEntryY = null
-                                                if (mode == DockDragMode.SLOTS) {
-                                                    val slot = geometry.slotLayout()
-                                                        .indexAt(root.x, slotExpand)
-                                                    hoveredSlot = slot
-                                                    dragTarget = if (plusHovered) null else slot
-                                                    dragActive = true
-                                                } else {
-                                                    hoveredSlot = null
-                                                    dragTarget = null
-                                                    dragActive = false
-                                                }
-                                                fanOrigin = null
-                                                change.consume()
-                                            } else {
-                                            val index = (
-                                                FanGeometry.classify(
-                                                    root.x - centre.x,
-                                                    root.y - centre.y,
-                                                    innerPx,
-                                                    outerPx,
-                                                    fanSectors.size,
-                                                ) as? FanHit.Sector
-                                                )?.index
-                                            if (index != fanHover) {
-                                                fanHover = index
-                                                fan.hovered = index
-                                                if (index != null) {
-                                                    haptics?.perform(Feel.TickSoft)
-                                                }
-                                            }
-                                            change.consume()
-                                            }
-                                        } else if (moved) {
-                                            val slot = geometry.slotLayout()
-                                                .indexAt(root.x, slotExpand)
-                                            val overFab = geometry.fab?.contains(root) == true
-                                            val overPill = geometry.pill?.contains(root) == true
-                                            val overPlus = geometry.plus?.contains(root) == true
-                                            val aboveDock = geometry.dock?.let {
-                                                root.y < it.top
-                                            } == true
-
-                                            when {
-                                                overPlus -> {
-                                                    if (!plusHovered) {
-                                                        plusHovered = true
-                                                        plusEntryY = root.y
-                                                        haptics?.perform(Feel.TickSoft)
-                                                    }
-                                                    if (mode == DockDragMode.MENU) {
-                                                        menuState.closeMenu()
-                                                        haptics?.perform(Feel.Fall)
-                                                    }
-                                                    mode = DockDragMode.SLOTS
-                                                    hoveredSlot = null
-                                                    dragTarget = null
-                                                    if (!startOnPlus && !fan.isOpen &&
-                                                        hoverArmJob == null
-                                                    ) {
-                                                        hoverArmJob = gestureScope.launch {
-                                                            delay(
-                                                                viewConfiguration
-                                                                    .longPressTimeoutMillis,
-                                                            )
-                                                            if (plusHovered && !fan.isOpen) {
-                                                                fan.hintVisible = true
-                                                                haptics?.perform(Feel.Press)
-                                                            }
-                                                        }
-                                                    }
-                                                }
-
-                                                overFab -> {
-                                                    plusEntryY = null
-                                                    plusHovered = false
-                                                    hoverArmJob?.cancel()
-                                                    hoverArmJob = null
-                                                    fan.hintVisible = false
-                                                    if (mode != DockDragMode.MENU) {
-                                                        mode = DockDragMode.MENU
-                                                        hoveredSlot = null
-                                                        dragTarget = null
-                                                        if (!menuState.isOpen) {
-                                                            menuState.openMenu()
-                                                            haptics?.perform(Feel.Rise)
-                                                        }
-                                                    }
-                                                    val index = geometry.bandIndexAt(
-                                                        root.y,
-                                                        menuExpand,
-                                                    )
-                                                    if (index != hoveredMenu) {
-                                                        hoveredMenu = index
-                                                        menuState.setHovered(index)
-                                                        if (index != null) {
-                                                            haptics?.perform(Feel.TickSoft)
-                                                        }
-                                                    }
-                                                }
-
-                                                overPill -> {
-                                                    plusEntryY = null
-                                                    plusHovered = false
-                                                    hoverArmJob?.cancel()
-                                                    hoverArmJob = null
-                                                    fan.hintVisible = false
-                                                    if (mode == DockDragMode.MENU) {
-                                                        menuState.closeMenu()
-                                                        haptics?.perform(Feel.Fall)
-                                                    }
-                                                    mode = DockDragMode.SLOTS
-                                                    if (slot != null) {
-                                                        if (slot != hoveredSlot) {
-                                                            haptics?.perform(Feel.TickSoft)
-                                                        }
-                                                        hoveredSlot = slot
-                                                        dragTarget = slot
-                                                    }
-                                                }
-
-                                                aboveDock && (startOnFab ||
-                                                    mode == DockDragMode.MENU) -> {
-                                                    plusEntryY = null
-                                                    plusHovered = false
-                                                    hoverArmJob?.cancel()
-                                                    hoverArmJob = null
-                                                    fan.hintVisible = false
-                                                    if (mode != DockDragMode.MENU) {
-                                                        mode = DockDragMode.MENU
-                                                        hoveredSlot = null
-                                                        dragTarget = null
-                                                        if (!menuState.isOpen) {
-                                                            menuState.openMenu()
-                                                            haptics?.perform(Feel.Rise)
-                                                        }
-                                                    }
-                                                    val index = geometry.bandIndexAt(
-                                                        root.y,
-                                                        menuExpand,
-                                                    )
-                                                    if (index != hoveredMenu) {
-                                                        hoveredMenu = index
-                                                        menuState.setHovered(index)
-                                                        if (index != null) {
-                                                            haptics?.perform(Feel.TickSoft)
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                            change.consume()
-                                        }
-
-                                        if (!change.pressed) {
-                                            if (mode == DockDragMode.FAN) {
-                                                val centre = fanCentrePx() ?: startRoot
-                                                val hit = FanGeometry.classify(
-                                                    root.x - centre.x,
-                                                    root.y - centre.y,
-                                                    innerPx,
-                                                    outerPx,
-                                                    fanSectors.size,
-                                                )
-                                                when (hit) {
-                                                    FanHit.Center -> {
-                                                        haptics?.perform(Feel.TickSoft)
-                                                    }
-
-                                                    is FanHit.Sector -> {
-                                                        val type = fanSectors.getOrNull(hit.index)
-                                                        if (type != null) {
-                                                            haptics?.perform(Feel.Tap)
-                                                            currentOnFanSelect(type)
-                                                        }
-                                                    }
-
-                                                    FanHit.Outside ->
-                                                        haptics?.perform(Feel.TickSoft)
-                                                }
-                                            } else {
-                                                when {
-                                                    plusHovered -> {
-                                                        haptics?.perform(Feel.Tap)
-                                                        currentOnQuickAdd()
-                                                    }
-
-                                                    mode == DockDragMode.MENU -> {
-                                                        val index = hoveredMenu
-                                                        if (index != null &&
-                                                            index in overflow.indices
-                                                        ) {
-                                                            menuState.closeMenu()
-                                                            haptics?.perform(Feel.Tap)
-                                                            currentOnNavigate(
-                                                                overflow[index].route,
-                                                            )
-                                                        } else {
-                                                            menuState.closeMenu()
-                                                            haptics?.perform(Feel.Fall)
-                                                        }
-                                                    }
-
-                                                    mode == DockDragMode.SLOTS ||
-                                                        (mode == DockDragMode.NONE &&
-                                                            !startOnFab) -> {
-                                                        hoveredSlot?.let { index ->
-                                                            if (index in destinations.indices) {
-                                                                haptics?.perform(Feel.Tap)
-                                                                currentOnNavigate(
-                                                                    destinations[index].route,
-                                                                )
-                                                            }
-                                                        }
-                                                    }
-
-                                                    startOnFab && !moved -> {
-                                                        // A hold on the FAB peeks the menu;
-                                                        // releasing without a choice closes it.
-                                                        val held = change.uptimeMillis -
-                                                            down.uptimeMillis
-                                                        if (held >= viewConfiguration
-                                                                .longPressTimeoutMillis &&
-                                                            menuState.isOpen
-                                                        ) {
-                                                            menuState.closeMenu()
-                                                            haptics?.perform(Feel.Fall)
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                            dragActive = false
-                                            dragTarget = null
-                                            plusHovered = false
-                                            armJob?.cancel()
-                                            hoverArmJob?.cancel()
-                                            fan.close()
+                                        if (change.pressed) {
+                                            apply(machine.onMove(pointAt(root, startRoot), config))
+                                            if (machine.moved || machine.fanOpen) change.consume()
+                                        } else {
+                                            apply(
+                                                machine.onRelease(
+                                                    point = pointAt(root, startRoot),
+                                                    menuOpen = menuState.isOpen,
+                                                    heldMillis = change.uptimeMillis -
+                                                        down.uptimeMillis,
+                                                    longPressTimeoutMillis = viewConfiguration
+                                                        .longPressTimeoutMillis,
+                                                ),
+                                            )
                                             break
                                         }
                                     }
-                                    armJob?.cancel()
-                                    fan.close()
+                                    // A lost or cancelled touch must not leave a
+                                    // surface open behind the finger.
+                                    if (machine.mode != DockMode.None) apply(machine.onCancel())
+                                    holdJob?.cancel()
+                                    holdJob = null
                                 }
                             },
                         verticalAlignment = Alignment.CenterVertically,
@@ -904,6 +671,8 @@ fun TalexFloatingDock(
                                 saveReady = saveReady,
                                 highlighted = plusHovered,
                                 fanOpen = fan.isOpen,
+                                fanSectors = fanSectors,
+                                onFanSelect = currentOnFanSelect,
                                 modifier = Modifier.onGloballyPositioned {
                                     geometry.plus = it.boundsInRoot()
                                 },
@@ -933,7 +702,6 @@ fun TalexFloatingDock(
                             overflow = overflow,
                             menuState = menuState,
                             hazeState = hazeState,
-                            haptics = haptics,
                             dragging = dragActive,
                             modifier = Modifier
                                 .widthIn(min = 64.dp, max = maxFabWidth)
@@ -1057,6 +825,8 @@ private fun QuickAddButton(
     saveReady: Boolean,
     highlighted: Boolean,
     fanOpen: Boolean,
+    fanSectors: List<QuickAddType>,
+    onFanSelect: (QuickAddType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scale by animateFloatAsState(
@@ -1071,9 +841,21 @@ private fun QuickAddButton(
     // The dock's unified gesture owns the touch handling; the button itself is
     // visual plus the accessibility action.
     val currentOnClick by rememberUpdatedState(onClick)
+    val currentOnFanSelect by rememberUpdatedState(onFanSelect)
     val addLabel = stringResource(R.string.cd_add)
     val saveLabel = stringResource(R.string.save_action)
     val actionLabel = if (saveReady) saveLabel else addLabel
+    // ADR-0046: the fan is an accelerator, never the only path. TalkBack gets
+    // one explicit action per configured sector, so every type stays reachable
+    // without the gesture.
+    val fanActions = fanSectors.map { type ->
+        CustomAccessibilityAction(
+            label = stringResource(R.string.quick_add_fan_action, stringResource(type.labelRes)),
+        ) {
+            currentOnFanSelect(type)
+            true
+        }
+    }
 
     Box(modifier = modifier.size(48.dp), contentAlignment = Alignment.Center) {
         if (!calculatorOpen) {
@@ -1089,6 +871,7 @@ private fun QuickAddButton(
                     .semantics {
                         role = Role.Button
                         contentDescription = actionLabel
+                        customActions = fanActions
                         onClick(label = actionLabel) {
                             currentOnClick()
                             true
@@ -1121,7 +904,6 @@ private fun FabIsland(
     overflow: List<DockDestination>,
     menuState: FabMenuState,
     hazeState: HazeState,
-    haptics: TalexHaptics?,
     dragging: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -1173,24 +955,6 @@ private fun FabIsland(
                     }
                     true
                 }
-            }
-            .pointerInput(overflow.size) {
-                detectTapGestures(
-                    onTap = {
-                        menuState.toggle()
-                        if (menuState.isOpen) {
-                            haptics?.perform(Feel.Rise)
-                        } else {
-                            haptics?.perform(Feel.Fall)
-                        }
-                    },
-                    onLongPress = {
-                        if (!menuState.isOpen) {
-                            menuState.openMenu()
-                            haptics?.perform(Feel.Rise)
-                        }
-                    },
-                )
             }
             .padding(horizontal = if (showLabel) 14.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,

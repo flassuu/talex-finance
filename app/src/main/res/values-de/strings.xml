@@ -708,6 +708,7 @@
     <string name="settings_fan_remove">Aus dem Fächer entfernen</string>
     <string name="settings_fan_add">Zum Fächer hinzufügen</string>
     <string name="quick_add_fan_hint">Nach oben wischen für Typen</string>
+    <string name="quick_add_fan_action">Hinzufügen: %1$s</string>
     <string name="cd_search_history">Verlauf durchsuchen</string>
     <string name="overview_trend_30d">30-Tage-Trend</string>
     <string name="appearance_theme">Design</string>

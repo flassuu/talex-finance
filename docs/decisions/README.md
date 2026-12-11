@@ -124,6 +124,7 @@ These are established by the project brief and are binding until superseded.
 | [ADR-0047](0047-full-csv-datasets.md) | Full-fidelity CSV dataset set | Accepted; supersedes ADR-0027 |
 | [ADR-0048](0048-screen-transition-patterns.md) | Material transition patterns for screen changes | Accepted; supersedes the motion mechanics of ADR-0044 |
 | [ADR-0049](0049-labels-and-icons.md) | Labels replace tags, and one shared icon set | Accepted |
+| [ADR-0050](0050-dock-gesture-machine.md) | One dock gesture state machine | Accepted; supersedes the gesture and sheet mechanics of ADR-0046 |
 
 ## Open decisions
 

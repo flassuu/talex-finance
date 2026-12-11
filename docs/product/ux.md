@@ -237,8 +237,8 @@ continuously. Controlled by **Settings ▸ Appearance ▸ Haptic feedback**.
 | `ToggleOff` | `PRIMITIVE_TICK` (`0.65f`) | `TOGGLE_OFF` / `CLOCK_TICK` | Disabling a switch, collapsing an expanded section. |
 | `Rise` | `QUICK_RISE (0.55f)` + `10ms` + `CLICK (0.7f)` | `GESTURE_START` | Opening the `=FABs` speed-dial menu, expanding `CalculatorSheet` to large mode. |
 | `Fall` | `PRIMITIVE_QUICK_FALL` (`0.5f`) | `GESTURE_END` | Closing the `=FABs` speed-dial menu, collapsing or dismissing `CalculatorSheet`. |
-| `Cascade(n)` | `n` staggered `PRIMITIVE_TICK`s (`28ms` gap, rising `0.35f..0.75f`) | `CLOCK_TICK` | The `=FABs` speed-dial items fanning upward on tap. |
-| `Confirm` | `CLICK (0.6f)` + `70ms` + `CLICK (1.0f)` | `CONFIRM` | Saving a transaction/transfer, unlocking the vault, completing backup/restore, releasing on a speed-dial item. |
+| `Cascade(n)` | `n` staggered `PRIMITIVE_TICK`s (`28ms` gap, rising `0.35f..0.75f`) | `CLOCK_TICK` | The `=FABs` speed-dial items fanning upward on tap, and the quick-add fan opening its slices. |
+| `Confirm` | `CLICK (0.6f)` + `70ms` + `CLICK (1.0f)` | `CONFIRM` | Saving a transaction/transfer, unlocking the vault, completing backup/restore, releasing on a speed-dial item or a fan sector. |
 | `Reject` | `QUICK_FALL (0.7f)` + `30ms` + `CLICK` + `60ms` + `CLICK` | `REJECT` | Wrong master passphrase, invalid calculator expression, form validation error. |
 
 ---
@@ -293,8 +293,9 @@ centre and the pill and FAB share the available width:
   - During a dock drag, passing over the add button clears the slot highlight and
     enlarges the button; releasing over it runs its action.
   - Tapping plays `Feel.Tap` and opens `EntryEditScreen` defaulting to `EXPENSE`
-    (D-041). Holding without moving opens the quick-add sheet; holding and
-    swiping up opens the quick-add fan (7.5, ADR-0046).
+    (D-041). Holding still shows the swipe-up hint and arms the drag; releasing
+    without moving keeps the tap action. Holding and swiping up opens the
+    quick-add fan (7.5, ADR-0046, ADR-0050).
 - **Interactive Drag-to-Select:** long-pressing or dragging horizontally across the
   slots enters pill-drag mode (`Feel.Press`); the active highlight follows the
   finger (`LiquidStretch`), fires `Feel.Tick` when the hovered slot changes, and
@@ -329,9 +330,10 @@ centre and the pill and FAB share the available width:
   - **Dual interaction:** tap toggles/selects; hold-and-slide enters drag-picker
     mode with root-coordinate hit-testing of the measured item bands, magnetic
     hover (`1.06f`), `Feel.TickSoft` on hover and `Feel.Tap` on release. A plain
-    long-press opens the menu without moving, and one gesture spans the pill and
-    the FAB so the finger can travel from a slot to an item and back. Touching
-    the pill, changing route or opening the calculator closes the menu.
+    long-press peeks the menu and a release without a choice closes it again
+    (ADR-0050). One gesture spans the pill and the FAB so the finger can travel
+    from a slot to an item and back. Touching the pill, changing route or
+    opening the calculator closes the menu.
 
 ### 7.3 Auto-hide on scroll
 
@@ -377,23 +379,29 @@ transition never fights the floating chrome.
 
 Holding the centre `+` and swiping up opens a radial chooser for the transaction
 type, so a refund, a transfer or a split is one release away instead of two taps
-(ADR-0046).
+(ADR-0046, ADR-0050).
 
-- **Gesture.** One continuous gesture handles tap, long-press and the fan:
+- **Gesture.** One continuous gesture drives the dock, resolved by the pure
+  `DockGestureMachine`:
   - A tap keeps its current action (open an expense, save a ready form, or open
     the calculator from the form).
   - A hold that stays still for the long-press timeout shows a small hint pill
-    above the button (`Feel.Press`); releasing without moving opens the existing
-    quick-add sheet.
-  - An upward drag — either a fast flick straight from the touch-down or a drag
-    after the hint appears — opens the fan (`Feel.Rise`, `Feel.Cascade`).
+    above the button (`Feel.Press`), and releasing without moving keeps the tap
+    action.
+  - An upward pull opens the fan: `18 dp` from the plus when the pull is
+    vertical-dominant (`|dy| > |dx|`), or `36 dp` when it is not. The second
+    threshold keeps the outer slices of the half-ring reachable; a horizontal
+    tab swipe with a small upward drift stays below it and never opens the fan.
+  - Pulling the finger back down out of the ring closes the fan and hands the
+    gesture back: over the plus it keeps the tap action, over a slot that slot is
+    chosen on release.
 - **Shape.** A half-ring of equal sectors above the button, spanning `180°`
-  between an inner dead zone (the button and its immediate ring) and a `132 dp`
-  outer radius. Sectors are ordered left to right; the outer arc and the
-  dividers use `outlineVariant`, and each sector fill blends its type accent with
-  the surface so the ring stays readable over any content instead of showing the
-  form through it. The dock covers the ring's bottom edge, so the diameter line
-  never cuts across the pill.
+  between an inner dead zone (the button and its immediate ring) and a
+  `176 dp` outer radius, capped by the free space above the dock. Sectors are
+  ordered left to right; the outer arc and the dividers use `outlineVariant`,
+  and each sector fill blends its type accent with the surface so the ring stays
+  readable over any content instead of showing the form through it. The dock
+  covers the ring's bottom edge, so the diameter line never cuts across the pill.
 - **Scrim.** The fan is drawn in one full-screen layer above the content and
   below the dock, with a modal scrim that stops at the dock's top edge, so the
   form behind calms down while the dock and the plus stay bright and tappable.
@@ -401,10 +409,14 @@ type, so a refund, a transfer or a split is one release away instead of two taps
   the same layer as the sectors at the bisector at mid-radius and kept
   horizontal. Labels never rotate with the wedge.
 - **Selection.** The sector under the finger lifts (magnetic hover), and moving
-  between sectors fires `Feel.TickSoft`. Releasing on a sector fires
-  `Feel.Confirm` and opens `EntryEditScreen` pre-selected to that type. Releasing
-  in the inner dead zone opens an Expense; releasing outside the ring fires
-  `Feel.Fall` and cancels.
+  between sectors fires `Feel.TickSoft`. Opening the fan plays the rising
+  `cascade` of the sector count. Releasing on a sector fires `Feel.Confirm` and
+  opens `EntryEditScreen` pre-selected to that type. Releasing in the inner dead
+  zone opens an Expense; releasing outside the ring fires `Feel.Fall` and
+  cancels.
+- **Accessibility.** The `+` exposes one custom action per configured sector
+  ("Add: Expense", "Add: Transfer", and so on), so every type stays reachable
+  with TalkBack without the gesture.
 - **Configuration.** **Settings ▸ Navigation ▸ Quick-add fan** lists two to five
   active sectors with drag handles and add/remove actions from the five types;
   the default is Transfer, Expense, Income, Refund. The order and the set live in
