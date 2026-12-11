@@ -1,4 +1,10 @@
 package io.github.flassuu.talex.feature.overview
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import io.github.flassuu.talex.data.preferences.CategoryColorPreferences
 import io.github.flassuu.talex.core.appearance.SeedColor
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
@@ -166,10 +172,11 @@ class OverviewViewModel @Inject constructor(
     budgetRepository: BudgetRepository,
     goalRepository: GoalRepository,
     recurringRepository: RecurringRepository,
+    private val colorPreferences: CategoryColorPreferences,
     private val overviewPreferences: OverviewPreferences,
 ) : ViewModel() {
 
-    data class CategoryTotal(val category: Category, val amount: Money)
+    data class CategoryTotal(val category: Category, val amount: Money, val color: Long = 0L)
 
     data class BudgetSummary(
         val name: String,
@@ -224,9 +231,16 @@ class OverviewViewModel @Inject constructor(
         val cashFlowMonths: List<Pair<Long, Long>> = emptyList(),
     )
 
+    private val selectedMonth = MutableStateFlow(YearMonth.now())
+
+    /** The month whose flows and expense breakdown the dashboard shows. */
+    val month: StateFlow<YearMonth> = selectedMonth.asStateFlow()
+
     private data class Extras(
         val base: CurrencyCode?,
         val rates: Map<Pair<String, String>, String>,
+        val month: YearMonth,
+        val colors: Map<String, Long>,
     )
 
     private val accountData = combine(
@@ -237,8 +251,10 @@ class OverviewViewModel @Inject constructor(
     private val extras = combine(
         settingsRepository.observeBaseCurrency(),
         rateRepository.observeLatest(),
-    ) { base, rates ->
-        Extras(base, rates)
+        colorPreferences.colors,
+        selectedMonth,
+    ) { base, rates, colors, month ->
+        Extras(base, rates, month, colors)
     }
 
     private data class Planning(
@@ -279,7 +295,17 @@ class OverviewViewModel @Inject constructor(
             recurring = plan.recurring,
             ratePoints = plan.ratePoints,
             insightSettings = plan.settings,
-        )
+            month = extra.month,
+        ).let { result ->
+            val resolved = categories.associate { category ->
+                category.id to (extra.colors[category.id] ?: colorPreferences.defaultFor(category.id))
+            }
+            result.copy(
+                topCategories = result.topCategories.map {
+                    it.copy(color = resolved[it.category.id] ?: 0L)
+                },
+            )
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
     /** The persisted block order and visibility (Phase 9.1, ADR-0043). */
@@ -295,6 +321,11 @@ class OverviewViewModel @Inject constructor(
         overviewPreferences.moveBy(block, delta)
 
     fun resetLayout() = overviewPreferences.reset()
+
+    fun setMonth(value: YearMonth) {
+        if (value > YearMonth.now()) return
+        selectedMonth.value = value
+    }
 
     companion object {
         const val TREND_DAYS = 30
@@ -312,8 +343,10 @@ class OverviewViewModel @Inject constructor(
     recurring: List<RecurringRule> = emptyList(),
     ratePoints: List<Rate> = emptyList(),
     insightSettings: InsightSettings = InsightSettings(),
+    month: YearMonth = YearMonth.from(today),
 ): OverviewViewModel.UiState {
-    val monthStart = today.withDayOfMonth(1)
+    val monthStart = month.atDay(1)
+    val monthEnd = minOf(month.atEndOfMonth(), today)
 
     fun convert(money: Money): Long = convertMinor(money.amountMinor, money.currency, base, rates)
 
@@ -327,7 +360,7 @@ class OverviewViewModel @Inject constructor(
         .sumOf { convert(it.balance) }
     val netWorth = accounts.sumOf { convert(it.balance) }
 
-    val monthEntries = entries.filter { !it.date.isBefore(monthStart) && !it.date.isAfter(today) }
+    val monthEntries = entries.filter { !it.date.isBefore(monthStart) && !it.date.isAfter(monthEnd) }
     val categoryById = categories.associateBy { it.id }
     // Refunds reduce the original expense instead of counting as income (Q-042).
     val refunds = refundsByOriginal(entries)
@@ -433,7 +466,6 @@ class OverviewViewModel @Inject constructor(
 
     // Optional planning blocks (Phase 9.1). They read the same ledger and never
     // invent money math; the budget statuses reuse the Budgets screen function.
-    val month = YearMonth.from(today)
     val investmentAccounts = accounts.filter { it.type == AccountType.INVESTMENT }
     val investments = Money(investmentAccounts.sumOf { convert(it.balance) }, base)
     val assetAccounts = accounts.filter { it.type.isValuationBased }
@@ -497,9 +529,9 @@ class OverviewViewModel @Inject constructor(
         recurring = recurring,
     )
     val monthlyFlow = (5 downTo 0).map { monthsAgo ->
-        val month = YearMonth.from(today).minusMonths(monthsAgo.toLong())
-        val start = month.atDay(1)
-        val end = month.atEndOfMonth()
+        val flowMonth = month.minusMonths(monthsAgo.toLong())
+        val start = flowMonth.atDay(1)
+        val end = flowMonth.atEndOfMonth()
         var inc = 0L
         var exp = 0L
         entries.forEach { entry ->
@@ -567,6 +599,7 @@ fun OverviewScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val layout by viewModel.layout.collectAsStateWithLifecycle()
+    val selectedMonth by viewModel.month.collectAsStateWithLifecycle()
     val amountsHidden by privacy.hidden.collectAsStateWithLifecycle()
     val haptics = LocalTalexHaptics.current
 
@@ -598,9 +631,16 @@ fun OverviewScreen(
         },
     ) { padding ->
         val visible = layout.visible
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+        OverviewMonthStepper(
+            month = selectedMonth,
+            canGoNext = selectedMonth < YearMonth.now(),
+            onPrevious = { viewModel.setMonth(selectedMonth.minusMonths(1)) },
+            onNext = { viewModel.setMonth(selectedMonth.plusMonths(1)) },
+        )
         if (visible.isEmpty()) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
+                modifier = Modifier.fillMaxWidth().weight(1f).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -616,7 +656,7 @@ fun OverviewScreen(
             }
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
+                modifier = Modifier.fillMaxWidth().weight(1f),
                 contentPadding = dockContentPadding(),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -629,8 +669,44 @@ fun OverviewScreen(
                 }
             }
         }
+        }
     }
 
+}
+
+@Composable
+private fun OverviewMonthStepper(
+    month: YearMonth,
+    canGoNext: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+) {
+    val formatter = remember { DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault()) }
+    val label = month.format(formatter)
+        .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onPrevious) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                contentDescription = stringResource(R.string.period_previous),
+            )
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = onNext, enabled = canGoNext) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = stringResource(R.string.period_next),
+            )
+        }
+    }
 }
 
 /** One Overview block, kept independent so the order and visibility are pure UI. */
@@ -1506,15 +1582,20 @@ private fun SpendingDonut(
     monthExpenses: Money,
     modifier: Modifier = Modifier,
 ) {
-    val palette = remember { SeedColor.entries.map { Color(it.argb) } }
+    val fallback = remember { SeedColor.entries.map { Color(it.argb) } }
     val total = monthExpenses.amountMinor.coerceAtLeast(0L)
     val other = stringResource(R.string.overview_donut_other)
-    val slices = remember(categories, total, other) {
-        val items = categories.map { it.category.name to it.amount.amountMinor }
-        val shown = items.sumOf { it.second }
-        val rest = total - shown
-        if (rest > 0L) items + (other to rest) else items
-    }
+    // The category's own colour, the same one the list and analytics use.
+    val slices = categories.mapIndexed { index, item ->
+        Triple(
+            item.category.name,
+            item.amount.amountMinor,
+            if (item.color != 0L) Color(item.color) else fallback[index % fallback.size],
+        )
+    }.toMutableList()
+    val shown = slices.sumOf { it.second }
+    val rest = total - shown
+    if (rest > 0L) slices += Triple(other, rest, MaterialTheme.colorScheme.outline)
     OverviewCard(modifier = modifier) {
         Text(
             text = stringResource(R.string.overview_block_donut),
@@ -1539,11 +1620,11 @@ private fun SpendingDonut(
                         val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
                         var start = -90f
                         val gap = if (slices.size > 1) 1.5f else 0f
-                        slices.forEachIndexed { index, (_, amount) ->
+                        slices.forEachIndexed { index, (_, amount, color) ->
                             val share = amount.toFloat() / total.toFloat()
                             val sweep = (share * 360f - gap).coerceAtLeast(0.5f)
                             drawArc(
-                                color = palette[index % palette.size],
+                                color = color,
                                 startAngle = start + gap / 2f,
                                 sweepAngle = sweep,
                                 useCenter = false,
@@ -1572,13 +1653,13 @@ private fun SpendingDonut(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    slices.take(5).forEachIndexed { index, (name, amount) ->
+                    slices.take(5).forEach { (name, amount, color) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 modifier = Modifier
                                     .size(10.dp)
                                     .clip(CircleShape)
-                                    .background(palette[index % palette.size]),
+                                    .background(color),
                             )
                             Text(
                                 text = name,
