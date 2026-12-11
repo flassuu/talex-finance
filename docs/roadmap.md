@@ -1129,7 +1129,7 @@ the current Overview hierarchy.
 
 ### 9.2 Screen transitions and predictive back
 
-**Status:** implemented (2026-12-10, refined in 0.9.2). Top-level switches use
+**Status:** implemented (2026-12-11). Top-level switches use
 the Material fade-through and hierarchy pushes use the platform
 fade-while-sliding pattern with M3 duration easing (ADR-0048, supersedes the
 spring mechanics of ADR-0044); reduced motion keeps short fades.

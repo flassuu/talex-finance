@@ -6,59 +6,33 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
-## [0.9.2] - 2026-12-11
-
-### Changed
-
-- The quick-add fan is one opaque, tinted half-ring on a modal scrim that stops at the dock: the form behind no longer shows through, the labels and icons are drawn in the same layer as the sectors, and the ring is positioned from the measured plus centre instead of layout arithmetic.
-- Sector fills blend each type accent with the surface, the hover highlight and reveal use short decelerating tweens, and the fan opens at 132 dp so it stays thumb-reachable.
-
-### Fixed
-
-- Screen transitions no longer use springs that overshoot: top-level destinations use a clean fade-through (exit 120 ms, enter 200 ms after a 60 ms delay) and hierarchy pushes use the platform fade-while-sliding pattern (300 ms emphasized decelerate). Reduced motion keeps only subtle fades.
-
-## [0.9.1] - 2026-12-10
-
-### Fixed
-
-- Holding the plus button opens the quick-add sheet again: the gesture no longer arms the long press with a coroutine timeout inside the pointer scope, which cancelled the handler before the release branch could run.
-- The quick-add fan and its hint are rendered by the dock above the pill from the measured plus centre, so the ring is no longer constrained by the button's 48 dp bounds and cannot be clipped.
-- A cancelled gesture (a system back or a window change mid-press) can no longer leave the fan or the hint stuck open.
-
-## [0.9.0] - 2026-12-10
+## [0.9.0] - 2026-12-11
 
 ### Added
 
 - German translation: every string and plural is localized, and the language picker lists German next to English and Ukrainian.
 - Full-fidelity CSV datasets: accounts, categories, transactions, budgets, goals and goal contributions each export and import from the Backup and restore screen, with idempotent upserts by id, atomic writes and an import report listing skipped rows (ADR-0047, supersedes ADR-0027).
 - Overview blocks for investments, budgets, goals, assets and liabilities, subscriptions and a compact insights summary; they ship hidden so the default dashboard keeps its five-block hierarchy.
-- Quick-add fan: hold the plus button and swipe up to open a half-ring of transaction types, then release on a sector to open that form directly. Two to five sectors (Transfer, Expense, Income, Refund by default) are ordered by drag in Settings, Navigation, Quick-add fan; a plain long-press still opens the quick-add sheet and a dead-zone release opens an Expense.
+- Quick-add fan: hold the plus button and swipe up to open a half-ring of transaction types, then release on a sector to open that form directly. Two to five sectors (Transfer, Expense, Income, Refund by default) are ordered by drag in Settings, Navigation, Quick-add fan.
 - Assignable category icons from a curated set, stored in the new nullable `categories.icon` column (schema v6); the transaction list and category rows render the chosen glyph.
 - Customizable Overview: a pencil action opens a sheet where the blocks are reordered by drag, shown or hidden with a switch and reset to the shipped order; the layout lives in plaintext preferences.
-- Screen transitions with a short shared-axis slide and cross-fade, disabled under reduced motion, and predictive back on Android 13+ through the on-back-invoked callback.
+- Screen transitions with predictive back on Android 13+: top-level destinations fade through, hierarchy pushes fade while sliding, and reduced motion keeps only short fades.
 - A shared sort control on transactions, accounts, categories, goals, budgets and recurring rules, remembered per screen.
 - Delete all data in Settings, Security and Privacy: a danger zone that requires three explicit switches and wipes the database, its metadata and the in-memory key before returning to setup.
 - The demo profile now has a second currency (a USD travel card), a cross-currency transfer and three active subscriptions.
 
 ### Changed
 
+- The quick-add fan is one opaque, tinted half-ring on a modal scrim that stops at the dock; labels and icons are drawn in the same layer as the sectors and the ring is positioned from the measured plus centre.
 - The entry route accepts `SPLIT` and `REFUND`, so the fan can open either form directly.
-- The remaining Ukrainian strings for appearance, navigation and the new Phase 9 keys are filled in, so both translations are complete.
 - The Backup and restore screen groups the CSV actions into one dataset list with export and import per row.
-### Added
-
-- Quick-add fan: hold the plus button and swipe up to open a half-ring of transaction types, then release on a sector to open that form directly. Two to five sectors (Transfer, Expense, Income, Refund by default) are ordered by drag in Settings, Navigation, Quick-add fan; a plain long-press still opens the quick-add sheet and a dead-zone release opens an Expense.
-- Assignable category icons from a curated set, stored in the new nullable `categories.icon` column (schema v6); the transaction list and category rows render the chosen glyph.
-- Customizable Overview: a pencil action opens a sheet where the five blocks are reordered by drag, shown or hidden with a switch and reset to the shipped order; the layout lives in plaintext preferences.
-- Screen transitions with a short shared-axis slide and cross-fade, disabled under reduced motion, and predictive back on Android 13+ through the on-back-invoked callback.
-- A shared sort control on transactions, accounts, categories, goals, budgets and recurring rules, remembered per screen.
-- Delete all data in Settings, Security and Privacy: a danger zone that requires three explicit switches and wipes the database, its metadata and the in-memory key before returning to setup.
-- The demo profile now has a second currency (a USD travel card), a cross-currency transfer and three active subscriptions.
-
-### Changed
-
-- The entry route accepts `SPLIT` and `REFUND`, so the fan can open either form directly.
+- The remaining Ukrainian strings for appearance, navigation and the new Phase 9 keys are filled in, so both translations are complete.
 - The demo profile's history spans four months with budgets, two goals, an apartment valuation history and recurring subscriptions.
+
+### Fixed
+
+- Holding the plus button opens the quick-add sheet again: the gesture no longer arms the long press with a coroutine timeout inside the pointer scope.
+- A cancelled gesture, a system back or a window change can no longer leave the fan or its hint stuck open.
 
 ## [0.8.3] - 2026-12-08
 
