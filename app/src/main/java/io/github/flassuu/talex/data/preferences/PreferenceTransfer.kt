@@ -19,8 +19,11 @@ class PreferenceTransfer @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
 
-    fun exportCsv(): String {
-        val rows = mutableListOf(listOf("scope", "key", "type", "value"))
+    fun exportCsv(): String = Csv.encode(buildList { add(HEADERS); addAll(exportRows()) })
+
+    /** The preference rows without the header, for the merged export (ADR-0052). */
+    fun exportRows(): List<List<String>> {
+        val rows = mutableListOf<List<String>>()
         ALLOWED.forEach { scope ->
             context.getSharedPreferences(scope, Context.MODE_PRIVATE).all.forEach { (key, value) ->
                 when (value) {
@@ -38,7 +41,7 @@ class PreferenceTransfer @Inject constructor(
                 }
             }
         }
-        return Csv.encode(rows)
+        return rows
     }
 
     fun importCsv(text: String): Outcome<Unit> {
@@ -94,6 +97,8 @@ class PreferenceTransfer @Inject constructor(
     }
 
     companion object {
+        val HEADERS = listOf("scope", "key", "type", "value")
+
         /** Only UI chrome; security, session and demo state are never exported. */
         val ALLOWED = listOf(
             "talex.appearance",

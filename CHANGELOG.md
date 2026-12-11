@@ -6,12 +6,18 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A slide-to-confirm danger zone: three rows the user drags, an arrow that becomes a check, and a `Delete all data` button that unlocks only when all three are complete (ADR-0053).
+
 ### Changed
 
-- The dock's tap, hold, slot, fan and speed-dial decisions move into one pure `DockGestureMachine` (ADR-0050); the composer layer only resolves geometry and applies its effects.
+- Backup and restore is rebuilt as tonal cards: a lock badge and two wide actions for the snapshot, dataset icons and tonal action buttons for the CSV list, and an error-tinted danger card.
+- The CSV list merges Settings and Preferences into one `Settings and preferences` item and one `scope,key,type,value` file (ADR-0052).
 
 ### Fixed
 
+- The dock's tap, hold, slot, fan and speed-dial decisions move into one pure `DockGestureMachine` (ADR-0050); the composer layer only resolves geometry and applies its effects.
 - A horizontal tab swipe that stays inside the dock row no longer opens the quick-add fan: the finger has to leave the row upward, and dropping it back into the row closes the fan and selects the slot under it.
 - Releasing a fan slice plays `Confirm`, the inner dead zone keeps the tap default and releasing outside the ring cancels with `Fall`; opening the fan plays the rising cascade.
 - Pulling the finger back down out of the fan resumes the slot swipe with the highlight following the finger instead of doing nothing.

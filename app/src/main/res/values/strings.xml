@@ -472,6 +472,9 @@
     <string name="language_ukrainian">Ukrainian</string>
     <string name="settings_backup_title">Backup and restore</string>
     <string name="settings_backup_hint">Encrypted backup and CSV</string>
+    <string name="settings_backup_subtitle">Your data leaves the device only when you choose</string>
+    <string name="settings_backup_card_title">Encrypted backup</string>
+    <string name="settings_backup_card_hint">Every account, entry, budget, goal and asset in one encrypted file.</string>
     <string name="settings_export_backup">Export encrypted backup</string>
     <string name="settings_restore_backup">Restore from backup</string>
     <string name="settings_csv_title">CSV export and import</string>
@@ -627,10 +630,11 @@
     <string name="settings_allow_screenshots_hint">Let the system capture the screen. Off keeps the app private.</string>
     <string name="settings_wipe_title">Danger zone</string>
     <string name="settings_wipe_hint">Erase every account, transaction, budget, goal and asset on this device. Without a backup there is no way back.</string>
-    <string name="settings_wipe_step_understood">I understand that all Talex data on this device will be erased</string>
-    <string name="settings_wipe_step_backup">I have a backup, or I accept losing my data</string>
+    <string name="settings_wipe_step_understood">I understand all Talex data will be erased</string>
+    <string name="settings_wipe_step_backup">I have a backup or accept the loss</string>
     <string name="settings_wipe_step_irreversible">I know this cannot be undone</string>
     <string name="settings_wipe_action">Delete all data</string>
+    <string name="slide_to_confirm_action">Confirm</string>
     <string name="settings_passphrase_changed">Passphrase changed. Unlock with the new one.</string>
     <string name="passphrase_current_label">Current passphrase</string>
     <string name="passphrase_new_label">New passphrase</string>
@@ -866,6 +870,8 @@
     <string name="settings_csv_settings_hint">Base currency and insight thresholds</string>
     <string name="settings_csv_preferences">Preferences</string>
     <string name="settings_csv_preferences_hint">Appearance, navigation, fan, sorting and language</string>
+    <string name="settings_csv_app_settings">Settings and preferences</string>
+    <string name="settings_csv_app_settings_hint">Database settings, appearance, navigation, fan, sorting and language</string>
     <string name="settings_preferences_imported">Preferences imported. Restart Talex to apply them.</string>
     <string name="filter_time">Time</string>
     <string name="filter_type">Type</string>

@@ -481,6 +481,9 @@
     <string name="language_ukrainian">Українська</string>
     <string name="settings_backup_title">Резервне копіювання</string>
     <string name="settings_backup_hint">Шифрована копія та CSV</string>
+    <string name="settings_backup_subtitle">Дані залишають пристрій лише з вашого вибору</string>
+    <string name="settings_backup_card_title">Шифрована резервна копія</string>
+    <string name="settings_backup_card_hint">Усі рахунки, операції, бюджети, цілі та активи в одному шифрованому файлі.</string>
     <string name="settings_export_backup">Експортувати зашифровану копію</string>
     <string name="settings_restore_backup">Відновити з копії</string>
     <string name="settings_csv_title">Експорт та імпорт CSV</string>
@@ -740,10 +743,11 @@
     <string name="settings_security_group_hint">Пароль, біометрія та блокування</string>
     <string name="settings_wipe_title">Небезпечна зона</string>
     <string name="settings_wipe_hint">Стирає всі рахунки, операції, бюджети, цілі та активи на цьому пристрої. Без резервної копії шляху назад немає.</string>
-    <string name="settings_wipe_step_understood">Я розумію, що всі дані Talex на цьому пристрої буде стерто</string>
-    <string name="settings_wipe_step_backup">У мене є резервна копія, або я приймаю втрату даних</string>
+    <string name="settings_wipe_step_understood">Я розумію, що всі дані Talex буде стерто</string>
+    <string name="settings_wipe_step_backup">У мене є копія або я приймаю втрату</string>
     <string name="settings_wipe_step_irreversible">Я знаю, що це неможливо скасувати</string>
     <string name="settings_wipe_action">Видалити всі дані</string>
+    <string name="slide_to_confirm_action">Підтвердити</string>
     <string name="overview_edit_layout">Змінити вигляд</string>
     <string name="overview_layout_title">Вигляд огляду</string>
     <string name="overview_layout_empty">Усі блоки приховано. Виберіть, що показувати.</string>
@@ -884,6 +888,8 @@
     <string name="settings_csv_settings_hint">Базова валюта та пороги інсайтів</string>
     <string name="settings_csv_preferences">Параметри</string>
     <string name="settings_csv_preferences_hint">Вигляд, навігація, веер, сортування та мова</string>
+    <string name="settings_csv_app_settings">Налаштування та параметри</string>
+    <string name="settings_csv_app_settings_hint">Налаштування бази, вигляд, навігація, веер, сортування та мова</string>
     <string name="settings_preferences_imported">Параметри імпортовано. Перезапустіть Talex, щоб застосувати.</string>
     <string name="filter_time">Час</string>
     <string name="filter_type">Тип</string>

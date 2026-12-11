@@ -8,8 +8,11 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.core.csv.AppSettingsCsv
+import io.github.flassuu.talex.core.csv.Csv
 import io.github.flassuu.talex.core.csv.CsvParseException
 import io.github.flassuu.talex.core.csv.CsvDataset
+import io.github.flassuu.talex.core.csv.SettingCsvCodec
 import io.github.flassuu.talex.core.csv.TransactionCsvCodec
 import io.github.flassuu.talex.core.locale.AppLanguage
 import io.github.flassuu.talex.core.locale.LanguagePreferences
@@ -102,10 +105,11 @@ class SettingsViewModel @Inject constructor(
     ) {
         val armed: Boolean get() = understood && backedUp && irreversible
 
-        fun toggled(step: WipeStep): WipeState = when (step) {
-            WipeStep.UNDERSTOOD -> copy(understood = !understood)
-            WipeStep.BACKED_UP -> copy(backedUp = !backedUp)
-            WipeStep.IRREVERSIBLE -> copy(irreversible = !irreversible)
+        /** The slide-to-confirm rows are one-way: a completed step stays done. */
+        fun confirmed(step: WipeStep): WipeState = when (step) {
+            WipeStep.UNDERSTOOD -> copy(understood = true)
+            WipeStep.BACKED_UP -> copy(backedUp = true)
+            WipeStep.IRREVERSIBLE -> copy(irreversible = true)
         }
     }
 
@@ -312,7 +316,8 @@ class SettingsViewModel @Inject constructor(
     fun requestDeleteDemo() = local.update { it.copy(showDeleteDemoDialog = true) }
 
     /** Toggles one of the three wipe confirmations (ADR-0045). */
-    fun toggleWipeStep(step: WipeStep) = local.update { it.copy(wipe = it.wipe.toggled(step)) }
+    fun confirmWipeStep(step: WipeStep) =
+        local.update { it.copy(wipe = it.wipe.confirmed(step)) }
 
     /**
      * Wipes the whole profile once all three confirmations are on. The session
@@ -447,15 +452,24 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun exportPreferences(uri: Uri) = runBusy {
-        if (write(uri, preferenceTransfer.exportCsv())) {
+    /**
+     * Exports the database settings and the plaintext preferences as one file
+     * (ADR-0052), so the list has a single "Settings and preferences" item.
+     */
+    fun exportAppSettings(uri: Uri) = runBusy {
+        val settings = runCatching {
+            SettingCsvCodec.decode(dataTransfer.exportDataset(CsvDataset.SETTINGS))
+        }.getOrDefault(emptyList()).map { it.key to it.value }
+        val text = AppSettingsCsv.encode(settings, preferenceTransfer.exportRows())
+        if (write(uri, text)) {
             postSuccess(R.string.settings_csv_exported)
         } else {
             postError(AppError.UNKNOWN)
         }
     }
 
-    fun importPreferences(uri: Uri) {
+    /** Imports the merged settings file: preferences first, then the database settings. */
+    fun importAppSettings(uri: Uri) {
         viewModelScope.launch {
             local.update { it.copy(busy = true) }
             val text = withContext(Dispatchers.IO) {
@@ -463,12 +477,53 @@ class SettingsViewModel @Inject constructor(
                     context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                 }.getOrNull()
             }
-            val result = text?.let { preferenceTransfer.importCsv(it) }
-            local.update { it.copy(busy = false) }
-            when (result) {
-                is Outcome.Success -> postSuccess(R.string.settings_preferences_imported)
-                is Outcome.Failure -> postError(result.error)
-                null -> postError(AppError.UNKNOWN)
+            if (text == null) {
+                local.update { it.copy(busy = false) }
+                postError(AppError.UNKNOWN)
+                return@launch
+            }
+            val decoded = runCatching { AppSettingsCsv.decode(text) }.getOrNull()
+            if (decoded == null) {
+                local.update { it.copy(busy = false) }
+                postError(AppError.IMPORT_INVALID_ROW)
+                return@launch
+            }
+            if (decoded.settings.isEmpty() && decoded.preferenceRows.isEmpty()) {
+                local.update { it.copy(busy = false) }
+                postError(AppError.IMPORT_EMPTY)
+                return@launch
+            }
+            if (decoded.preferenceRows.isNotEmpty()) {
+                val preferenceText = Csv.encode(
+                    buildList {
+                        add(PreferenceTransfer.HEADERS)
+                        addAll(decoded.preferenceRows)
+                    },
+                )
+                when (val result = preferenceTransfer.importCsv(preferenceText)) {
+                    is Outcome.Success -> Unit
+                    is Outcome.Failure -> {
+                        local.update { it.copy(busy = false) }
+                        postError(result.error)
+                        return@launch
+                    }
+                }
+            }
+            if (decoded.settings.isEmpty()) {
+                local.update { it.copy(busy = false) }
+                postSuccess(R.string.settings_preferences_imported)
+                return@launch
+            }
+            val settingsText = SettingCsvCodec.encode(decoded.settings)
+            when (val result = dataTransfer.importDataset(CsvDataset.SETTINGS, settingsText)) {
+                is Outcome.Success -> local.update {
+                    it.copy(busy = false, importReport = result.value)
+                }
+
+                is Outcome.Failure -> {
+                    local.update { it.copy(busy = false) }
+                    postError(result.error)
+                }
             }
         }
     }

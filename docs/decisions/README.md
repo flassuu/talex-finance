@@ -126,6 +126,8 @@ These are established by the project brief and are binding until superseded.
 | [ADR-0049](0049-labels-and-icons.md) | Labels replace tags, and one shared icon set | Accepted |
 | [ADR-0050](0050-dock-gesture-machine.md) | One dock gesture state machine | Accepted; fan entry and exit superseded by ADR-0051 |
 | [ADR-0051](0051-fan-dock-boundary.md) | The fan boundary is the dock row's top edge | Accepted; supersedes the fan entry and exit rules of ADR-0050 |
+| [ADR-0052](0052-merged-settings-export.md) | One settings-and-preferences CSV export | Accepted |
+| [ADR-0053](0053-slide-to-confirm-wipe.md) | Slide-to-confirm wipe guard | Accepted; supersedes the guard mechanics of ADR-0045 |
 
 ## Open decisions
 

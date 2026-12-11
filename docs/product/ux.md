@@ -666,15 +666,20 @@ One polished `Backup & Portability` surface replaces scattered actions, in the
 same segmented style as the rest of Settings:
 
 - **Encrypted snapshot (`.talex`):** the complete-database backup and restore
-  (ADR-0028), presented first as the recommended option.
+  (ADR-0028), presented first as a tonal card with a lock badge and two wide
+  actions: the filled `Export backup` and the outlined `Restore backup`.
 - **CSV:** one dataset list with an export and an import action per row:
-  transactions, accounts, categories, budgets, goals and goal contributions
-  (ADR-0047). The transaction file keeps its interactive column mapping and
-  preview; the other datasets validate the whole file, upsert by id and show an
-  import report with skipped rows. A clear plaintext warning sits above the
-  list. No format migration is required before 1.0.0.
-- **Danger zone:** a `Delete all data` action behind three explicit confirmation
-  toggles; it never runs silently.
+  transactions, accounts, categories, budgets, goals, goal contributions, labels
+  and one merged settings file (ADR-0047, ADR-0052). Each row carries a leading
+  dataset icon and two tonal action buttons. The transaction file keeps its
+  interactive column mapping and preview; the other datasets validate the whole
+  file, upsert by id and show an import report with skipped rows. A clear
+  plaintext warning sits above the list.
+- **Danger zone:** an error-tinted card with a warning badge and three
+  slide-to-confirm rows. The round handle tracks the finger, the arrow crossfades
+  into a check when the row completes, a completed row stays completed, and
+  `Delete all data` unlocks only when all three rows are complete (ADR-0053).
+  The action never runs silently.
 
 ### 8.7 Feedback and undo
 

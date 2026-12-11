@@ -472,6 +472,9 @@
     <string name="language_ukrainian">Ukrainisch</string>
     <string name="settings_backup_title">Sicherung und Wiederherstellung</string>
     <string name="settings_backup_hint">Verschlüsselte Sicherung und CSV</string>
+    <string name="settings_backup_subtitle">Deine Daten verlassen das Gerät nur auf deinen Wunsch</string>
+    <string name="settings_backup_card_title">Verschlüsselte Sicherung</string>
+    <string name="settings_backup_card_hint">Jedes Konto, jede Buchung, jedes Budget, jedes Ziel und jeder Vermögenswert in einer verschlüsselten Datei.</string>
     <string name="settings_export_backup">Verschlüsselte Sicherung exportieren</string>
     <string name="settings_restore_backup">Aus Sicherung wiederherstellen</string>
     <string name="settings_csv_title">CSV-Export und -Import</string>
@@ -626,10 +629,11 @@
     <string name="settings_allow_screenshots_hint">Erlaube dem System, den Bildschirm aufzunehmen. Aus hält die App privat.</string>
     <string name="settings_wipe_title">Gefahrenbereich</string>
     <string name="settings_wipe_hint">Löscht jedes Konto, jede Buchung, jedes Budget, jedes Ziel und jeden Vermögenswert auf diesem Gerät. Ohne Sicherung gibt es keinen Weg zurück.</string>
-    <string name="settings_wipe_step_understood">Ich verstehe, dass alle Talex-Daten auf diesem Gerät gelöscht werden</string>
-    <string name="settings_wipe_step_backup">Ich habe eine Sicherung oder akzeptiere den Datenverlust</string>
-    <string name="settings_wipe_step_irreversible">Ich weiß, dass dies nicht rückgängig gemacht werden kann</string>
+    <string name="settings_wipe_step_understood">Ich verstehe, dass alle Talex-Daten gelöscht werden</string>
+    <string name="settings_wipe_step_backup">Ich habe eine Sicherung oder akzeptiere den Verlust</string>
+    <string name="settings_wipe_step_irreversible">Ich weiß, dass dies nicht rückgängig geht</string>
     <string name="settings_wipe_action">Alle Daten löschen</string>
+    <string name="slide_to_confirm_action">Bestätigen</string>
     <string name="settings_passphrase_changed">Passphrase geändert. Entsperre mit der neuen.</string>
     <string name="passphrase_current_label">Aktuelle Passphrase</string>
     <string name="passphrase_new_label">Neue Passphrase</string>
@@ -865,6 +869,8 @@
     <string name="settings_csv_settings_hint">Basiswährung und Schwellenwerte</string>
     <string name="settings_csv_preferences">Voreinstellungen</string>
     <string name="settings_csv_preferences_hint">Darstellung, Navigation, Fächer, Sortierung und Sprache</string>
+    <string name="settings_csv_app_settings">Einstellungen und Voreinstellungen</string>
+    <string name="settings_csv_app_settings_hint">Datenbank-Einstellungen, Darstellung, Navigation, Fächer, Sortierung und Sprache</string>
     <string name="settings_preferences_imported">Voreinstellungen importiert. Starte Talex neu, um sie anzuwenden.</string>
     <string name="filter_time">Zeitraum</string>
     <string name="filter_type">Typ</string>

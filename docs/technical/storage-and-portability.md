@@ -131,6 +131,9 @@ fallback and the recovery path.
 - Restore requires the passphrase of the backup; the current data is replaced
   only after that passphrase is proven to open the snapshot.
 - CSV is the plaintext export for interoperability and carries a clear warning.
+- The CSV set writes one file per dataset; the settings and the plaintext
+  preferences share one `app-settings` file with `scope,key,type,value`, where
+  the reserved `settings` scope is the encrypted database (ADR-0052).
 - Both operations are user-initiated and never run silently.
 
 ## Backups and reminders

@@ -1,6 +1,6 @@
 # ADR-0045 – Delete all data behind three confirmations
 
-- **Status:** Accepted
+- **Status:** Accepted; guard mechanics superseded by [ADR-0053](0053-slide-to-confirm-wipe.md)
 - **Date:** 2026-12-10
 - **Deciders:** project owner
 - **Related questions:** none open
