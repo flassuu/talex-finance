@@ -62,6 +62,9 @@ interface AccountDao {
     @Upsert
     suspend fun upsert(entity: AccountEntity)
 
+    @Query("UPDATE accounts SET icon = :icon, updated_at = :updatedAt WHERE id = :id")
+    suspend fun setIcon(id: String, icon: String?, updatedAt: Long)
+
     @Query("UPDATE accounts SET name = :name, type = :type, updated_at = :updatedAt WHERE id = :id")
     suspend fun updateNameAndType(id: String, name: String, type: String, updatedAt: Long)
 
@@ -216,6 +219,9 @@ interface LabelDao {
     @Query("SELECT * FROM labels ORDER BY name COLLATE NOCASE ASC")
     fun observeAll(): Flow<List<LabelEntity>>
 
+    @Query("SELECT * FROM labels")
+    suspend fun getAll(): List<LabelEntity>
+
     @Query("SELECT * FROM labels WHERE name_normalized = :normalized LIMIT 1")
     suspend fun findByNormalizedName(normalized: String): LabelEntity?
 
@@ -225,11 +231,17 @@ interface LabelDao {
     @Query("UPDATE labels SET name = :name, name_normalized = :normalized WHERE id = :id")
     suspend fun updateName(id: String, name: String, normalized: String)
 
+    @Query("UPDATE labels SET icon = :icon WHERE id = :id")
+    suspend fun setIcon(id: String, icon: String?)
+
     @Query("DELETE FROM labels WHERE id = :id")
     suspend fun deleteById(id: String)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(entity: LabelEntity)
+
+    @Upsert
+    suspend fun upsert(entity: LabelEntity)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertEntryLabel(entity: EntryLabelEntity)
@@ -389,6 +401,9 @@ interface SettingsDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun put(entity: SettingEntity)
+
+    @Query("SELECT * FROM settings")
+    suspend fun getAll(): List<SettingEntity>
 }
 
 @Dao

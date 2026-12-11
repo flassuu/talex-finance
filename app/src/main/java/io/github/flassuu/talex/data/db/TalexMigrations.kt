@@ -155,14 +155,28 @@ object TalexMigrations {
             db.execSQL("ALTER TABLE `accounts` ADD COLUMN `icon` TEXT")
             db.execSQL("ALTER TABLE `tags` RENAME TO `labels`")
             db.execSQL("ALTER TABLE `labels` ADD COLUMN `icon` TEXT")
-            db.execSQL("ALTER TABLE `entry_tags` RENAME TO `entry_labels`")
-            db.execSQL("ALTER TABLE `entry_labels` RENAME COLUMN `tag_id` TO `label_id`")
             db.execSQL("DROP INDEX IF EXISTS `index_tags_name_normalized`")
             db.execSQL(
                 "CREATE UNIQUE INDEX IF NOT EXISTS `index_labels_name_normalized` " +
                     "ON `labels` (`name_normalized`)",
             )
-            db.execSQL("DROP INDEX IF EXISTS `index_entry_tags_tag_id`")
+            // `ALTER TABLE ... RENAME COLUMN` needs SQLite 3.25 (API 30), while
+            // minSdk is 26, so the join table is rebuilt and copied instead.
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `entry_labels_new` (" +
+                    "`entry_id` TEXT NOT NULL, `label_id` TEXT NOT NULL, " +
+                    "PRIMARY KEY(`entry_id`, `label_id`), " +
+                    "FOREIGN KEY(`entry_id`) REFERENCES `entries`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE, " +
+                    "FOREIGN KEY(`label_id`) REFERENCES `labels`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE )",
+            )
+            db.execSQL(
+                "INSERT INTO `entry_labels_new` (`entry_id`, `label_id`) " +
+                    "SELECT `entry_id`, `tag_id` FROM `entry_tags`",
+            )
+            db.execSQL("DROP TABLE `entry_tags`")
+            db.execSQL("ALTER TABLE `entry_labels_new` RENAME TO `entry_labels`")
             db.execSQL(
                 "CREATE INDEX IF NOT EXISTS `index_entry_labels_label_id` " +
                     "ON `entry_labels` (`label_id`)",

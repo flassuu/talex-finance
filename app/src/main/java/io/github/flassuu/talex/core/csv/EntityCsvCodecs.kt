@@ -18,6 +18,9 @@ enum class CsvDataset(val fileStem: String) {
     BUDGETS("budgets"),
     GOALS("goals"),
     GOAL_CONTRIBUTIONS("goal_contributions"),
+    LABELS("labels"),
+    SETTINGS("settings"),
+    PREFERENCES("preferences"),
 }
 
 /**
@@ -431,3 +434,60 @@ private fun moneyText(minor: Long, currency: CurrencyCode): String =
         .movePointLeft(currency.fractionDigits)
         .setScale(currency.fractionDigits, RoundingMode.UNNECESSARY)
         .toPlainString()
+
+/** Labels CSV: the id keeps a re-import idempotent, the icon key is optional. */
+object LabelCsvCodec {
+
+    val HEADERS = listOf("id", "name", "icon")
+
+    data class Row(val line: Int, val id: String, val name: String, val icon: String)
+
+    data class Source(val id: String, val name: String, val icon: String)
+
+    fun encode(rows: List<Source>): String = Csv.encode(
+        buildList {
+            add(HEADERS)
+            rows.sortedBy { it.name.lowercase(Locale.ROOT) }.forEach { row ->
+                add(listOf(row.id, row.name, row.icon))
+            }
+        },
+    )
+
+    fun decode(text: String): List<Row> {
+        val table = Csv.decode(text)
+        val columns = columns(table.headers, HEADERS)
+        return table.rows.mapIndexed { index, row ->
+            val line = index + 2
+            fun value(field: String) = fieldValue(row, columns, field)
+            val id = value("id").ifEmpty { throw CsvParseException("Line $line: missing id") }
+            val name = value("name").ifEmpty { throw CsvParseException("Line $line: missing name") }
+            Row(line, id, name, value("icon"))
+        }
+    }
+}
+
+/** Settings CSV: a plain key/value pair per row (base currency, thresholds). */
+object SettingCsvCodec {
+
+    val HEADERS = listOf("key", "value")
+
+    data class Row(val line: Int, val key: String, val value: String)
+
+    fun encode(rows: List<Pair<String, String>>): String = Csv.encode(
+        buildList {
+            add(HEADERS)
+            rows.sortedBy { it.first }.forEach { (key, value) -> add(listOf(key, value)) }
+        },
+    )
+
+    fun decode(text: String): List<Row> {
+        val table = Csv.decode(text)
+        val columns = columns(table.headers, HEADERS)
+        return table.rows.mapIndexed { index, row ->
+            val line = index + 2
+            fun value(field: String) = fieldValue(row, columns, field)
+            val key = value("key").ifEmpty { throw CsvParseException("Line $line: missing key") }
+            Row(line, key, value("value"))
+        }
+    }
+}

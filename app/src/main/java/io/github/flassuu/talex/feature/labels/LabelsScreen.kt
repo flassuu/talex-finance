@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Label
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,7 +43,9 @@ import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.ui.component.TalexTextField
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.dockContentPadding
+import io.github.flassuu.talex.ui.component.TalexIconPicker
 import io.github.flassuu.talex.ui.component.errorMessage
+import io.github.flassuu.talex.ui.component.talexIconVector
 
 @Composable
 fun LabelsScreen(viewModel: LabelsViewModel = hiltViewModel()) {
@@ -94,6 +97,22 @@ fun LabelsScreen(viewModel: LabelsViewModel = hiltViewModel()) {
             ) {
                 items(state.labels, key = { it.id }) { label ->
                     ListItem(
+                        leadingContent = {
+                            val glyph = talexIconVector(label.icon)
+                            if (glyph != null) {
+                                Icon(
+                                    imageVector = glyph,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Outlined.Label,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        },
                         headlineContent = { Text(label.name) },
                         trailingContent = {
                             Row {
@@ -121,6 +140,7 @@ fun LabelsScreen(viewModel: LabelsViewModel = hiltViewModel()) {
         RenameLabelDialog(
             state = rename,
             onNameChange = viewModel::onNameChange,
+            onIconChange = viewModel::onRenameIconChange,
             onConfirm = viewModel::confirmRename,
             onDismiss = viewModel::cancelRename,
         )
@@ -130,6 +150,7 @@ fun LabelsScreen(viewModel: LabelsViewModel = hiltViewModel()) {
         CreateLabelDialog(
             state = create,
             onNameChange = viewModel::onCreateNameChange,
+            onIconChange = viewModel::onCreateIconChange,
             onConfirm = viewModel::confirmCreate,
             onDismiss = viewModel::cancelCreate,
         )
@@ -158,6 +179,7 @@ fun LabelsScreen(viewModel: LabelsViewModel = hiltViewModel()) {
 private fun CreateLabelDialog(
     state: LabelsViewModel.CreateState,
     onNameChange: (String) -> Unit,
+    onIconChange: (String?) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -173,6 +195,16 @@ private fun CreateLabelDialog(
                     singleLine = true,
                     isError = state.error != null,
                     modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    text = stringResource(R.string.category_icon_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TalexIconPicker(
+                    selected = state.icon,
+                    accent = MaterialTheme.colorScheme.primary,
+                    onSelect = onIconChange,
                 )
                 state.error?.let { error ->
                     Text(
@@ -198,6 +230,7 @@ private fun CreateLabelDialog(
 private fun RenameLabelDialog(
     state: LabelsViewModel.RenameState,
     onNameChange: (String) -> Unit,
+    onIconChange: (String?) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -213,6 +246,16 @@ private fun RenameLabelDialog(
                     singleLine = true,
                     isError = state.error != null,
                     modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    text = stringResource(R.string.category_icon_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TalexIconPicker(
+                    selected = state.icon,
+                    accent = MaterialTheme.colorScheme.primary,
+                    onSelect = onIconChange,
                 )
                 state.error?.let { error ->
                     Text(

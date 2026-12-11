@@ -93,6 +93,7 @@ import io.github.flassuu.talex.ui.component.amountSemantics
 import io.github.flassuu.talex.ui.component.capitalRoleLabel
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.entryCategoryColor
+import io.github.flassuu.talex.ui.component.TalexIconPicker
 import io.github.flassuu.talex.ui.component.errorMessage
 import io.github.flassuu.talex.ui.component.formatMoney
 import io.github.flassuu.talex.ui.component.riskTierLabel
@@ -129,6 +130,7 @@ class AccountDetailViewModel @Inject constructor(
         val role: CapitalRole? = null,
         val risk: RiskTier = RiskTier.LOW,
         val referenceCashFlow: String = "",
+        val icon: String? = null,
         val error: AppError? = null,
     )
 
@@ -209,6 +211,7 @@ class AccountDetailViewModel @Inject constructor(
                     role = account.role,
                     risk = account.risk,
                     referenceCashFlow = account.referenceCashFlow?.let(::moneyText) ?: "",
+                    icon = account.icon,
                 ),
                 message = null,
             )
@@ -231,6 +234,9 @@ class AccountDetailViewModel @Inject constructor(
 
     fun onReferenceCashFlowChange(value: String) =
         local.update { it.copy(form = it.form.copy(referenceCashFlow = value, error = null)) }
+
+    fun onIconChange(icon: String?) =
+        local.update { it.copy(form = it.form.copy(icon = icon)) }
 
     fun save() {
         if (local.value.saving) return
@@ -263,6 +269,7 @@ class AccountDetailViewModel @Inject constructor(
                     return@launch
                 }
             }
+            accountRepository.setIcon(accountId, form.icon)
             local.update {
                 it.copy(editing = false, saving = false, form = FormState(), message = null)
             }
@@ -504,6 +511,7 @@ fun AccountDetailScreen(
             onRoleChange = viewModel::onRoleChange,
             onRiskChange = viewModel::onRiskChange,
             onReferenceCashFlowChange = viewModel::onReferenceCashFlowChange,
+            onIconChange = viewModel::onIconChange,
             onConfirm = viewModel::save,
         )
     }
@@ -731,6 +739,7 @@ private fun EditAccountDialog(
     onRoleChange: (CapitalRole) -> Unit,
     onRiskChange: (RiskTier) -> Unit,
     onReferenceCashFlowChange: (String) -> Unit,
+    onIconChange: (String?) -> Unit,
     onConfirm: () -> Unit,
 ) {
     TalexDialog(
@@ -750,6 +759,15 @@ private fun EditAccountDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 AccountTypeSelector(selected = form.type, onSelect = onTypeChange)
+                Text(
+                    text = stringResource(R.string.category_icon_label),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                TalexIconPicker(
+                    selected = form.icon,
+                    accent = MaterialTheme.colorScheme.primary,
+                    onSelect = onIconChange,
+                )
                 if (form.type.isValuationBased) {
                     Text(
                         text = stringResource(R.string.capital_profile_title),

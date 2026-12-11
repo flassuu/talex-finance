@@ -135,7 +135,7 @@ and OpenType features across the M3 Expressive type scale:
 | **Row Title & Amount** | `titleMedium` / `bodyLarge` | `16sp/24sp` | Title: `SemiBold` (`600`); Amount: `SemiBold` (`600`) + `"tnum"` | Transaction rows, account rows, budget/goal titles, settings item titles |
 | **Supporting Text** | `bodyMedium` / `bodySmall` | `14sp/20sp` or `12sp/16sp` | `Regular` (`400`), color `onSurfaceVariant` | Subtitles, dates, category breadcrumbs, settings summaries |
 | **Active Pill & CTA** | `labelLarge` (Emphasized) | `14sp/20sp` | `Bold` (`700`), tracking `0.1sp` | Active bottom-dock label, primary buttons, segmented type selector |
-| **Badge & Caption** | `labelMedium` / `labelSmall` | `12sp/16sp` or `11sp/16sp` | `SemiBold` (`600`), `"tnum"` | Risk percentages (`80/20`), tag chips, chart axis labels |
+| **Badge & Caption** | `labelMedium` / `labelSmall` | `12sp/16sp` or `11sp/16sp` | `SemiBold` (`600`), `"tnum"` | Risk percentages (`80/20`), label chips, chart axis labels |
 
 **Rule:** every monetary value, percentage, exchange rate, date counter and chart
 label **must** enable `"tnum"` so digits align vertically in lists and never

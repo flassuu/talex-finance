@@ -5,8 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Sort
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -76,20 +77,36 @@ fun SortMenuButton(
                 contentDescription = stringResource(R.string.sort_action),
             )
         }
-        TalexMenu(expanded = open, onDismissRequest = { open = false }) {
-            state.options.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(option.labelRes)) },
-                    leadingIcon = if (state.key == option.key) {
-                        { Icon(Icons.Outlined.Check, contentDescription = null) }
-                    } else {
-                        null
-                    },
-                    onClick = {
-                        state.select(option.key)
-                        open = false
-                    },
-                )
+        if (open) {
+            TalexSheet(
+                onDismiss = { open = false },
+                title = stringResource(R.string.sort_action),
+            ) {
+                TalexSegmentedGroup {
+                    state.options.forEachIndexed { index, option ->
+                        SegmentedListItem(
+                            title = stringResource(option.labelRes),
+                            index = index,
+                            count = state.options.size,
+                            showChevron = false,
+                            trailingContent = if (state.key == option.key) {
+                                {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Check,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            onClick = {
+                                state.select(option.key)
+                                open = false
+                            },
+                        )
+                    }
+                }
             }
         }
     }

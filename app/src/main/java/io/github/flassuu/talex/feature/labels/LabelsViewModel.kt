@@ -28,12 +28,14 @@ class LabelsViewModel @Inject constructor(
     data class RenameState(
         val label: Label,
         val name: String,
+        val icon: String? = label.icon,
         val error: AppError? = null,
         val busy: Boolean = false,
     )
 
     data class CreateState(
         val name: String = "",
+        val icon: String? = null,
         val error: AppError? = null,
         val busy: Boolean = false,
     )
@@ -87,8 +89,11 @@ class LabelsViewModel @Inject constructor(
         viewModelScope.launch {
             local.update { it.copy(create = create.copy(busy = true, error = null)) }
             when (val result = labels.findOrCreate(create.name)) {
-                is Outcome.Success -> local.update {
-                    it.copy(create = null, message = UiMessage(res = R.string.label_created))
+                is Outcome.Success -> {
+                    if (create.icon != null) labels.setIcon(result.value.id, create.icon)
+                    local.update {
+                        it.copy(create = null, message = UiMessage(res = R.string.label_created))
+                    }
                 }
                 is Outcome.Failure -> local.update {
                     it.copy(create = create.copy(busy = false, error = result.error))
@@ -99,6 +104,14 @@ class LabelsViewModel @Inject constructor(
 
     fun onNameChange(value: String) = local.update { state ->
         state.copy(rename = state.rename?.copy(name = value, error = null))
+    }
+
+    fun onRenameIconChange(icon: String?) = local.update { state ->
+        state.copy(rename = state.rename?.copy(icon = icon))
+    }
+
+    fun onCreateIconChange(icon: String?) = local.update { state ->
+        state.copy(create = state.create?.copy(icon = icon))
     }
 
     fun cancelRename() = local.update { it.copy(rename = null) }
@@ -113,8 +126,11 @@ class LabelsViewModel @Inject constructor(
         viewModelScope.launch {
             local.update { it.copy(rename = rename.copy(busy = true, error = null)) }
             when (val result = labels.rename(rename.label.id, rename.name)) {
-                is Outcome.Success -> local.update {
-                    it.copy(rename = null, message = UiMessage(res = R.string.label_renamed))
+                is Outcome.Success -> {
+                    labels.setIcon(rename.label.id, rename.icon)
+                    local.update {
+                        it.copy(rename = null, message = UiMessage(res = R.string.label_renamed))
+                    }
                 }
                 is Outcome.Failure -> local.update {
                     it.copy(rename = rename.copy(busy = false, error = result.error))

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,8 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -26,6 +29,8 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.NorthEast
@@ -82,7 +87,10 @@ import io.github.flassuu.talex.data.preferences.CategoryColorPreferences
 import io.github.flassuu.talex.data.preferences.SortPreferences
 import io.github.flassuu.talex.ui.component.EmptyStateCard
 import io.github.flassuu.talex.ui.component.TalexDayHeader
+import io.github.flassuu.talex.ui.component.SegmentedListItem
 import io.github.flassuu.talex.ui.component.TalexScreen
+import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
+import io.github.flassuu.talex.ui.component.TalexSheet
 import io.github.flassuu.talex.ui.component.TalexTransactionRow
 import io.github.flassuu.talex.ui.component.entryCategoryColor
 import io.github.flassuu.talex.ui.component.transactionClick
@@ -121,6 +129,8 @@ enum class TransactionSort(val key: String) {
 
 private const val SORT_SCREEN = "transactions"
 
+enum class TransactionPeriod { ALL, THIS_MONTH, THIS_YEAR }
+
 @HiltViewModel
 class EntriesViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
@@ -137,6 +147,9 @@ class EntriesViewModel @Inject constructor(
             ?: TransactionSort.DATE_DESC,
     )
     private val query = MutableStateFlow("")
+    private val period = MutableStateFlow(TransactionPeriod.ALL)
+    private val typeFilter = MutableStateFlow<EntryType?>(null)
+    private val accountFilter = MutableStateFlow<String?>(null)
 
     data class UiState(
         val entries: List<Entry> = emptyList(),
@@ -146,19 +159,39 @@ class EntriesViewModel @Inject constructor(
         val filterCategory: Category? = null,
         val searchQuery: String = "",
         val colors: Map<String, Long> = emptyMap(),
+        val period: TransactionPeriod = TransactionPeriod.ALL,
+        val typeFilter: EntryType? = null,
+        val filterAccount: Account? = null,
+    )
+
+    private data class Controls(
+        val sort: TransactionSort,
+        val query: String,
+        val categoryId: String?,
+    )
+
+    private data class Filters(
+        val period: TransactionPeriod,
+        val type: EntryType?,
+        val accountId: String?,
     )
 
     private val controls = combine(sort, query, categoryFilter) { currentSort, currentQuery, filterId ->
-        Triple(currentSort, currentQuery, filterId)
+        Controls(currentSort, currentQuery, filterId)
+    }
+
+    private val filters = combine(period, typeFilter, accountFilter) { p, t, a ->
+        Filters(p, t, a)
     }
 
     val uiState: StateFlow<UiState> = combine(
         entryRepository.observeAllWithLines(),
         accountRepository.observeAccounts(),
         categoryRepository.observeCategories(),
-        combine(controls, colorPreferences.colors) { c, colors -> c to colors },
-    ) { entries, accounts, categories, (controls, overrides) ->
+        combine(controls, filters, colorPreferences.colors) { c, f, colors -> Triple(c, f, colors) },
+    ) { entries, accounts, categories, (controls, filters, overrides) ->
         val (currentSort, currentQuery, filterId) = controls
+        val (currentPeriod, currentType, currentAccount) = filters
         val accountsById = accounts.associateBy { it.id }
         val categoryById = categories.associateBy { it.id }
         val colors = categories.associate {
@@ -175,12 +208,33 @@ class EntriesViewModel @Inject constructor(
                     entry.lines.any { it.categoryId in filterIds }
             }
         }
+        val periodFiltered = when (currentPeriod) {
+            TransactionPeriod.ALL -> categoryFiltered
+            TransactionPeriod.THIS_MONTH -> {
+                val start = java.time.LocalDate.now().withDayOfMonth(1)
+                categoryFiltered.filter { !it.date.isBefore(start) }
+            }
+            TransactionPeriod.THIS_YEAR -> {
+                val start = java.time.LocalDate.now().withDayOfYear(1)
+                categoryFiltered.filter { !it.date.isBefore(start) }
+            }
+        }
+        val typeFiltered = if (currentType == null) {
+            periodFiltered
+        } else {
+            periodFiltered.filter { it.type == currentType }
+        }
+        val accountFiltered = if (currentAccount == null) {
+            typeFiltered
+        } else {
+            typeFiltered.filter { it.accountId == currentAccount }
+        }
         // Full-history search by description, payee and notes (case-insensitive).
         val filtered = if (currentQuery.isBlank()) {
-            categoryFiltered
+            accountFiltered
         } else {
             val needle = currentQuery.trim()
-            categoryFiltered.filter { entry ->
+            accountFiltered.filter { entry ->
                 entry.description.contains(needle, ignoreCase = true) ||
                     entry.payee?.contains(needle, ignoreCase = true) == true ||
                     entry.notes?.contains(needle, ignoreCase = true) == true
@@ -209,8 +263,27 @@ class EntriesViewModel @Inject constructor(
             filterCategory = filterId?.let { categoryById[it] },
             searchQuery = currentQuery,
             colors = colors,
+            period = currentPeriod,
+            typeFilter = currentType,
+            filterAccount = currentAccount?.let { accountsById[it] },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+
+    fun setPeriod(value: TransactionPeriod) {
+        period.value = value
+    }
+
+    fun setTypeFilter(value: EntryType?) {
+        typeFilter.value = value
+    }
+
+    fun setAccountFilter(value: String?) {
+        accountFilter.value = value
+    }
+
+    fun setCategoryFilter(value: String?) {
+        categoryFilter.value = value
+    }
 
     fun setSort(value: TransactionSort) {
         sort.value = value
@@ -291,15 +364,36 @@ fun TransactionsScreen(
                         contentDescription = stringResource(R.string.sort_action),
                     )
                 }
-                TalexMenu(expanded = sortMenuOpen, onDismissRequest = { sortMenuOpen = false }) {
-                    TransactionSort.entries.forEach { option ->
-                        DropdownMenuItem(
-                            text = { Text(sortLabel(option)) },
-                            onClick = {
-                                viewModel.setSort(option)
-                                sortMenuOpen = false
-                            },
-                        )
+                if (sortMenuOpen) {
+                    TalexSheet(
+                        onDismiss = { sortMenuOpen = false },
+                        title = stringResource(R.string.sort_action),
+                    ) {
+                        TalexSegmentedGroup {
+                            TransactionSort.entries.forEachIndexed { index, option ->
+                                SegmentedListItem(
+                                    title = sortLabel(option),
+                                    index = index,
+                                    count = TransactionSort.entries.size,
+                                    showChevron = false,
+                                    trailingContent = if (state.sort == option) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Check,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                    onClick = {
+                                        viewModel.setSort(option)
+                                        sortMenuOpen = false
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
                 IconButton(onClick = { searchOpen = true }) {
@@ -312,6 +406,13 @@ fun TransactionsScreen(
         },
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            TransactionFilterBar(
+                state = state,
+                onPeriod = viewModel::setPeriod,
+                onType = viewModel::setTypeFilter,
+                onCategory = viewModel::setCategoryFilter,
+                onAccount = viewModel::setAccountFilter,
+            )
             if (state.entries.isEmpty()) {
                 Box(
                     modifier = Modifier.fillMaxSize().padding(24.dp),
@@ -483,3 +584,176 @@ private fun sortLabel(sort: TransactionSort): String = stringResource(
         TransactionSort.CATEGORY -> R.string.sort_category
     },
 )
+
+/** The compact filter row above the transaction list (Phase 9.4). */
+@Composable
+private fun TransactionFilterBar(
+    state: EntriesViewModel.UiState,
+    onPeriod: (TransactionPeriod) -> Unit,
+    onType: (EntryType?) -> Unit,
+    onCategory: (String?) -> Unit,
+    onAccount: (String?) -> Unit,
+) {
+    var sheet by remember { mutableStateOf<FilterSheet?>(null) }
+    val periodLabel = when (state.period) {
+        TransactionPeriod.ALL -> stringResource(R.string.filter_all_time)
+        TransactionPeriod.THIS_MONTH -> stringResource(R.string.filter_this_month)
+        TransactionPeriod.THIS_YEAR -> stringResource(R.string.filter_this_year)
+    }
+    val typeLabel = state.typeFilter?.let { entryTypeLabel(it) }
+        ?: stringResource(R.string.filter_all_types)
+    val categoryLabel = state.filterCategory?.let { categoryDisplayName(it) }
+        ?: stringResource(R.string.filter_all_categories)
+    val accountLabel = state.filterAccount?.name
+        ?: stringResource(R.string.filter_all_accounts)
+
+    LazyRow(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item { FilterPill(periodLabel) { sheet = FilterSheet.PERIOD } }
+        item { FilterPill(typeLabel) { sheet = FilterSheet.TYPE } }
+        item { FilterPill(categoryLabel) { sheet = FilterSheet.CATEGORY } }
+        item { FilterPill(accountLabel) { sheet = FilterSheet.ACCOUNT } }
+    }
+
+    sheet?.let { current ->
+        val title = when (current) {
+            FilterSheet.PERIOD -> stringResource(R.string.filter_time)
+            FilterSheet.TYPE -> stringResource(R.string.filter_type)
+            FilterSheet.CATEGORY -> stringResource(R.string.filter_category)
+            FilterSheet.ACCOUNT -> stringResource(R.string.filter_account)
+        }
+        TalexSheet(onDismiss = { sheet = null }, title = title, fullHeight = false) {
+            TalexSegmentedGroup {
+                when (current) {
+                    FilterSheet.PERIOD -> {
+                        val options = listOf(
+                            stringResource(R.string.filter_all_time) to (state.period == TransactionPeriod.ALL),
+                            stringResource(R.string.filter_this_month) to (state.period == TransactionPeriod.THIS_MONTH),
+                            stringResource(R.string.filter_this_year) to (state.period == TransactionPeriod.THIS_YEAR),
+                        )
+                        options.forEachIndexed { index, (label, selected) ->
+                            SegmentedListItem(
+                                title = label,
+                                index = index,
+                                count = options.size,
+                                trailingContent = if (selected) {
+                                    { Icon(Icons.Outlined.Check, null, modifier = Modifier.size(20.dp)) }
+                                } else null,
+                                showChevron = false,
+                                onClick = {
+                                    onPeriod(
+                                        when (index) {
+                                            1 -> TransactionPeriod.THIS_MONTH
+                                            2 -> TransactionPeriod.THIS_YEAR
+                                            else -> TransactionPeriod.ALL
+                                        },
+                                    )
+                                    sheet = null
+                                },
+                            )
+                        }
+                    }
+
+                    FilterSheet.TYPE -> {
+                        val options = listOf(
+                            null to stringResource(R.string.filter_all_types),
+                            EntryType.INCOME to stringResource(R.string.entry_type_income),
+                            EntryType.EXPENSE to stringResource(R.string.entry_type_expense),
+                            EntryType.TRANSFER to stringResource(R.string.entry_type_transfer),
+                            EntryType.REFUND to stringResource(R.string.entry_type_refund),
+                        )
+                        options.forEachIndexed { index, (type, label) ->
+                            SegmentedListItem(
+                                title = label,
+                                index = index,
+                                count = options.size,
+                                trailingContent = if (state.typeFilter == type) {
+                                    { Icon(Icons.Outlined.Check, null, modifier = Modifier.size(20.dp)) }
+                                } else null,
+                                showChevron = false,
+                                onClick = {
+                                    onType(type)
+                                    sheet = null
+                                },
+                            )
+                        }
+                    }
+
+                    FilterSheet.CATEGORY -> {
+                        val options = listOf(null to stringResource(R.string.filter_all_categories)) +
+                            state.categories.values
+                                .sortedBy { it.name.lowercase() }
+                                .map { it.id to categoryDisplayName(it) }
+                        options.forEachIndexed { index, (id, label) ->
+                            SegmentedListItem(
+                                title = label,
+                                index = index,
+                                count = options.size,
+                                trailingContent = if (state.filterCategory?.id == id) {
+                                    { Icon(Icons.Outlined.Check, null, modifier = Modifier.size(20.dp)) }
+                                } else null,
+                                showChevron = false,
+                                onClick = {
+                                    onCategory(id)
+                                    sheet = null
+                                },
+                            )
+                        }
+                    }
+
+                    FilterSheet.ACCOUNT -> {
+                        val options = listOf(null to stringResource(R.string.filter_all_accounts)) +
+                            state.accounts.values
+                                .sortedBy { it.name.lowercase() }
+                                .map { it.id to it.name }
+                        options.forEachIndexed { index, (id, label) ->
+                            SegmentedListItem(
+                                title = label,
+                                index = index,
+                                count = options.size,
+                                trailingContent = if (state.filterAccount?.id == id) {
+                                    { Icon(Icons.Outlined.Check, null, modifier = Modifier.size(20.dp)) }
+                                } else null,
+                                showChevron = false,
+                                onClick = {
+                                    onAccount(id)
+                                    sheet = null
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private enum class FilterSheet { PERIOD, TYPE, CATEGORY, ACCOUNT }
+
+@Composable
+private fun FilterPill(label: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Icon(
+                imageVector = Icons.Outlined.KeyboardArrowDown,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}

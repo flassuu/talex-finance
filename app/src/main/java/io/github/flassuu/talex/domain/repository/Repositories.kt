@@ -50,6 +50,10 @@ interface AccountRepository {
 
     suspend fun updateAccount(id: String, name: String, type: AccountType): Outcome<Unit>
 
+    /** Assigns an account icon key; `null` falls back to the type glyph (schema v7). */
+    suspend fun setIcon(id: String, icon: String?): Outcome<Unit> =
+        Outcome.Failure(AppError.UNKNOWN)
+
     /** Sets the capital role, risk tier and reference cash flow (ADR-0035). */
     suspend fun updateCapitalProfile(
         id: String,
@@ -258,6 +262,10 @@ interface LabelRepository {
 
     /** Renames a label in place; every entry that uses it sees the new name. */
     suspend fun rename(id: String, name: String): Outcome<Unit>
+
+    /** Assigns a label icon key; `null` clears it (schema v7). */
+    suspend fun setIcon(id: String, icon: String?): Outcome<Unit> =
+        Outcome.Failure(AppError.UNKNOWN)
 
     /** Deletes the label and its entry links; the entries themselves stay. */
     suspend fun delete(id: String): Outcome<Unit>

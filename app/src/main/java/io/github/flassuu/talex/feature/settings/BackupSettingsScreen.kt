@@ -87,10 +87,10 @@ fun BackupSettingsScreen(
         val dataset = pendingExport
         pendingExport = null
         if (uri != null && dataset != null) {
-            if (dataset == CsvDataset.TRANSACTIONS) {
-                viewModel.exportTransactionsCsv(uri)
-            } else {
-                viewModel.exportDataset(dataset, uri)
+            when (dataset) {
+                CsvDataset.TRANSACTIONS -> viewModel.exportTransactionsCsv(uri)
+                CsvDataset.PREFERENCES -> viewModel.exportPreferences(uri)
+                else -> viewModel.exportDataset(dataset, uri)
             }
         }
     }
@@ -100,10 +100,10 @@ fun BackupSettingsScreen(
         val dataset = pendingImport
         pendingImport = null
         if (uri != null && dataset != null) {
-            if (dataset == CsvDataset.TRANSACTIONS) {
-                viewModel.previewImport(uri)
-            } else {
-                viewModel.importDataset(dataset, uri)
+            when (dataset) {
+                CsvDataset.TRANSACTIONS -> viewModel.previewImport(uri)
+                CsvDataset.PREFERENCES -> viewModel.importPreferences(uri)
+                else -> viewModel.importDataset(dataset, uri)
             }
         }
     }
@@ -177,6 +177,9 @@ fun BackupSettingsScreen(
                     CsvDataset.BUDGETS,
                     CsvDataset.GOALS,
                     CsvDataset.GOAL_CONTRIBUTIONS,
+                    CsvDataset.LABELS,
+                    CsvDataset.SETTINGS,
+                    CsvDataset.PREFERENCES,
                 )
                 datasets.forEachIndexed { index, dataset ->
                     DatasetRow(
@@ -292,6 +295,9 @@ private fun datasetLabel(dataset: CsvDataset): Int = when (dataset) {
     CsvDataset.BUDGETS -> R.string.settings_csv_budgets
     CsvDataset.GOALS -> R.string.settings_csv_goals
     CsvDataset.GOAL_CONTRIBUTIONS -> R.string.settings_csv_goal_contributions
+    CsvDataset.LABELS -> R.string.settings_csv_labels
+    CsvDataset.SETTINGS -> R.string.settings_csv_settings
+    CsvDataset.PREFERENCES -> R.string.settings_csv_preferences
 }
 
 private fun datasetHint(dataset: CsvDataset): Int = when (dataset) {
@@ -301,6 +307,9 @@ private fun datasetHint(dataset: CsvDataset): Int = when (dataset) {
     CsvDataset.BUDGETS -> R.string.settings_csv_budgets_hint
     CsvDataset.GOALS -> R.string.settings_csv_goals_hint
     CsvDataset.GOAL_CONTRIBUTIONS -> R.string.settings_csv_goal_contributions_hint
+    CsvDataset.LABELS -> R.string.settings_csv_labels_hint
+    CsvDataset.SETTINGS -> R.string.settings_csv_settings_hint
+    CsvDataset.PREFERENCES -> R.string.settings_csv_preferences_hint
 }
 
 /**

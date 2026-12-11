@@ -88,7 +88,9 @@ import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
 import io.github.flassuu.talex.ui.component.accountTypeLabel
 import io.github.flassuu.talex.ui.component.dockContentPadding
+import io.github.flassuu.talex.ui.component.TalexIconPicker
 import io.github.flassuu.talex.ui.component.errorMessage
+import io.github.flassuu.talex.ui.component.talexIconVector
 import io.github.flassuu.talex.ui.component.ListSortOption
 import io.github.flassuu.talex.ui.component.SortMenuButton
 import io.github.flassuu.talex.ui.component.rememberListSort
@@ -107,7 +109,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class AccountsViewModel @Inject constructor(
-    accountRepository: AccountRepository,
+    private val accountRepository: AccountRepository,
     private val settingsRepository: SettingsRepository,
     private val createAccountUseCase: CreateAccountUseCase,
 ) : ViewModel() {
@@ -117,6 +119,7 @@ class AccountsViewModel @Inject constructor(
         val type: AccountType = AccountType.CHECKING,
         val currency: CurrencyCode = CurrencyCode.EUR,
         val startingBalance: String = "",
+        val icon: String? = null,
         val error: AppError? = null,
     )
 
@@ -167,6 +170,8 @@ class AccountsViewModel @Inject constructor(
 
     fun onStartingBalanceChange(value: String) = form.update { it.copy(startingBalance = value, error = null) }
 
+    fun onIconChange(icon: String?) = form.update { it.copy(icon = icon) }
+
     fun createAccount() {
         val state = form.value
         if (saving.value) return
@@ -196,6 +201,9 @@ class AccountsViewModel @Inject constructor(
             saving.value = false
             when (result) {
                 is Outcome.Success -> {
+                    if (state.icon != null) {
+                        accountRepository.setIcon(result.value.id, state.icon)
+                    }
                     createOpen.value = false
                     form.value = FormState()
                 }
@@ -293,6 +301,7 @@ fun AccountsScreen(
             onTypeChange = viewModel::onTypeChange,
             onCurrencyChange = viewModel::onCurrencyChange,
             onStartingBalanceChange = viewModel::onStartingBalanceChange,
+            onIconChange = viewModel::onIconChange,
             onConfirm = viewModel::createAccount,
         )
     }
@@ -352,7 +361,8 @@ private fun AccountRow(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val icon = when (account.type) {
+    val assigned = talexIconVector(account.icon)
+    val icon = assigned ?: when (account.type) {
         AccountType.CHECKING -> Icons.Rounded.AccountBalance
         AccountType.SAVINGS -> Icons.Rounded.Savings
         AccountType.CASH -> Icons.Rounded.Payments
@@ -427,6 +437,7 @@ private fun CreateAccountDialog(
     onTypeChange: (AccountType) -> Unit,
     onCurrencyChange: (CurrencyCode) -> Unit,
     onStartingBalanceChange: (String) -> Unit,
+    onIconChange: (String?) -> Unit,
     onConfirm: () -> Unit,
 ) {
     TalexDialog(
@@ -463,6 +474,16 @@ private fun CreateAccountDialog(
                     selected = form.currency,
                     onSelect = onCurrencyChange,
                     label = stringResource(R.string.account_currency_label),
+                )
+                Text(
+                    text = stringResource(R.string.category_icon_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TalexIconPicker(
+                    selected = form.icon,
+                    accent = MaterialTheme.colorScheme.primary,
+                    onSelect = onIconChange,
                 )
                 form.error?.let { error ->
                     Text(

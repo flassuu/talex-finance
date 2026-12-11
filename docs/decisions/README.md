@@ -123,6 +123,7 @@ These are established by the project brief and are binding until superseded.
 | [ADR-0046](0046-quick-add-fan.md) | Quick-add fan of transaction types | Accepted |
 | [ADR-0047](0047-full-csv-datasets.md) | Full-fidelity CSV dataset set | Accepted; supersedes ADR-0027 |
 | [ADR-0048](0048-screen-transition-patterns.md) | Material transition patterns for screen changes | Accepted; supersedes the motion mechanics of ADR-0044 |
+| [ADR-0049](0049-labels-and-icons.md) | Labels replace tags, and one shared icon set | Accepted |
 
 ## Open decisions
 

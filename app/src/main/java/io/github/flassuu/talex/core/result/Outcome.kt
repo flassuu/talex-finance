@@ -51,8 +51,8 @@ enum class AppError {
     RATE_FETCH_FAILED,
     REFUND_INVALID,
     DATE_INVALID,
-    TAG_NOT_FOUND,
-    TAG_EXISTS,
+    LABEL_NOT_FOUND,
+    LABEL_EXISTS,
     UNKNOWN,
 }
 

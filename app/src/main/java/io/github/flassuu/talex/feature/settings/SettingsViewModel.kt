@@ -21,6 +21,7 @@ import io.github.flassuu.talex.core.security.PassphrasePolicy
 import io.github.flassuu.talex.data.preferences.NavZone
 import io.github.flassuu.talex.data.preferences.FanPreferences
 import io.github.flassuu.talex.data.preferences.NavigationPreferences
+import io.github.flassuu.talex.data.preferences.PreferenceTransfer
 import io.github.flassuu.talex.data.preferences.NavigationSetup
 import io.github.flassuu.talex.data.security.SecurityPreferences
 import io.github.flassuu.talex.data.session.AppSessionManager
@@ -49,6 +50,7 @@ class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val navigationPreferences: NavigationPreferences,
     private val fanPreferences: FanPreferences,
+    private val preferenceTransfer: PreferenceTransfer,
 ) : ViewModel() {
 
     data class UiMessage(
@@ -446,6 +448,32 @@ class SettingsViewModel @Inject constructor(
             postSuccess(R.string.settings_csv_exported)
         } else {
             postError(AppError.UNKNOWN)
+        }
+    }
+
+    fun exportPreferences(uri: Uri) = runBusy {
+        if (write(uri, preferenceTransfer.exportCsv())) {
+            postSuccess(R.string.settings_csv_exported)
+        } else {
+            postError(AppError.UNKNOWN)
+        }
+    }
+
+    fun importPreferences(uri: Uri) {
+        viewModelScope.launch {
+            local.update { it.copy(busy = true) }
+            val text = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                }.getOrNull()
+            }
+            val result = text?.let { preferenceTransfer.importCsv(it) }
+            local.update { it.copy(busy = false) }
+            when (result) {
+                is Outcome.Success -> postSuccess(R.string.settings_preferences_imported)
+                is Outcome.Failure -> postError(result.error)
+                null -> postError(AppError.UNKNOWN)
+            }
         }
     }
 

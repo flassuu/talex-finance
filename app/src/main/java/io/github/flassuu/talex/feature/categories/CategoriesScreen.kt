@@ -60,7 +60,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
-import io.github.flassuu.talex.core.appearance.CategoryIcon
 import io.github.flassuu.talex.ui.component.showTalexSnackbar
 import io.github.flassuu.talex.ui.component.TalexSnackbarHost
 import io.github.flassuu.talex.ui.component.TalexDialog
@@ -82,7 +81,8 @@ import io.github.flassuu.talex.ui.component.SegmentedListItem
 import io.github.flassuu.talex.ui.component.TalexTextField
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.categoryDisplayName
-import io.github.flassuu.talex.ui.component.categoryIconVector
+import io.github.flassuu.talex.ui.component.TalexIconPicker
+import io.github.flassuu.talex.ui.component.talexIconVector
 import io.github.flassuu.talex.ui.component.errorMessage
 import io.github.flassuu.talex.ui.component.ListSortOption
 import io.github.flassuu.talex.ui.component.SortMenuButton
@@ -489,7 +489,7 @@ private fun CategoryRow(
                     .background(color),
                 contentAlignment = Alignment.Center,
             ) {
-                categoryIconVector(category.icon)?.let { glyph ->
+                talexIconVector(category.icon)?.let { glyph ->
                     Icon(
                         imageVector = glyph,
                         contentDescription = null,
@@ -723,7 +723,7 @@ private fun CategoryDialog(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                CategoryIconPicker(
+                TalexIconPicker(
                     selected = form.icon,
                     accent = Color(form.color),
                     onSelect = onIconChange,
@@ -802,80 +802,6 @@ private fun ColorPalette(
 
 private fun contrastOn(color: Color): Color =
     if (color.luminance() > 0.5f) Color(0xE6000000) else Color(0xE6FFFFFF)
-
-/** A compact grid of the curated category icons plus a "no icon" choice. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun CategoryIconPicker(
-    selected: String?,
-    accent: Color,
-    onSelect: (String?) -> Unit,
-) {
-    val size = 44.dp
-    val border = MaterialTheme.colorScheme.outlineVariant
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        val noneActive = selected == null
-        Box(
-            modifier = Modifier
-                .size(size)
-                .clip(RoundedCornerShape(12.dp))
-                .background(
-                    if (noneActive) {
-                        accent.copy(alpha = 0.22f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    },
-                )
-                .border(
-                    width = if (noneActive) 2.dp else 1.dp,
-                    color = if (noneActive) accent else border,
-                    shape = RoundedCornerShape(12.dp),
-                )
-                .clickable { onSelect(null) },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Close,
-                contentDescription = stringResource(R.string.category_icon_none),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-        CategoryIcon.entries.forEach { icon ->
-            val active = selected == icon.key
-            Box(
-                modifier = Modifier
-                    .size(size)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(
-                        if (active) {
-                            accent.copy(alpha = 0.22f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                    )
-                    .border(
-                        width = if (active) 2.dp else 1.dp,
-                        color = if (active) accent else border,
-                        shape = RoundedCornerShape(12.dp),
-                    )
-                    .clickable { onSelect(if (active) null else icon.key) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon.vector,
-                    contentDescription = stringResource(icon.labelRes),
-                    tint = if (active) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-        }
-    }
-}
 
 private enum class CategorySort(val key: String) {
     NAME_ASC("name_asc"),

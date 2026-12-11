@@ -10,6 +10,8 @@ import io.github.flassuu.talex.core.csv.Csv
 import io.github.flassuu.talex.core.csv.CsvDataset
 import io.github.flassuu.talex.core.csv.GoalContributionCsvCodec
 import io.github.flassuu.talex.core.csv.GoalCsvCodec
+import io.github.flassuu.talex.core.csv.LabelCsvCodec
+import io.github.flassuu.talex.core.csv.SettingCsvCodec
 import io.github.flassuu.talex.core.csv.CsvParseException
 import io.github.flassuu.talex.core.csv.TransactionCsvCodec
 import io.github.flassuu.talex.core.id.UuidV7
@@ -104,6 +106,7 @@ private fun AccountEntity.toDomain(balanceMinor: Long) = Account(
     referenceCashFlow = referenceCashFlowMinor?.let {
         Money(it, CurrencyCode.of(currency))
     },
+    icon = icon,
 )
 
 private fun CategoryEntity.toDomain() = Category(
@@ -117,7 +120,7 @@ private fun CategoryEntity.toDomain() = Category(
     icon = icon,
 )
 
-private fun LabelEntity.toDomain() = Label(id = id, name = name)
+private fun LabelEntity.toDomain() = Label(id = id, name = name, icon = icon)
 
 private fun ValuationEntity.toDomain() = Valuation(
     id = id,
@@ -333,6 +336,16 @@ class AccountRepositoryImpl @Inject constructor(
             database.accountDao().getById(id)
                 ?: return Outcome.Failure(AppError.ACCOUNT_NOT_FOUND)
             database.accountDao().updateNameAndType(id, name, type.name, System.currentTimeMillis())
+            Outcome.Success(Unit)
+        } catch (t: Throwable) {
+            Outcome.Failure(AppError.UNKNOWN)
+        }
+    }
+
+    override suspend fun setIcon(id: String, icon: String?): Outcome<Unit> {
+        val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
+        return try {
+            database.accountDao().setIcon(id, icon, System.currentTimeMillis())
             Outcome.Success(Unit)
         } catch (t: Throwable) {
             Outcome.Failure(AppError.UNKNOWN)
@@ -754,20 +767,30 @@ class LabelRepositoryImpl @Inject constructor(
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return Outcome.Failure(AppError.NAME_REQUIRED)
         val normalized = trimmed.lowercase(Locale.ROOT)
-        if (database.labelDao().getById(id) == null) return Outcome.Failure(AppError.TAG_NOT_FOUND)
+        if (database.labelDao().getById(id) == null) return Outcome.Failure(AppError.LABEL_NOT_FOUND)
         val existing = database.labelDao().findByNormalizedName(normalized)
-        if (existing != null && existing.id != id) return Outcome.Failure(AppError.TAG_EXISTS)
+        if (existing != null && existing.id != id) return Outcome.Failure(AppError.LABEL_EXISTS)
         return runCatching {
             database.labelDao().updateName(id, trimmed, normalized)
             Outcome.Success(Unit)
         }.getOrElse { Outcome.Failure(AppError.UNKNOWN) }
     }
 
+    override suspend fun setIcon(id: String, icon: String?): Outcome<Unit> {
+        val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
+        return try {
+            database.labelDao().setIcon(id, icon)
+            Outcome.Success(Unit)
+        } catch (t: Throwable) {
+            Outcome.Failure(AppError.UNKNOWN)
+        }
+    }
+
     override suspend fun delete(id: String): Outcome<Unit> {
         val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
         return runCatching {
             val label = database.labelDao().getById(id)
-                ?: return Outcome.Failure(AppError.TAG_NOT_FOUND)
+                ?: return Outcome.Failure(AppError.LABEL_NOT_FOUND)
             val entryIds = database.labelDao().entryIdsForLabel(id)
             // entry_labels rows are removed by the foreign-key cascade; entries stay.
             database.labelDao().deleteById(id)
@@ -777,7 +800,7 @@ class LabelRepositoryImpl @Inject constructor(
     }
 
     override suspend fun undoDelete(): Outcome<Unit> {
-        val snapshot = lastDeleted ?: return Outcome.Failure(AppError.TAG_NOT_FOUND)
+        val snapshot = lastDeleted ?: return Outcome.Failure(AppError.LABEL_NOT_FOUND)
         val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
         return runCatching {
             database.labelDao().insert(snapshot.label)
@@ -2157,6 +2180,18 @@ class DataTransferRepositoryImpl @Inject constructor(
                     )
                 },
             )
+
+            CsvDataset.LABELS -> LabelCsvCodec.encode(
+                database.labelDao().getAll().map { label ->
+                    LabelCsvCodec.Source(label.id, label.name, label.icon.orEmpty())
+                },
+            )
+
+            CsvDataset.SETTINGS -> SettingCsvCodec.encode(
+                database.settingsDao().getAll().map { it.key to it.value },
+            )
+
+            CsvDataset.PREFERENCES -> ""
         }
     }
 
@@ -2168,6 +2203,9 @@ class DataTransferRepositoryImpl @Inject constructor(
             CsvDataset.BUDGETS -> importBudgetsCsv(text)
             CsvDataset.GOALS -> importGoalsCsv(text)
             CsvDataset.GOAL_CONTRIBUTIONS -> importGoalContributionsCsv(text)
+            CsvDataset.LABELS -> importLabelsCsv(text)
+            CsvDataset.SETTINGS -> importSettingsCsv(text)
+            CsvDataset.PREFERENCES -> Outcome.Failure(AppError.UNKNOWN)
         }
 
     private suspend fun importAccountsCsv(text: String): Outcome<ImportReport> {
@@ -2391,6 +2429,62 @@ class DataTransferRepositoryImpl @Inject constructor(
                 }
             }
             Outcome.Success(ImportReport(imported, skipped))
+        } catch (t: Throwable) {
+            Outcome.Failure(AppError.UNKNOWN)
+        }
+    }
+
+    private suspend fun importLabelsCsv(text: String): Outcome<ImportReport> {
+        val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
+        val rows = try {
+            LabelCsvCodec.decode(text)
+        } catch (e: CsvParseException) {
+            return Outcome.Failure(AppError.IMPORT_INVALID_ROW)
+        }
+        if (rows.isEmpty()) return Outcome.Failure(AppError.IMPORT_EMPTY)
+        val skipped = mutableListOf<ImportSkip>()
+        var imported = 0
+        return try {
+            database.withTransaction {
+                val now = System.currentTimeMillis()
+                val existing = database.labelDao().getAll().associateBy { it.id }
+                rows.forEach { row ->
+                    val normalized = row.name.trim().lowercase(Locale.ROOT)
+                    if (normalized.isEmpty()) {
+                        skipped += ImportSkip(row.line, AppError.NAME_REQUIRED)
+                        return@forEach
+                    }
+                    database.labelDao().upsert(
+                        LabelEntity(
+                            id = row.id,
+                            name = row.name.trim(),
+                            nameNormalized = normalized,
+                            icon = row.icon.takeIf { it.isNotEmpty() },
+                            createdAt = existing[row.id]?.createdAt ?: now,
+                        ),
+                    )
+                    imported += 1
+                }
+            }
+            Outcome.Success(ImportReport(imported, skipped))
+        } catch (t: Throwable) {
+            Outcome.Failure(AppError.UNKNOWN)
+        }
+    }
+
+    private suspend fun importSettingsCsv(text: String): Outcome<ImportReport> {
+        val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
+        val rows = try {
+            SettingCsvCodec.decode(text)
+        } catch (e: CsvParseException) {
+            return Outcome.Failure(AppError.IMPORT_INVALID_ROW)
+        }
+        if (rows.isEmpty()) return Outcome.Failure(AppError.IMPORT_EMPTY)
+        return try {
+            database.withTransaction {
+                rows.forEach { database.settingsDao().put(SettingEntity(it.key, it.value)) }
+            }
+            Outcome.Success(ImportReport(rows.size, emptyList()))
         } catch (t: Throwable) {
             Outcome.Failure(AppError.UNKNOWN)
         }

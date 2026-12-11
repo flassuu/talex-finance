@@ -6,18 +6,23 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-11
+
 ### Added
 
-- The quick-add fan size is adjustable in Settings, Navigation, Quick-add fan, and it starts larger than before.
-- The delete-all-data confirmation moved to the bottom of Backup and restore as three large tonal rows.
+- A shared icon set with nine groups, assignable to categories, accounts and labels when creating and editing them.
+- A filter row on Transactions with time, type, category and account sheets, and sort choices open as bottom sheets on every list.
+- CSV export and import for labels, app settings and plaintext preferences.
+- The quick-add fan size is adjustable in Settings, Navigation, Quick-add fan.
 
 ### Changed
 
 - Tags are renamed to labels across the interface, the code and the database (schema v7), and the CSV column follows.
 - Transfers are edited in the shared entry form; the separate transfer screen and the quick-add sheet are gone.
 - The plus button joins the dock's unified gesture: tap opens a new entry, hold arms the dock drag and the swipe-up hint, a horizontal drag switches tabs, and an upward swipe opens the fan; releasing back at the plus closes it.
-- The demo profile now covers a full year and its opening balances are dated a year back, so the net-worth charts no longer spike.
-- The dock keeps the section highlighted on its child screens, and Overview blocks use one shared card style.
+- The demo profile covers a full year and its opening balances are dated a year back, so the net-worth charts no longer spike.
+- The dock keeps the section highlighted on its child screens, and Overview blocks share one card style.
+- The delete-all-data confirmation moved to the bottom of Backup and restore as three large tonal rows.
 
 ### Fixed
 

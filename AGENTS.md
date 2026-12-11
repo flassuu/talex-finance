@@ -16,10 +16,11 @@ schema are implemented.
   and the German translation. 0.9.0 was built on 2026-12-10.
 - One `:app` module: Kotlin 2.2.20, Compose, Room 2.8.5 over SQLCipher 4.20.0,
   Argon2id via `argon2kt`, Hilt. Versions live in `gradle/libs.versions.toml`.
-- Schema v6 includes accounts, entries, categories, tags, settings, transfers,
+- Schema v7 includes accounts, entries, categories, labels, settings, transfers,
   rates, split lines, recurring rules, budgets, goals and valuations, plus the
-  account role/risk columns, the entry refund link and the category icon column
-  (ADR-0020, ADR-0021, ADR-0035, ADR-0038).
+  account role/risk columns, the entry refund link and the shared icon columns
+  on accounts, categories and labels (ADR-0020, ADR-0021, ADR-0035, ADR-0038,
+  ADR-0049).
 - The encrypted database uses a `talex.db.meta` sidecar for the Argon2 salt and
   parameters (ADR-0019). Biometric unlock is local convenience only.
 - Unit tests and lint pass; instrumentation tests run on a physical device.
