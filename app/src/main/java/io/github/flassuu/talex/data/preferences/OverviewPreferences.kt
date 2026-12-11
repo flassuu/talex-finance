@@ -87,6 +87,11 @@ class OverviewPreferences @Inject constructor(
 
     fun reset() = persist(OverviewLayout())
 
+    /** Replaces both the order and the hidden set at once (the editor commit). */
+    fun setLayout(order: List<OverviewBlock>, hidden: Set<OverviewBlock>) {
+        persist(OverviewLayout(order = sanitizeOrder(order), hidden = hidden))
+    }
+
     private fun load(): OverviewLayout {
         val order = prefs.getString(KEY_ORDER, null)?.split(",") ?: return OverviewLayout()
         val hidden = prefs.getString(KEY_HIDDEN, null)?.split(",") ?: emptyList()

@@ -89,6 +89,7 @@ import io.github.flassuu.talex.feature.entries.TransactionsScreen
 import io.github.flassuu.talex.feature.goals.GoalDetailScreen
 import io.github.flassuu.talex.feature.goals.GoalsScreen
 import io.github.flassuu.talex.feature.insights.InsightsScreen
+import io.github.flassuu.talex.feature.overview.OverviewLayoutScreen
 import io.github.flassuu.talex.feature.overview.OverviewScreen
 import io.github.flassuu.talex.feature.rates.RatesScreen
 import io.github.flassuu.talex.feature.recurring.RecurringScreen
@@ -320,7 +321,11 @@ private fun MainShell(
                 composable(Routes.OVERVIEW) {
                     OverviewScreen(
                         onOpenSearch = { navController.navigate(Routes.TRANSACTIONS_SEARCH) },
+                        onEditLayout = { navController.navigate(Routes.OVERVIEW_LAYOUT) },
                     )
+                }
+                composable(Routes.OVERVIEW_LAYOUT) {
+                    OverviewLayoutScreen(onBack = { navController.popBackStack() })
                 }
                 composable(Routes.TRANSACTIONS) {
                     TransactionsScreen(

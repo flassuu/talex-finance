@@ -897,4 +897,8 @@
     <string name="sort_and_filters">Сортування й фільтри</string>
     <string name="overview_block_donut">Розподіл витрат</string>
     <string name="overview_donut_other">Інше</string>
+    <string name="overview_layout_active">Активні</string>
+    <string name="overview_layout_inactive">Неактивні</string>
+    <string name="overview_layout_active_empty">Немає активних блоків</string>
+    <string name="overview_layout_inactive_empty">Нічого не приховано</string>
 </resources>

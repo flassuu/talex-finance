@@ -563,17 +563,17 @@ fun OverviewScreen(
     viewModel: OverviewViewModel = hiltViewModel(),
     privacy: PrivacyViewModel = hiltViewModel(),
     onOpenSearch: () -> Unit = {},
+    onEditLayout: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val layout by viewModel.layout.collectAsStateWithLifecycle()
     val amountsHidden by privacy.hidden.collectAsStateWithLifecycle()
     val haptics = LocalTalexHaptics.current
-    var editing by remember { mutableStateOf(false) }
 
     TalexScreen(
         title = stringResource(R.string.overview_title),
         actions = {
-            IconButton(onClick = { editing = true }) {
+            IconButton(onClick = onEditLayout) {
                 Icon(
                     imageVector = Icons.Outlined.Edit,
                     contentDescription = stringResource(R.string.overview_edit_layout),
@@ -610,7 +610,7 @@ fun OverviewScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
-                FilledTonalButton(onClick = { editing = true }) {
+                FilledTonalButton(onClick = onEditLayout) {
                     Text(stringResource(R.string.overview_edit_layout))
                 }
             }
@@ -631,16 +631,6 @@ fun OverviewScreen(
         }
     }
 
-    if (editing) {
-        OverviewLayoutOverlay(
-            layout = layout,
-            onDismiss = { editing = false },
-            onVisibleChange = viewModel::setBlockVisible,
-            onOrderChange = viewModel::setBlockOrder,
-            onMoveBy = viewModel::moveBlockBy,
-            onReset = viewModel::resetLayout,
-        )
-    }
 }
 
 /** One Overview block, kept independent so the order and visibility are pure UI. */
@@ -1691,220 +1681,6 @@ private fun CategoryRow(
 
 private fun formatPercent(value: Double): String =
     String.format(Locale.getDefault(), "%.0f%%", value * 100)
-
-/** The Overview layout editor as an in-window overlay, so the reorder library
- * stays in the app's coordinate space and dragging works reliably. */
-@Composable
-private fun OverviewLayoutOverlay(
-    layout: OverviewLayout,
-    onDismiss: () -> Unit,
-    onVisibleChange: (OverviewBlock, Boolean) -> Unit,
-    onOrderChange: (List<OverviewBlock>) -> Unit,
-    onMoveBy: (OverviewBlock, Int) -> Unit,
-    onReset: () -> Unit,
-) {
-    val haptics = LocalTalexHaptics.current
-    val density = LocalDensity.current
-    val spacingPx = with(density) { 2.dp.toPx() }
-    val listState = rememberLazyListState()
-    val orderState = remember { mutableStateOf(layout.order) }
-    var draggedKey by remember { mutableStateOf<String?>(null) }
-    var dragOffset by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(layout.order) {
-        if (draggedKey == null) orderState.value = layout.order
-    }
-    fun moveDragged(delta: Float) {
-        val key = draggedKey ?: return
-        val current = orderState.value
-        val index = current.indexOfFirst { it.key == key }
-        if (index < 0) return
-        dragOffset += delta
-        val info = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return
-        val centre = info.offset + dragOffset + info.size / 2f
-        // Auto-scroll near the edges, keeping the dragged row under the finger.
-        val edge = with(density) { 56.dp.toPx() }
-        val viewportTop = listState.layoutInfo.viewportStartOffset
-        val viewportBottom = listState.layoutInfo.viewportEndOffset
-        if (centre < viewportTop + edge) {
-            val consumed = listState.dispatchRawDelta(-14f)
-            dragOffset += consumed
-        } else if (centre > viewportBottom - edge) {
-            val consumed = listState.dispatchRawDelta(14f)
-            dragOffset += consumed
-        }
-        val target = listState.layoutInfo.visibleItemsInfo
-            .firstOrNull { centre >= it.offset && centre <= it.offset + it.size }
-            ?.index
-            ?: if (centre < (listState.layoutInfo.visibleItemsInfo.firstOrNull()?.offset ?: 0)) {
-                listState.layoutInfo.visibleItemsInfo.firstOrNull()?.index ?: return
-            } else {
-                listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: return
-            }
-        if (target == index) return
-        val next = current.toMutableList()
-        val moved = next.removeAt(index)
-        next.add(target.coerceIn(0, next.size), moved)
-        orderState.value = next
-        val crossed = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
-        val step = (crossed?.size ?: info.size) + spacingPx
-        dragOffset += if (target > index) -step else step
-        haptics?.perform(Feel.TickSoft)
-    }
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(Color.Black.copy(alpha = 0.5f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { onDismiss() },
-        )
-        Surface(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .fillMaxHeight(0.86f),
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .navigationBarsPadding()
-                    .padding(start = 16.dp, end = 16.dp, top = 12.dp)
-                    .padding(bottom = DockClearance),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(R.string.overview_layout_title),
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.weight(1f),
-                    )
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            imageVector = Icons.Outlined.Close,
-                            contentDescription = stringResource(R.string.cancel_action),
-                        )
-                    }
-                }
-                Text(
-                    text = stringResource(R.string.overview_layout_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    itemsIndexed(orderState.value, key = { _, block -> block.key }) { index, block ->
-                        val isDragged = draggedKey == block.key
-                        OverviewBlockRow(
-                            block = block,
-                            visible = block !in layout.hidden,
-                            dragging = isDragged,
-                            onVisibleChange = { onVisibleChange(block, it) },
-                            onMoveUp = { onMoveBy(block, -1) },
-                            onMoveDown = { onMoveBy(block, 1) },
-                            modifier = Modifier.graphicsLayer {
-                                if (isDragged) translationY = dragOffset
-                            }.zIndex(if (isDragged) 1f else 0f),
-                            dragHandle = Modifier.draggable(
-                                orientation = Orientation.Vertical,
-                                state = rememberDraggableState { delta -> moveDragged(delta) },
-                                onDragStarted = {
-                                    draggedKey = block.key
-                                    dragOffset = 0f
-                                    haptics?.perform(Feel.Press)
-                                },
-                                onDragStopped = {
-                                    draggedKey = null
-                                    dragOffset = 0f
-                                    onOrderChange(orderState.value)
-                                    haptics?.perform(Feel.Confirm)
-                                },
-                            ),
-                        )
-                    }
-                }
-                FilledTonalButton(
-                    onClick = {
-                        haptics?.perform(Feel.Confirm)
-                        onReset()
-                        orderState.value = OverviewPreferences.DEFAULT_ORDER
-                    },
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = RoundedCornerShape(20.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.RestartAlt,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.overview_layout_reset))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun OverviewBlockRow(
-    block: OverviewBlock,
-    visible: Boolean,
-    dragging: Boolean,
-    onVisibleChange: (Boolean) -> Unit,
-    onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit,
-    modifier: Modifier = Modifier,
-    dragHandle: Modifier,
-) {
-    val label = stringResource(overviewBlockLabel(block))
-    val up = stringResource(R.string.settings_navigation_move_up)
-    val down = stringResource(R.string.settings_navigation_move_down)
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(4.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = if (dragging) 6.dp else 0.dp,
-        shadowElevation = if (dragging) 8.dp else 0.dp,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 4.dp)
-                .semantics {
-                    customActions = listOf(
-                        CustomAccessibilityAction(up) { onMoveUp(); true },
-                        CustomAccessibilityAction(down) { onMoveDown(); true },
-                    )
-                },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-            )
-            Switch(checked = visible, onCheckedChange = onVisibleChange)
-            Box(
-                modifier = dragHandle
-                    .size(48.dp)
-                    .clip(androidx.compose.foundation.shape.CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.DragHandle,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
 
 internal fun overviewBlockLabel(block: OverviewBlock): Int = when (block) {
     OverviewBlock.NET_WORTH -> R.string.overview_block_net_worth

@@ -879,4 +879,8 @@
     <string name="sort_and_filters">Sort and filters</string>
     <string name="overview_block_donut">Spending breakdown</string>
     <string name="overview_donut_other">Other</string>
+    <string name="overview_layout_active">Active</string>
+    <string name="overview_layout_inactive">Inactive</string>
+    <string name="overview_layout_active_empty">No active blocks</string>
+    <string name="overview_layout_inactive_empty">Nothing hidden</string>
 </resources>

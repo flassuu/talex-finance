@@ -878,6 +878,10 @@
     <string name="sort_and_filters">Sortierung und Filter</string>
     <string name="overview_block_donut">Ausgabenaufteilung</string>
     <string name="overview_donut_other">Sonstiges</string>
+    <string name="overview_layout_active">Aktiv</string>
+    <string name="overview_layout_inactive">Inaktiv</string>
+    <string name="overview_layout_active_empty">Keine aktiven Blöcke</string>
+    <string name="overview_layout_inactive_empty">Nichts ausgeblendet</string>
 </resources>
 
 
