@@ -366,9 +366,14 @@ fun TalexFloatingDock(
         // plus centre is measured, never derived from layout arithmetic.
         val plus = geometry.plus
         if (plus != null) {
-            val centre = plus.center - overlayOrigin
-            val scrimBottom = ((geometry.dock?.top ?: plus.top) - overlayOrigin.y)
-                .coerceAtLeast(0f)
+            // The ring sits fully above the dock: its diameter is the dock's top
+            // edge, not the plus centre that lives inside the pill.
+            val dockTop = (geometry.dock?.top ?: plus.top) - overlayOrigin.y
+            val centre = Offset(
+                x = plus.center.x - overlayOrigin.x,
+                y = dockTop - with(density) { 4.dp.toPx() },
+            )
+            val scrimBottom = dockTop.coerceAtLeast(0f)
             QuickAddFan(
                 visible = fan.isOpen,
                 sectors = fanSectors,
@@ -498,8 +503,14 @@ fun TalexFloatingDock(
                                 val slotExpand = 14.dp.toPx()
                                 val menuExpand = 12.dp.toPx()
                                 val openThreshold = 18.dp.toPx()
+                                val fanGapPx = with(density) { 4.dp.toPx() }
                                 val innerPx = with(density) { FanInnerRadius.toPx() }
                                 val outerPx = with(density) { QuickAddFanRadius.toPx() * fanScale }
+                                fun fanCentrePx(): Offset? {
+                                    val p = geometry.plus ?: return null
+                                    val top = geometry.dock?.top ?: p.top
+                                    return Offset(p.center.x, top - fanGapPx)
+                                }
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false)
                                     val startRoot = geometry.dockToRoot(down.position)
@@ -511,7 +522,12 @@ fun TalexFloatingDock(
                                         haptics?.perform(Feel.Fall)
                                     }
 
-                                    var mode = if (startOnPlus) DockDragMode.PLUS else DockDragMode.NONE
+                                    var mode = when {
+                                        startOnPlus -> DockDragMode.PLUS
+                                        !startOnFab && geometry.pill?.contains(startRoot) == true ->
+                                            DockDragMode.SLOTS
+                                        else -> DockDragMode.NONE
+                                    }
                                     var moved = false
                                     var hoveredSlot =
                                         geometry.slotLayout().indexAt(startRoot.x, slotExpand)
@@ -572,7 +588,7 @@ fun TalexFloatingDock(
                                         }
 
                                         if (mode == DockDragMode.FAN) {
-                                            val centre = geometry.plus?.center ?: startRoot
+                                            val centre = fanCentrePx() ?: startRoot
                                             val index = (
                                                 FanGeometry.classify(
                                                     root.x - centre.x,
@@ -590,10 +606,7 @@ fun TalexFloatingDock(
                                                 }
                                             }
                                             change.consume()
-                                        } else if (mode == DockDragMode.SLOTS ||
-                                            mode == DockDragMode.MENU ||
-                                            (mode == DockDragMode.NONE && !startOnFab)
-                                        ) {
+                                        } else if (mode != DockDragMode.PLUS) {
                                             val slot = geometry.slotLayout()
                                                 .indexAt(root.x, slotExpand)
                                             val overFab = geometry.fab?.contains(root) == true
@@ -689,7 +702,7 @@ fun TalexFloatingDock(
                                         if (!change.pressed) {
                                             when (mode) {
                                                 DockDragMode.FAN -> {
-                                                    val centre = geometry.plus?.center ?: startRoot
+                                                    val centre = fanCentrePx() ?: startRoot
                                                     val hit = FanGeometry.classify(
                                                         root.x - centre.x,
                                                         root.y - centre.y,
@@ -888,7 +901,7 @@ fun TalexFloatingDock(
 private fun slotWeight(selected: Boolean): Float {
     val weight by animateFloatAsState(
         targetValue = if (selected) 3f else 1f,
-        animationSpec = TalexMotion.SpatialDefault,
+        animationSpec = tween(durationMillis = 180),
         label = "slotWeight",
     )
     return weight
@@ -965,12 +978,10 @@ private fun DockSlot(
         )
         AnimatedVisibility(
             visible = highlighted,
-            enter = expandHorizontally(
-                animationSpec = spring(dampingRatio = 0.72f, stiffness = 380f),
-            ) + fadeIn(animationSpec = tween(140)),
-            exit = shrinkHorizontally(
-                animationSpec = spring(dampingRatio = 0.72f, stiffness = 380f),
-            ) + fadeOut(animationSpec = tween(90)),
+            enter = expandHorizontally(animationSpec = tween(160)) +
+                fadeIn(animationSpec = tween(120)),
+            exit = shrinkHorizontally(animationSpec = tween(120)) +
+                fadeOut(animationSpec = tween(80)),
         ) {
             Text(
                 text = label,

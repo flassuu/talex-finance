@@ -587,7 +587,6 @@ fun OverviewScreen(
                         block = block,
                         state = state,
                         haptics = haptics,
-                        modifier = Modifier.animateItem(),
                     )
                 }
             }

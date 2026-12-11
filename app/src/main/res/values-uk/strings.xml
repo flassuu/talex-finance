@@ -894,4 +894,5 @@
     <string name="filter_all_types">Усі типи</string>
     <string name="filter_all_categories">Усі категорії</string>
     <string name="filter_all_accounts">Усі рахунки</string>
+    <string name="sort_and_filters">Сортування й фільтри</string>
 </resources>

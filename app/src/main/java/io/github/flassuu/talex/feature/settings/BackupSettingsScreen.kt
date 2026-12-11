@@ -200,14 +200,12 @@ fun BackupSettingsScreen(
                 }
             }
 
-            if (!state.isDemo) {
-                DangerZone(
-                    state = state.wipe,
-                    busy = state.busy,
-                    onToggle = viewModel::toggleWipeStep,
-                    onWipe = viewModel::wipeAllData,
-                )
-            }
+            DangerZone(
+                state = state.wipe,
+                busy = state.busy,
+                onToggle = viewModel::toggleWipeStep,
+                onWipe = viewModel::wipeAllData,
+            )
         }
     }
 

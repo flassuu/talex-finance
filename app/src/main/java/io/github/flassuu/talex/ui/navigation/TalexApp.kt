@@ -633,22 +633,22 @@ private fun isTopLevelRoute(route: String?): Boolean = route in TopLevelRoutes
 private fun fadeThroughEnter(): EnterTransition =
     fadeIn(
         animationSpec = tween(
-            durationMillis = 200,
-            delayMillis = 60,
+            durationMillis = 150,
+            delayMillis = 40,
             easing = StandardDecelerate,
         ),
     )
 
 /** Hierarchy push: a short fade while sliding a fifth of the width. */
 private fun sharedAxisEnter(): EnterTransition =
-    fadeIn(tween(durationMillis = 300, easing = EmphasizedDecelerate)) +
+    fadeIn(tween(durationMillis = 220, easing = EmphasizedDecelerate)) +
         slideInHorizontally(
-            animationSpec = tween(durationMillis = 300, easing = EmphasizedDecelerate),
-        ) { width -> width / 5 }
+            animationSpec = tween(durationMillis = 220, easing = EmphasizedDecelerate),
+        ) { width -> width / 8 }
 
 /** Hierarchy pop: the revealed parent settles back from the left. */
 private fun sharedAxisPopEnter(): EnterTransition =
-    fadeIn(tween(durationMillis = 300, easing = EmphasizedDecelerate)) +
+    fadeIn(tween(durationMillis = 220, easing = EmphasizedDecelerate)) +
         slideInHorizontally(
-            animationSpec = tween(durationMillis = 300, easing = EmphasizedDecelerate),
-        ) { width -> -width / 5 }
+            animationSpec = tween(durationMillis = 220, easing = EmphasizedDecelerate),
+        ) { width -> -width / 8 }

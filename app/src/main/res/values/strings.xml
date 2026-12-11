@@ -876,4 +876,5 @@
     <string name="filter_all_types">All types</string>
     <string name="filter_all_categories">All categories</string>
     <string name="filter_all_accounts">All accounts</string>
+    <string name="sort_and_filters">Sort and filters</string>
 </resources>
