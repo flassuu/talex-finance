@@ -533,6 +533,7 @@ fun TalexFloatingDock(
                                     var fanHover: Int? = null
                                     var hoverArmJob: Job? = null
                                     var fanOrigin: DockDragMode? = null
+                                    var plusEntryY: Float? = null
                                     plusHovered = startOnPlus
                                     fan.close()
                                     val armJob = if (startOnPlus) {
@@ -566,12 +567,16 @@ fun TalexFloatingDock(
                                             haptics?.perform(Feel.Press)
                                         }
 
-                                        // The plus opens the fan on an upward drag. Every
-                                        // other gesture keeps the original dock logic.
-                                        if ((startOnPlus || plusHovered) &&
-                                            mode != DockDragMode.FAN &&
-                                            !currentSaveReady &&
+                                        // The plus opens the fan on an upward drag. From a
+                                        // slot, the drag first reaches the plus, so the
+                                        // upward move is measured from that entry point.
+                                        val upwardFromPlus = plusHovered &&
+                                            plusEntryY?.let { root.y - it < -openThreshold } == true
+                                        val upwardFromStart = startOnPlus &&
                                             dy < -openThreshold && abs(dy) > abs(dx)
+                                        if ((upwardFromStart || upwardFromPlus) &&
+                                            mode != DockDragMode.FAN &&
+                                            !currentSaveReady
                                         ) {
                                             fanOrigin = if (startOnPlus) {
                                                 DockDragMode.PLUS
@@ -583,14 +588,15 @@ fun TalexFloatingDock(
                                             fan.isOpen = true
                                             fan.hintVisible = false
                                             plusHovered = false
-                                            haptics?.perform(Feel.Rise)
-                                            haptics?.cascade(fanSectors.size)
+                                            plusEntryY = null
+                                            haptics?.perform(Feel.TickSoft)
                                         }
 
                                         if (mode == DockDragMode.FAN) {
                                             val centre = fanCentrePx() ?: startRoot
+                                            val plusY = geometry.plus?.center?.y ?: centre.y
                                             val backDown = root.y >
-                                                centre.y + with(density) { 8.dp.toPx() }
+                                                plusY + with(density) { 8.dp.toPx() }
                                             if (backDown) {
                                                 // Pulling the finger back down closes the
                                                 // fan and returns to what started it: the
@@ -641,6 +647,7 @@ fun TalexFloatingDock(
                                                 overPlus -> {
                                                     if (!plusHovered) {
                                                         plusHovered = true
+                                                        plusEntryY = root.y
                                                         haptics?.perform(Feel.TickSoft)
                                                     }
                                                     if (mode == DockDragMode.MENU) {
@@ -667,6 +674,7 @@ fun TalexFloatingDock(
                                                 }
 
                                                 overFab -> {
+                                                    plusEntryY = null
                                                     plusHovered = false
                                                     hoverArmJob?.cancel()
                                                     hoverArmJob = null
@@ -694,6 +702,7 @@ fun TalexFloatingDock(
                                                 }
 
                                                 overPill -> {
+                                                    plusEntryY = null
                                                     plusHovered = false
                                                     hoverArmJob?.cancel()
                                                     hoverArmJob = null
@@ -714,6 +723,7 @@ fun TalexFloatingDock(
 
                                                 aboveDock && (startOnFab ||
                                                     mode == DockDragMode.MENU) -> {
+                                                    plusEntryY = null
                                                     plusHovered = false
                                                     hoverArmJob?.cancel()
                                                     hoverArmJob = null
@@ -755,21 +765,19 @@ fun TalexFloatingDock(
                                                 )
                                                 when (hit) {
                                                     FanHit.Center -> {
-                                                        haptics?.perform(Feel.Fall)
+                                                        haptics?.perform(Feel.TickSoft)
                                                     }
 
                                                     is FanHit.Sector -> {
                                                         val type = fanSectors.getOrNull(hit.index)
                                                         if (type != null) {
-                                                            haptics?.perform(Feel.Confirm)
+                                                            haptics?.perform(Feel.Tap)
                                                             currentOnFanSelect(type)
-                                                        } else {
-                                                            haptics?.perform(Feel.Fall)
                                                         }
                                                     }
 
                                                     FanHit.Outside ->
-                                                        haptics?.perform(Feel.Fall)
+                                                        haptics?.perform(Feel.TickSoft)
                                                 }
                                             } else {
                                                 when {

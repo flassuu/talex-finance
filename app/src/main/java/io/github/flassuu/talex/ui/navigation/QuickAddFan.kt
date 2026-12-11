@@ -134,9 +134,9 @@ internal fun QuickAddFan(
         if (visible) {
             // A decelerating reveal, not a bouncing spring: a full-screen
             // overlay that overshoots reads as jank.
-            progress.animateTo(1f, tween(durationMillis = 280, easing = FastOutSlowInEasing))
+            progress.animateTo(1f, tween(durationMillis = 200, easing = FastOutSlowInEasing))
         } else {
-            progress.animateTo(0f, tween(durationMillis = 140, easing = FastOutSlowInEasing))
+            progress.animateTo(0f, tween(durationMillis = 100, easing = FastOutSlowInEasing))
         }
     }
     val value = progress.value
