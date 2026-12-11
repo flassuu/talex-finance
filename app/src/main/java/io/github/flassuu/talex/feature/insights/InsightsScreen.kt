@@ -296,10 +296,10 @@ private fun predictionText(item: Prediction): String = when (item.kind) {
     )
 }
 
-/** A 0..1 share rendered as a percentage. */
+/** A 0..1 share rendered as a percenlabele. */
 private fun formatFraction(value: Double): String = percentText(value * 100)
 
-/** A value already expressed in percentage points. */
+/** A value already expressed in percenlabele points. */
 private fun formatPercentPoints(value: Double): String = percentText(value)
 
 /** Keeps one decimal below 10% so small goal progress does not read as 0%. */

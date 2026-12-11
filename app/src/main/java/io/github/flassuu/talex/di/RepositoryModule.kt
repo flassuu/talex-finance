@@ -13,7 +13,7 @@ import io.github.flassuu.talex.data.repository.GoalRepositoryImpl
 import io.github.flassuu.talex.data.repository.RateRepositoryImpl
 import io.github.flassuu.talex.data.repository.RecurringRepositoryImpl
 import io.github.flassuu.talex.data.repository.SettingsRepositoryImpl
-import io.github.flassuu.talex.data.repository.TagRepositoryImpl
+import io.github.flassuu.talex.data.repository.LabelRepositoryImpl
 import io.github.flassuu.talex.data.repository.TransferRepositoryImpl
 import io.github.flassuu.talex.data.repository.ValuationRepositoryImpl
 import io.github.flassuu.talex.data.remote.FallbackRateProvider
@@ -27,7 +27,7 @@ import io.github.flassuu.talex.domain.repository.RateProvider
 import io.github.flassuu.talex.domain.repository.RateRepository
 import io.github.flassuu.talex.domain.repository.RecurringRepository
 import io.github.flassuu.talex.domain.repository.SettingsRepository
-import io.github.flassuu.talex.domain.repository.TagRepository
+import io.github.flassuu.talex.domain.repository.LabelRepository
 import io.github.flassuu.talex.domain.repository.TransferRepository
 import io.github.flassuu.talex.domain.repository.ValuationRepository
 import javax.inject.Singleton
@@ -66,7 +66,7 @@ abstract class RepositoryModule {
 
     @Binds
     @Singleton
-    abstract fun bindTagRepository(impl: TagRepositoryImpl): TagRepository
+    abstract fun bindLabelRepository(impl: LabelRepositoryImpl): LabelRepository
 
     @Binds
     @Singleton

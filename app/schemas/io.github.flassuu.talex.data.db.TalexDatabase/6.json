@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 6,
-    "identityHash": "d829b2463ccaef8a86bcd7cb80f35f1a",
+    "identityHash": "827d033fdfd5125932a2e607fb98bef8",
     "entities": [
       {
         "tableName": "accounts",
@@ -335,7 +335,7 @@
         ]
       },
       {
-        "tableName": "tags",
+        "tableName": "labels",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `name_normalized` TEXT NOT NULL, `created_at` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
@@ -371,19 +371,19 @@
         },
         "indices": [
           {
-            "name": "index_tags_name_normalized",
+            "name": "index_labels_name_normalized",
             "unique": true,
             "columnNames": [
               "name_normalized"
             ],
             "orders": [],
-            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_tags_name_normalized` ON `${TABLE_NAME}` (`name_normalized`)"
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_labels_name_normalized` ON `${TABLE_NAME}` (`name_normalized`)"
           }
         ]
       },
       {
-        "tableName": "entry_tags",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`entry_id` TEXT NOT NULL, `tag_id` TEXT NOT NULL, PRIMARY KEY(`entry_id`, `tag_id`), FOREIGN KEY(`entry_id`) REFERENCES `entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`tag_id`) REFERENCES `tags`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "tableName": "entry_labels",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`entry_id` TEXT NOT NULL, `label_id` TEXT NOT NULL, PRIMARY KEY(`entry_id`, `label_id`), FOREIGN KEY(`entry_id`) REFERENCES `entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`label_id`) REFERENCES `labels`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "entryId",
@@ -392,8 +392,8 @@
             "notNull": true
           },
           {
-            "fieldPath": "tagId",
-            "columnName": "tag_id",
+            "fieldPath": "labelId",
+            "columnName": "label_id",
             "affinity": "TEXT",
             "notNull": true
           }
@@ -402,18 +402,18 @@
           "autoGenerate": false,
           "columnNames": [
             "entry_id",
-            "tag_id"
+            "label_id"
           ]
         },
         "indices": [
           {
-            "name": "index_entry_tags_tag_id",
+            "name": "index_entry_labels_label_id",
             "unique": false,
             "columnNames": [
-              "tag_id"
+              "label_id"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_entry_tags_tag_id` ON `${TABLE_NAME}` (`tag_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_entry_labels_label_id` ON `${TABLE_NAME}` (`label_id`)"
           }
         ],
         "foreignKeys": [
@@ -429,11 +429,11 @@
             ]
           },
           {
-            "table": "tags",
+            "table": "labels",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
-              "tag_id"
+              "label_id"
             ],
             "referencedColumns": [
               "id"
@@ -1061,7 +1061,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd829b2463ccaef8a86bcd7cb80f35f1a')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '827d033fdfd5125932a2e607fb98bef8')"
     ]
   }
 }

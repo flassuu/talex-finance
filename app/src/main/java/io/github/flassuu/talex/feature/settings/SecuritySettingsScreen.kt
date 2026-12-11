@@ -156,63 +156,6 @@ fun SecuritySettingsScreen(
                 )
             }
 
-            if (!state.isDemo) {
-                // Destructive reset behind three explicit switches (ADR-0045).
-                Text(
-                    text = stringResource(R.string.settings_wipe_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-                Text(
-                    text = stringResource(R.string.settings_wipe_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TalexSegmentedGroup {
-                    SegmentedSwitchItem(
-                        title = stringResource(R.string.settings_wipe_step_understood),
-                        subtitle = null,
-                        checked = state.wipe.understood,
-                        onCheckedChange = {
-                            viewModel.toggleWipeStep(SettingsViewModel.WipeStep.UNDERSTOOD)
-                        },
-                        index = 0,
-                        count = 3,
-                    )
-                    SegmentedSwitchItem(
-                        title = stringResource(R.string.settings_wipe_step_backup),
-                        subtitle = null,
-                        checked = state.wipe.backedUp,
-                        onCheckedChange = {
-                            viewModel.toggleWipeStep(SettingsViewModel.WipeStep.BACKED_UP)
-                        },
-                        index = 1,
-                        count = 3,
-                    )
-                    SegmentedSwitchItem(
-                        title = stringResource(R.string.settings_wipe_step_irreversible),
-                        subtitle = null,
-                        checked = state.wipe.irreversible,
-                        onCheckedChange = {
-                            viewModel.toggleWipeStep(SettingsViewModel.WipeStep.IRREVERSIBLE)
-                        },
-                        index = 2,
-                        count = 3,
-                    )
-                }
-                Button(
-                    onClick = viewModel::wipeAllData,
-                    enabled = state.wipe.armed && !state.busy,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.settings_wipe_action))
-                }
-            }
         }
     }
 

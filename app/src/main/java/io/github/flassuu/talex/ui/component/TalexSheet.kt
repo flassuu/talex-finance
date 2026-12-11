@@ -29,6 +29,7 @@ fun TalexSheet(
     modifier: Modifier = Modifier,
     title: String? = null,
     fullHeight: Boolean = false,
+    gesturesEnabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val paddings = LocalTalexPaddings.current
@@ -38,6 +39,7 @@ fun TalexSheet(
         // fractional height on the content made the sheet re-measure against
         // itself and jitter forever while being dragged up.
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = fullHeight),
+        sheetGesturesEnabled = gesturesEnabled,
         modifier = modifier,
         dragHandle = { BottomSheetDefaults.DragHandle() },
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,

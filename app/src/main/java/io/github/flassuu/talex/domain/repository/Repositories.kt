@@ -23,7 +23,7 @@ import io.github.flassuu.talex.domain.model.RateSyncSettings
 import io.github.flassuu.talex.domain.model.RecurringInput
 import io.github.flassuu.talex.domain.model.RecurringRule
 import io.github.flassuu.talex.domain.model.RiskTier
-import io.github.flassuu.talex.domain.model.Tag
+import io.github.flassuu.talex.domain.model.Label
 import io.github.flassuu.talex.domain.model.Transfer
 import io.github.flassuu.talex.domain.model.TransferInput
 import io.github.flassuu.talex.domain.model.Valuation
@@ -90,7 +90,7 @@ interface EntryRepository {
     /** Restores the entry removed by the last [delete] call (undo). */
     suspend fun undoDelete(): Outcome<Unit> = Outcome.Failure(AppError.UNKNOWN)
 
-    suspend fun tagsForEntry(id: String): List<Tag>
+    suspend fun labelsForEntry(id: String): List<Label>
 
     suspend fun existsForRulePeriod(ruleId: String, period: String): Boolean
 }
@@ -252,17 +252,17 @@ interface CategoryRepository {
     suspend fun seedDefaults(): Outcome<Unit>
 }
 
-interface TagRepository {
-    fun observeTags(): Flow<List<Tag>>
-    suspend fun findOrCreate(name: String): Outcome<Tag>
+interface LabelRepository {
+    fun observeLabels(): Flow<List<Label>>
+    suspend fun findOrCreate(name: String): Outcome<Label>
 
-    /** Renames a tag in place; every entry that uses it sees the new name. */
+    /** Renames a label in place; every entry that uses it sees the new name. */
     suspend fun rename(id: String, name: String): Outcome<Unit>
 
-    /** Deletes the tag and its entry links; the entries themselves stay. */
+    /** Deletes the label and its entry links; the entries themselves stay. */
     suspend fun delete(id: String): Outcome<Unit>
 
-    /** Restores the tag and its entry links removed by the last [delete] call. */
+    /** Restores the label and its entry links removed by the last [delete] call. */
     suspend fun undoDelete(): Outcome<Unit> = Outcome.Failure(AppError.UNKNOWN)
 }
 

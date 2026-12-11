@@ -138,7 +138,7 @@ class NavigationPreferencesTest {
             RouteKeys.INSIGHTS,
             RouteKeys.CATEGORIES,
             RouteKeys.REPORTS,
-            RouteKeys.TAGS,
+            RouteKeys.LABELS,
             RouteKeys.SETTINGS,
         )
         assertEquals(expected, NavigationPreferences.ALLOWED.toSet())

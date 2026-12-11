@@ -98,11 +98,12 @@ import io.github.flassuu.talex.domain.model.EntryType
 import io.github.flassuu.talex.domain.repository.AccountRepository
 import io.github.flassuu.talex.domain.repository.CategoryRepository
 import io.github.flassuu.talex.domain.repository.EntryRepository
-import io.github.flassuu.talex.domain.repository.TagRepository
+import io.github.flassuu.talex.domain.repository.LabelRepository
 import io.github.flassuu.talex.data.preferences.CategoryColorPreferences
 import io.github.flassuu.talex.domain.usecase.SaveEntryInput
 import io.github.flassuu.talex.domain.usecase.SaveEntryUseCase
 import io.github.flassuu.talex.domain.usecase.SaveTransferInput
+import io.github.flassuu.talex.domain.repository.TransferRepository
 import io.github.flassuu.talex.domain.usecase.SaveTransferUseCase
 import io.github.flassuu.talex.ui.component.AmountField
 import io.github.flassuu.talex.ui.component.EntryTypeBar
@@ -146,10 +147,11 @@ class EntryEditViewModel @Inject constructor(
     private val entryRepository: EntryRepository,
     private val accountRepository: AccountRepository,
     private val categoryRepository: CategoryRepository,
-    private val tagRepository: TagRepository,
+    private val labelRepository: LabelRepository,
     private val colorPreferences: CategoryColorPreferences,
     private val saveEntry: SaveEntryUseCase,
     private val saveTransfer: SaveTransferUseCase,
+    private val transferRepository: TransferRepository,
     private val undoBus: UndoBus,
 ) : ViewModel() {
 
@@ -158,7 +160,8 @@ class EntryEditViewModel @Inject constructor(
     private val initialType: EntryType = savedStateHandle.get<String>("type")
         ?.let { runCatching { EntryType.valueOf(it) }.getOrNull() }
         ?.takeIf {
-            it == EntryType.INCOME || it == EntryType.EXPENSE || it == EntryType.REFUND
+            it == EntryType.INCOME || it == EntryType.EXPENSE ||
+                it == EntryType.REFUND || it == EntryType.TRANSFER
         }
         ?: EntryType.EXPENSE
 
@@ -180,11 +183,13 @@ class EntryEditViewModel @Inject constructor(
         val description: String = "",
         val payee: String = "",
         val notes: String = "",
-        val tags: List<String> = emptyList(),
-        val tagInput: String = "",
+        val labels: List<String> = emptyList(),
+        val labelInput: String = "",
         val split: Boolean = false,
         val lines: List<LineState> = emptyList(),
         val refundedEntryId: String? = null,
+        /** The transfer group being edited, when the entry is one side of a pair. */
+        val transferGroupId: String? = null,
         val destinationAccountId: String? = null,
         val destinationAmount: String = "",
         val error: AppError? = null,
@@ -204,7 +209,7 @@ class EntryEditViewModel @Inject constructor(
         val refundAmount: String = "",
         val refundError: AppError? = null,
         val refundCandidates: List<Entry> = emptyList(),
-        val existingTags: List<String> = emptyList(),
+        val existingLabels: List<String> = emptyList(),
         val colors: Map<String, Long> = emptyMap(),
     )
 
@@ -213,8 +218,8 @@ class EntryEditViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            tagRepository.observeTags().collect { tags ->
-                _uiState.update { it.copy(existingTags = tags.map { tag -> tag.name }) }
+            labelRepository.observeLabels().collect { labels ->
+                _uiState.update { it.copy(existingLabels = labels.map { label -> label.name }) }
             }
         }
         viewModelScope.launch {
@@ -237,11 +242,15 @@ class EntryEditViewModel @Inject constructor(
                 .filter { !it.type.isValuationBased }
             val categories = categoryRepository.observeCategories().first()
             val entry = entryId?.let { entryRepository.get(it) }
-            val tags = entryId?.let { entryRepository.tagsForEntry(it) } ?: emptyList()
+            val labels = entryId?.let { entryRepository.labelsForEntry(it) } ?: emptyList()
             val candidates = entryRepository.observeAllWithLines().first()
                 .filter { it.type == EntryType.EXPENSE && it.deletedAt == null }
                 .sortedByDescending { it.date }
                 .take(60)
+            val transfer = entry
+                ?.takeIf { it.type == EntryType.TRANSFER }
+                ?.transferGroupId
+                ?.let { transferRepository.get(it) }
             val form = if (entry != null) {
                 val entryLines = entry.lines.map { line ->
                     LineState(
@@ -250,7 +259,7 @@ class EntryEditViewModel @Inject constructor(
                         note = line.note.orEmpty(),
                     )
                 }
-                FormState(
+                val base = FormState(
                     type = entry.type,
                     amount = amountToText(entry.amount.amountMinor, entry.amount.currency.fractionDigits),
                     accountId = entry.accountId,
@@ -261,11 +270,32 @@ class EntryEditViewModel @Inject constructor(
                         .joinToString(" "),
                     payee = entry.payee.orEmpty(),
                     notes = "",
-                    tags = tags.map { it.name },
+                    labels = labels.map { it.name },
                     split = entryLines.isNotEmpty(),
                     lines = entryLines,
                     refundedEntryId = entry.refundedEntryId,
+                    transferGroupId = entry.transferGroupId,
                 )
+                if (transfer != null) {
+                    base.copy(
+                        type = EntryType.TRANSFER,
+                        accountId = transfer.sourceAccountId,
+                        amount = amountToText(
+                            transfer.sourceAmount.amountMinor,
+                            transfer.sourceAmount.currency.fractionDigits,
+                        ),
+                        destinationAccountId = transfer.destinationAccountId,
+                        destinationAmount = amountToText(
+                            transfer.destinationAmount.amountMinor,
+                            transfer.destinationAmount.currency.fractionDigits,
+                        ),
+                        date = transfer.date,
+                        description = transfer.description,
+                        transferGroupId = transfer.id,
+                    )
+                } else {
+                    base
+                }
             } else {
                 FormState(
                     type = initialType,
@@ -351,26 +381,26 @@ class EntryEditViewModel @Inject constructor(
 
     fun onNotesChange(value: String) = updateForm { it.copy(notes = value) }
 
-    fun onTagInputChange(value: String) = updateForm { it.copy(tagInput = value) }
+    fun onLabelInputChange(value: String) = updateForm { it.copy(labelInput = value) }
 
-    fun addTag() {
-        addTagValue(_uiState.value.form.tagInput)
+    fun addLabel() {
+        addLabelValue(_uiState.value.form.labelInput)
     }
 
-    fun addTagValue(value: String) {
-        val tag = value.trim()
-        if (tag.isEmpty()) return
+    fun addLabelValue(value: String) {
+        val label = value.trim()
+        if (label.isEmpty()) return
         updateForm { form ->
-            if (form.tags.any { it.equals(tag, ignoreCase = true) }) {
-                form.copy(tagInput = "")
+            if (form.labels.any { it.equals(label, ignoreCase = true) }) {
+                form.copy(labelInput = "")
             } else {
-                form.copy(tags = form.tags + tag, tagInput = "")
+                form.copy(labels = form.labels + label, labelInput = "")
             }
         }
     }
 
-    fun removeTag(tag: String) = updateForm { form ->
-        form.copy(tags = form.tags.filterNot { it == tag })
+    fun removeLabel(label: String) = updateForm { form ->
+        form.copy(labels = form.labels.filterNot { it == label })
     }
 
     fun onSplitChange(enabled: Boolean) = updateForm { form ->
@@ -457,6 +487,7 @@ class EntryEditViewModel @Inject constructor(
                 _uiState.update { it.copy(saving = true) }
                 val result = saveTransfer(
                     SaveTransferInput(
+                        id = form.transferGroupId,
                         sourceAccountId = account.id,
                         destinationAccountId = destination.id,
                         sourceAmount = sourceAmount.abs(),
@@ -545,7 +576,7 @@ class EntryEditViewModel @Inject constructor(
                     payee = form.payee,
                     notes = form.notes,
                     categoryId = if (form.split || form.type == EntryType.REFUND) null else form.categoryId,
-                    tagNames = form.tags,
+                    labelNames = form.labels,
                     lines = lines,
                     refundedEntryId = if (form.type == EntryType.REFUND) form.refundedEntryId else null,
                 ),
@@ -612,13 +643,26 @@ class EntryEditViewModel @Inject constructor(
 
     fun delete() {
         val id = entryId ?: return
+        val groupId = _uiState.value.form.transferGroupId
         viewModelScope.launch {
+            if (groupId != null) {
+                // A transfer is a linked pair: deleting one side alone would leave
+                // the other orphaned, so the whole group goes and comes back.
+                when (val result = transferRepository.delete(groupId)) {
+                    is Outcome.Success -> {
+                        undoBus.post(R.string.undo_deleted_transfer) {
+                            transferRepository.undoDelete()
+                        }
+                        _uiState.update { it.copy(done = true) }
+                    }
+
+                    is Outcome.Failure -> updateForm { it.copy(error = result.error) }
+                }
+                return@launch
+            }
             when (val result = entryRepository.delete(id)) {
                 is Outcome.Success -> {
-                    val isTransfer = _uiState.value.form.type == EntryType.TRANSFER
-                    if (!isTransfer) {
-                        undoBus.post(R.string.undo_deleted_entry) { entryRepository.undoDelete() }
-                    }
+                    undoBus.post(R.string.undo_deleted_entry) { entryRepository.undoDelete() }
                     _uiState.update { it.copy(done = true) }
                 }
 
@@ -1040,9 +1084,9 @@ fun EntryEditScreen(
 
             Row(verticalAlignment = Alignment.Bottom) {
                 TalexTextField(
-                    value = form.tagInput,
-                    onValueChange = viewModel::onTagInputChange,
-                    label = stringResource(R.string.add_tag_action),
+                    value = form.labelInput,
+                    onValueChange = viewModel::onLabelInputChange,
+                    label = stringResource(R.string.add_label_action),
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(6.dp))
@@ -1051,23 +1095,23 @@ fun EntryEditScreen(
                         .size(52.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .clickable(onClick = viewModel::addTag),
+                        .clickable(onClick = viewModel::addLabel),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Add,
-                        contentDescription = stringResource(R.string.add_tag_action),
+                        contentDescription = stringResource(R.string.add_label_action),
                     )
                 }
             }
-            val suggestions = remember(form.tagInput, form.tags, state.existingTags) {
-                val query = form.tagInput.trim()
+            val suggestions = remember(form.labelInput, form.labels, state.existingLabels) {
+                val query = form.labelInput.trim()
                 if (query.isEmpty()) {
                     emptyList()
                 } else {
-                    state.existingTags
+                    state.existingLabels
                         .filter { it.contains(query, ignoreCase = true) }
-                        .filter { candidate -> form.tags.none { it.equals(candidate, ignoreCase = true) } }
+                        .filter { candidate -> form.labels.none { it.equals(candidate, ignoreCase = true) } }
                         .take(5)
                 }
             }
@@ -1078,26 +1122,26 @@ fun EntryEditScreen(
                 ) {
                     suggestions.forEach { suggestion ->
                         SuggestionChip(
-                            onClick = { viewModel.addTagValue(suggestion) },
+                            onClick = { viewModel.addLabelValue(suggestion) },
                             label = { Text(suggestion) },
                         )
                     }
                 }
             }
-            if (form.tags.isNotEmpty()) {
+            if (form.labels.isNotEmpty()) {
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    form.tags.forEach { tag ->
+                    form.labels.forEach { label ->
                         InputChip(
                             selected = false,
-                            onClick = { viewModel.removeTag(tag) },
-                            label = { Text(tag) },
+                            onClick = { viewModel.removeLabel(label) },
+                            label = { Text(label) },
                             trailingIcon = {
                                 Icon(
                                     imageVector = Icons.Outlined.Close,
-                                    contentDescription = stringResource(R.string.remove_tag),
+                                    contentDescription = stringResource(R.string.remove_label),
                                     modifier = Modifier.size(18.dp),
                                 )
                             },

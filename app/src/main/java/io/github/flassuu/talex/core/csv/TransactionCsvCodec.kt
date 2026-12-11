@@ -9,7 +9,7 @@ import java.util.Locale
 
 /**
  * The transaction CSV contract (ADR-0027). Categories are referenced by their path
- * (`Parent/Child`), tags are separated by semicolons, and rows that belong to one
+ * (`Parent/Child`), labels are separated by semicolons, and rows that belong to one
  * split or one transfer pair share a `group_id`.
  */
 object TransactionCsvCodec {
@@ -24,7 +24,7 @@ object TransactionCsvCodec {
         "description",
         "payee",
         "category",
-        "tags",
+        "labels",
         "group_id",
         "external_id",
     )
@@ -41,7 +41,7 @@ object TransactionCsvCodec {
         val description: String,
         val payee: String,
         val category: String,
-        val tags: List<String>,
+        val labels: List<String>,
         val groupId: String,
         val externalId: String,
     )
@@ -63,7 +63,7 @@ object TransactionCsvCodec {
         row.description,
         row.payee,
         row.category,
-        row.tags.joinToString(";"),
+        row.labels.joinToString(";"),
         row.groupId,
         row.externalId,
     )
@@ -140,7 +140,7 @@ object TransactionCsvCodec {
         val currency = runCatching { CurrencyCode.of(value("currency")) }
             .getOrElse { fail("invalid currency") }
         val account = value("account").ifEmpty { fail("missing account") }
-        val tags = value("tags")
+        val labels = value("labels")
             .split(';')
             .map { it.trim() }
             .filter { it.isNotEmpty() }
@@ -155,7 +155,7 @@ object TransactionCsvCodec {
             description = value("description"),
             payee = value("payee"),
             category = value("category"),
-            tags = tags,
+            labels = labels,
             groupId = value("group_id"),
             externalId = value("external_id"),
         )

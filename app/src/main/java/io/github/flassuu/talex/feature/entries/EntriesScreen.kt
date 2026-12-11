@@ -238,7 +238,6 @@ class EntriesViewModel @Inject constructor(
 @Composable
 fun TransactionsScreen(
     onOpenEntry: (String) -> Unit,
-    onOpenTransfer: (String) -> Unit,
     startSearch: Boolean = false,
     viewModel: EntriesViewModel = hiltViewModel(),
 ) {
@@ -382,7 +381,7 @@ fun TransactionsScreen(
                                     accountName = state.accounts[entry.accountId]?.name,
                                     category = entry.categoryId?.let { state.categories[it] },
                                     categoryColor = entryCategoryColor(entry, state.colors),
-                                    onClick = transactionClick(entry, onOpenEntry, onOpenTransfer),
+                                    onClick = transactionClick(entry, onOpenEntry),
                                     index = index,
                                     count = dayEntries.size,
                                     modifier = Modifier.padding(top = if (index == 0) 0.dp else 2.dp),
@@ -397,7 +396,7 @@ fun TransactionsScreen(
                                 accountName = state.accounts[entry.accountId]?.name,
                                 category = entry.categoryId?.let { state.categories[it] },
                                 categoryColor = entryCategoryColor(entry, state.colors),
-                                onClick = transactionClick(entry, onOpenEntry, onOpenTransfer),
+                                onClick = transactionClick(entry, onOpenEntry),
                                 index = index,
                                 count = state.entries.size,
                                 modifier = Modifier.padding(top = if (index == 0) 0.dp else 2.dp),

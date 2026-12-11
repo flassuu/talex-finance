@@ -25,7 +25,7 @@ import io.github.flassuu.talex.data.db.CategoryEntity
 import io.github.flassuu.talex.data.db.DatabaseProvider
 import io.github.flassuu.talex.data.db.EntryEntity
 import io.github.flassuu.talex.data.db.EntryLineEntity
-import io.github.flassuu.talex.data.db.EntryTagEntity
+import io.github.flassuu.talex.data.db.EntryLabelEntity
 import io.github.flassuu.talex.data.db.EntryWithLines
 import io.github.flassuu.talex.data.db.GoalContributionEntity
 import io.github.flassuu.talex.data.db.GoalEntity
@@ -33,7 +33,7 @@ import io.github.flassuu.talex.data.db.GoalWithTotal
 import io.github.flassuu.talex.data.db.RateEntity
 import io.github.flassuu.talex.data.db.RecurringRuleEntity
 import io.github.flassuu.talex.data.db.SettingEntity
-import io.github.flassuu.talex.data.db.TagEntity
+import io.github.flassuu.talex.data.db.LabelEntity
 import io.github.flassuu.talex.data.db.TalexDatabase
 import io.github.flassuu.talex.data.db.TransferGroupEntity
 import io.github.flassuu.talex.data.db.ValuationEntity
@@ -60,7 +60,7 @@ import io.github.flassuu.talex.domain.model.RecurringInput
 import io.github.flassuu.talex.domain.model.RecurringRule
 import io.github.flassuu.talex.domain.model.RecurringSchedule
 import io.github.flassuu.talex.domain.model.RiskTier
-import io.github.flassuu.talex.domain.model.Tag
+import io.github.flassuu.talex.domain.model.Label
 import io.github.flassuu.talex.domain.model.Transfer
 import io.github.flassuu.talex.domain.model.TransferInput
 import io.github.flassuu.talex.domain.model.Valuation
@@ -77,7 +77,7 @@ import io.github.flassuu.talex.domain.repository.ImportSkip
 import io.github.flassuu.talex.domain.repository.RateRepository
 import io.github.flassuu.talex.domain.repository.RecurringRepository
 import io.github.flassuu.talex.domain.repository.SettingsRepository
-import io.github.flassuu.talex.domain.repository.TagRepository
+import io.github.flassuu.talex.domain.repository.LabelRepository
 import io.github.flassuu.talex.domain.repository.TransferRepository
 import io.github.flassuu.talex.domain.repository.ValuationRepository
 import kotlinx.coroutines.flow.Flow
@@ -117,7 +117,7 @@ private fun CategoryEntity.toDomain() = Category(
     icon = icon,
 )
 
-private fun TagEntity.toDomain() = Tag(id = id, name = name)
+private fun LabelEntity.toDomain() = Label(id = id, name = name)
 
 private fun ValuationEntity.toDomain() = Valuation(
     id = id,
@@ -222,7 +222,7 @@ class AccountRepositoryImpl @Inject constructor(
         val account: AccountEntity,
         val entries: List<EntryEntity>,
         val lines: List<EntryLineEntity>,
-        val tags: List<EntryTagEntity>,
+        val labels: List<EntryLabelEntity>,
         val valuations: List<ValuationEntity>,
         val groups: List<TransferGroupEntity>,
     )
@@ -393,7 +393,7 @@ class AccountRepositoryImpl @Inject constructor(
                     account = account,
                     entries = entries,
                     lines = entries.flatMap { database.entryLineDao().getForEntry(it.id) },
-                    tags = entries.flatMap { database.tagDao().linksForEntry(it.id) },
+                    labels = entries.flatMap { database.labelDao().linksForEntry(it.id) },
                     valuations = database.valuationDao().forAccount(id),
                     groups = groups,
                 )
@@ -401,13 +401,13 @@ class AccountRepositoryImpl @Inject constructor(
                 // no half-transfer or dangling group remains.
                 groups.forEach { group ->
                     listOf(group.sourceEntryId, group.destinationEntryId).forEach { entryId ->
-                        database.tagDao().deleteTagsForEntry(entryId)
+                        database.labelDao().deleteLabelsForEntry(entryId)
                         database.entryLineDao().deleteForEntry(entryId)
                         database.entryDao().deleteById(entryId)
                     }
                     database.transferDao().deleteGroup(group.id)
                 }
-                database.entryDao().deleteTagsForAccount(id)
+                database.entryDao().deleteLabelsForAccount(id)
                 database.entryDao().deleteLinesForAccount(id)
                 database.entryDao().deleteForAccount(id)
                 database.valuationDao().deleteForAccount(id)
@@ -430,7 +430,7 @@ class AccountRepositoryImpl @Inject constructor(
                 if (snapshot.entries.isNotEmpty()) {
                     database.entryDao().insertAll(snapshot.entries)
                     database.entryLineDao().insertAll(snapshot.lines)
-                    snapshot.tags.forEach { database.tagDao().insertEntryTag(it) }
+                    snapshot.labels.forEach { database.labelDao().insertEntryLabel(it) }
                 }
                 snapshot.valuations.forEach { database.valuationDao().insert(it) }
                 snapshot.groups.forEach { database.transferDao().insertGroup(it) }
@@ -713,38 +713,38 @@ class CategoryRepositoryImpl @Inject constructor(
 }
 
 @Singleton
-class TagRepositoryImpl @Inject constructor(
+class LabelRepositoryImpl @Inject constructor(
     private val provider: DatabaseProvider,
-) : TagRepository {
+) : LabelRepository {
 
-    private data class TagSnapshot(val tag: TagEntity, val entryIds: List<String>)
+    private data class LabelSnapshot(val label: LabelEntity, val entryIds: List<String>)
 
-    /** Kept only so the undo snackbar can restore the last removed tag. */
-    private var lastDeleted: TagSnapshot? = null
+    /** Kept only so the undo snackbar can restore the last removed label. */
+    private var lastDeleted: LabelSnapshot? = null
 
-    override fun observeTags(): Flow<List<Tag>> {
+    override fun observeLabels(): Flow<List<Label>> {
         val database = provider.get() ?: return flowOf(emptyList())
-        return database.tagDao().observeAll()
+        return database.labelDao().observeAll()
             .map { rows -> rows.map { it.toDomain() } }
             .catch { emit(emptyList()) }
     }
 
-    override suspend fun findOrCreate(name: String): Outcome<Tag> {
+    override suspend fun findOrCreate(name: String): Outcome<Label> {
         val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return Outcome.Failure(AppError.NAME_REQUIRED)
         val normalized = trimmed.lowercase(Locale.ROOT)
 
-        database.tagDao().findByNormalizedName(normalized)?.let { return Outcome.Success(it.toDomain()) }
+        database.labelDao().findByNormalizedName(normalized)?.let { return Outcome.Success(it.toDomain()) }
 
-        val entity = TagEntity(
+        val entity = LabelEntity(
             id = UuidV7.generate(),
             name = trimmed,
             nameNormalized = normalized,
             createdAt = System.currentTimeMillis(),
         )
-        database.tagDao().insert(entity)
-        val stored = database.tagDao().findByNormalizedName(normalized)
+        database.labelDao().insert(entity)
+        val stored = database.labelDao().findByNormalizedName(normalized)
             ?: return Outcome.Failure(AppError.UNKNOWN)
         return Outcome.Success(stored.toDomain())
     }
@@ -754,11 +754,11 @@ class TagRepositoryImpl @Inject constructor(
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return Outcome.Failure(AppError.NAME_REQUIRED)
         val normalized = trimmed.lowercase(Locale.ROOT)
-        if (database.tagDao().getById(id) == null) return Outcome.Failure(AppError.TAG_NOT_FOUND)
-        val existing = database.tagDao().findByNormalizedName(normalized)
+        if (database.labelDao().getById(id) == null) return Outcome.Failure(AppError.TAG_NOT_FOUND)
+        val existing = database.labelDao().findByNormalizedName(normalized)
         if (existing != null && existing.id != id) return Outcome.Failure(AppError.TAG_EXISTS)
         return runCatching {
-            database.tagDao().updateName(id, trimmed, normalized)
+            database.labelDao().updateName(id, trimmed, normalized)
             Outcome.Success(Unit)
         }.getOrElse { Outcome.Failure(AppError.UNKNOWN) }
     }
@@ -766,12 +766,12 @@ class TagRepositoryImpl @Inject constructor(
     override suspend fun delete(id: String): Outcome<Unit> {
         val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
         return runCatching {
-            val tag = database.tagDao().getById(id)
+            val label = database.labelDao().getById(id)
                 ?: return Outcome.Failure(AppError.TAG_NOT_FOUND)
-            val entryIds = database.tagDao().entryIdsForTag(id)
-            // entry_tags rows are removed by the foreign-key cascade; entries stay.
-            database.tagDao().deleteById(id)
-            lastDeleted = TagSnapshot(tag, entryIds)
+            val entryIds = database.labelDao().entryIdsForLabel(id)
+            // entry_labels rows are removed by the foreign-key cascade; entries stay.
+            database.labelDao().deleteById(id)
+            lastDeleted = LabelSnapshot(label, entryIds)
             Outcome.Success(Unit)
         }.getOrElse { Outcome.Failure(AppError.UNKNOWN) }
     }
@@ -780,9 +780,9 @@ class TagRepositoryImpl @Inject constructor(
         val snapshot = lastDeleted ?: return Outcome.Failure(AppError.TAG_NOT_FOUND)
         val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
         return runCatching {
-            database.tagDao().insert(snapshot.tag)
+            database.labelDao().insert(snapshot.label)
             snapshot.entryIds.forEach { entryId ->
-                database.tagDao().insertEntryTag(EntryTagEntity(entryId, snapshot.tag.id))
+                database.labelDao().insertEntryLabel(EntryLabelEntity(entryId, snapshot.label.id))
             }
             lastDeleted = null
             Outcome.Success(Unit)
@@ -1100,7 +1100,7 @@ class EntryRepositoryImpl @Inject constructor(
             )
             database.withTransaction {
                 database.entryDao().insert(entity)
-                linkTags(database, entity.id, input.tagNames, now)
+                linkLabels(database, entity.id, input.labelNames, now)
                 writeLines(database, entity.id, input.lines)
             }
             Outcome.Success(entity.toDomain())
@@ -1132,8 +1132,8 @@ class EntryRepositoryImpl @Inject constructor(
             )
             database.withTransaction {
                 database.entryDao().update(updated)
-                database.tagDao().deleteTagsForEntry(id)
-                linkTags(database, id, input.tagNames, now)
+                database.labelDao().deleteLabelsForEntry(id)
+                linkLabels(database, id, input.labelNames, now)
                 database.entryLineDao().deleteForEntry(id)
                 writeLines(database, id, input.lines)
             }
@@ -1170,8 +1170,8 @@ class EntryRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun tagsForEntry(id: String): List<Tag> =
-        provider.get()?.tagDao()?.getForEntry(id)?.map { it.toDomain() } ?: emptyList()
+    override suspend fun labelsForEntry(id: String): List<Label> =
+        provider.get()?.labelDao()?.getForEntry(id)?.map { it.toDomain() } ?: emptyList()
 
     override suspend fun existsForRulePeriod(ruleId: String, period: String): Boolean =
         (provider.get()?.entryDao()?.countForRulePeriod(ruleId, period) ?: 0) > 0
@@ -1197,32 +1197,32 @@ private suspend fun writeLines(
     )
 }
 
-private suspend fun linkTags(
+private suspend fun linkLabels(
     database: TalexDatabase,
     entryId: String,
-    tagNames: List<String>,
+    labelNames: List<String>,
     now: Long,
 ) {
-    tagNames
+    labelNames
         .map { it.trim() }
         .filter { it.isNotEmpty() }
         .distinctBy { it.lowercase(Locale.ROOT) }
         .forEach { name ->
             val normalized = name.lowercase(Locale.ROOT)
-            val existing = database.tagDao().findByNormalizedName(normalized)
-            val tagId = existing?.id ?: run {
-                database.tagDao().insert(
-                    TagEntity(
+            val existing = database.labelDao().findByNormalizedName(normalized)
+            val labelId = existing?.id ?: run {
+                database.labelDao().insert(
+                    LabelEntity(
                         id = UuidV7.generate(),
                         name = name,
                         nameNormalized = normalized,
                         createdAt = now,
                     ),
                 )
-                database.tagDao().findByNormalizedName(normalized)?.id
+                database.labelDao().findByNormalizedName(normalized)?.id
             }
-            if (tagId != null) {
-                database.tagDao().insertEntryTag(EntryTagEntity(entryId = entryId, tagId = tagId))
+            if (labelId != null) {
+                database.labelDao().insertEntryLabel(EntryLabelEntity(entryId = entryId, labelId = labelId))
             }
         }
 }
@@ -1993,7 +1993,7 @@ class DataTransferRepositoryImpl @Inject constructor(
         val accountName = accounts.associate { it.id to it.name }
         val categories = database.categoryDao().getAll()
         val pathById = categoryPaths(categories)
-        val tagsByEntry = database.tagDao().allEntryTags().groupBy({ it.entryId }, { it.name })
+        val labelsByEntry = database.labelDao().allEntryLabels().groupBy({ it.entryId }, { it.name })
 
         val rows = mutableListOf<TransactionCsvCodec.Row>()
         database.transferDao().getAllGroups().forEach { group ->
@@ -2010,7 +2010,7 @@ class DataTransferRepositoryImpl @Inject constructor(
                 description = group.description,
                 payee = "",
                 category = "",
-                tags = emptyList(),
+                labels = emptyList(),
                 groupId = group.id,
                 externalId = "",
             )
@@ -2025,7 +2025,7 @@ class DataTransferRepositoryImpl @Inject constructor(
                 description = group.description,
                 payee = "",
                 category = "",
-                tags = emptyList(),
+                labels = emptyList(),
                 groupId = group.id,
                 externalId = "",
             )
@@ -2037,7 +2037,7 @@ class DataTransferRepositoryImpl @Inject constructor(
             if (type != EntryType.INCOME && type != EntryType.EXPENSE) return@forEach
             val currency = CurrencyCode.of(entry.currency)
             val account = accountName[entry.accountId] ?: entry.accountId
-            val tags = tagsByEntry[entry.id].orEmpty().sorted()
+            val labels = labelsByEntry[entry.id].orEmpty().sorted()
             if (row.lines.isNotEmpty()) {
                 row.lines.sortedBy { it.position }.forEach { line ->
                     rows += TransactionCsvCodec.Row(
@@ -2051,7 +2051,7 @@ class DataTransferRepositoryImpl @Inject constructor(
                         description = entry.description,
                         payee = entry.payee.orEmpty(),
                         category = pathById[line.categoryId].orEmpty(),
-                        tags = tags,
+                        labels = labels,
                         groupId = entry.id,
                         externalId = "",
                     )
@@ -2068,7 +2068,7 @@ class DataTransferRepositoryImpl @Inject constructor(
                     description = entry.description,
                     payee = entry.payee.orEmpty(),
                     category = pathById[entry.categoryId].orEmpty(),
-                    tags = tags,
+                    labels = labels,
                     groupId = "",
                     externalId = "",
                 )
@@ -2531,7 +2531,7 @@ class DataTransferRepositoryImpl @Inject constructor(
             description = row.description,
             payee = row.payee,
             categoryPath = row.category,
-            tags = row.tags,
+            labels = row.labels,
             externalId = row.externalId,
         )
     }
@@ -2566,7 +2566,7 @@ class DataTransferRepositoryImpl @Inject constructor(
             description = first.description,
             payee = first.payee,
             lines = lines,
-            tags = first.tags,
+            labels = first.labels,
             externalId = first.externalId,
         )
     }
@@ -2640,7 +2640,7 @@ class DataTransferRepositoryImpl @Inject constructor(
                         updatedAt = now,
                     ),
                 )
-                linkTags(database, entryId, unit.tags, now)
+                linkLabels(database, entryId, unit.labels, now)
             }
 
             is SplitUnit -> {
@@ -2667,7 +2667,7 @@ class DataTransferRepositoryImpl @Inject constructor(
                     EntryLineInput(categoryId = categoryId, amount = Money(minor, unit.currency))
                 }
                 writeLines(database, entryId, inputs)
-                linkTags(database, entryId, unit.tags, now)
+                linkLabels(database, entryId, unit.labels, now)
             }
 
             is TransferUnit -> {
@@ -2821,7 +2821,7 @@ class DataTransferRepositoryImpl @Inject constructor(
         val description: String,
         val payee: String,
         val categoryPath: String,
-        val tags: List<String>,
+        val labels: List<String>,
         val externalId: String,
     ) : ImportUnit {
         override fun key(): String =
@@ -2848,7 +2848,7 @@ class DataTransferRepositoryImpl @Inject constructor(
         val description: String,
         val payee: String,
         val lines: List<Pair<String, Long>>,
-        val tags: List<String>,
+        val labels: List<String>,
         val externalId: String,
     ) : ImportUnit {
         val totalMinor: Long = lines.sumOf { it.second }

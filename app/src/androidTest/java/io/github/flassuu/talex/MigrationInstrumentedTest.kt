@@ -70,6 +70,12 @@ class MigrationInstrumentedTest {
     }
 
     @Test
+    fun migratesVersion6To7() {
+        helper.createDatabase(databaseName, 6).close()
+        helper.runMigrationsAndValidate(databaseName, 7, true, TalexMigrations.MIGRATION_6_7).close()
+    }
+
+    @Test
     fun migratesVersion1To6AndKeepsData() = runBlocking {
         helper.createDatabase(databaseName, 1).use { db ->
             db.execSQL(
@@ -88,13 +94,14 @@ class MigrationInstrumentedTest {
 
         helper.runMigrationsAndValidate(
             databaseName,
-            6,
+            7,
             true,
             TalexMigrations.MIGRATION_1_2,
             TalexMigrations.MIGRATION_2_3,
             TalexMigrations.MIGRATION_3_4,
             TalexMigrations.MIGRATION_4_5,
             TalexMigrations.MIGRATION_5_6,
+            TalexMigrations.MIGRATION_6_7,
         ).close()
 
         val database = Room.databaseBuilder(context, TalexDatabase::class.java, databaseName)
@@ -111,6 +118,8 @@ class MigrationInstrumentedTest {
         assertEquals(null, database.entryDao().getById("e1")?.refundedEntryId)
         // v6 leaves an existing category without an icon assigned.
         assertEquals(null, database.categoryDao().getById("c1")?.icon)
+        // v7 renames the tag tables to labels and keeps them empty.
+        assertEquals(null, database.accountDao().getById("acc")?.icon)
         database.close()
     }
 }

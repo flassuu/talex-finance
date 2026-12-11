@@ -24,7 +24,7 @@ data class SaveEntryInput(
     val payee: String? = null,
     val notes: String? = null,
     val categoryId: String? = null,
-    val tagNames: List<String> = emptyList(),
+    val labelNames: List<String> = emptyList(),
     val lines: List<EntryLineInput> = emptyList(),
     /** For a refund: the earlier expense it reverses (Q-042). */
     val refundedEntryId: String? = null,
@@ -102,7 +102,7 @@ class SaveEntryUseCase @Inject constructor(
             payee = input.payee?.trim()?.takeIf { it.isNotEmpty() },
             notes = input.notes?.trim()?.takeIf { it.isNotEmpty() },
             categoryId = if (input.lines.isEmpty()) input.categoryId else null,
-            tagNames = input.tagNames,
+            labelNames = input.labelNames,
             lines = input.lines,
             refundedEntryId = if (input.type == EntryType.REFUND) input.refundedEntryId else null,
         )

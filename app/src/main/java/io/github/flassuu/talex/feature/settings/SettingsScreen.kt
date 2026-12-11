@@ -87,7 +87,7 @@ fun SettingsScreen(
     onOpenFan: () -> Unit = {},
     onOpenCurrency: () -> Unit = {},
     onOpenCategories: () -> Unit = {},
-    onOpenTags: () -> Unit = {},
+    onOpenLabels: () -> Unit = {},
     onOpenSecurity: () -> Unit = {},
     onOpenInsights: () -> Unit = {},
     onOpenBackup: () -> Unit = {},
@@ -167,10 +167,10 @@ fun SettingsScreen(
                         onOpenCategories,
                     ),
                     HubItem(
-                        R.string.tags_title,
-                        R.string.settings_tags_hint,
+                        R.string.labels_title,
+                        R.string.settings_labels_hint,
                         Icons.AutoMirrored.Outlined.Label,
-                        onOpenTags,
+                        onOpenLabels,
                     ),
                 ),
             )

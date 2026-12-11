@@ -137,16 +137,16 @@
     <string name="category_other_income">Other</string>
 
     <!-- Tags -->
-    <string name="tags_title">Tags</string>
-    <string name="tags_empty">No tags yet</string>
-    <string name="tags_empty_hint">Add tags to transactions to group them across categories.</string>
-    <string name="tag_rename">Rename tag</string>
-    <string name="tag_name_label">Tag name</string>
-    <string name="tag_renamed">Tag renamed</string>
-    <string name="tag_created">Tag created</string>
-    <string name="tag_deleted">Tag deleted</string>
-    <string name="tag_delete_title">Delete tag</string>
-    <string name="tag_delete_confirm">Delete the tag “%1$s”? Transactions keep their data but lose this tag.</string>
+    <string name="labels_title">Labels</string>
+    <string name="labels_empty">No labels yet</string>
+    <string name="labels_empty_hint">Add labels to transactions to group them across categories.</string>
+    <string name="label_rename">Rename label</string>
+    <string name="label_name_label">Label name</string>
+    <string name="label_renamed">Label renamed</string>
+    <string name="label_created">Label created</string>
+    <string name="label_deleted">Label deleted</string>
+    <string name="label_delete_title">Delete label</string>
+    <string name="label_delete_confirm">Delete the label “%1$s”? Transactions keep their data but lose this label.</string>
 
     <!-- Transactions -->
     <string name="search_hint">Search description, payee or notes</string>
@@ -172,9 +172,9 @@
     <string name="entry_description_optional">Description</string>
     <string name="entry_payee_label">Payee</string>
     <string name="entry_notes_label">Notes</string>
-    <string name="entry_tags_label">Tags</string>
-    <string name="add_tag_action">Add tag</string>
-    <string name="remove_tag">Remove tag</string>
+    <string name="entry_labels_label">Labels</string>
+    <string name="add_label_action">Add label</string>
+    <string name="remove_label">Remove label</string>
     <string name="no_accounts_hint">Add an account before recording a transaction.</string>
     <string name="delete_entry">Delete transaction</string>
     <string name="delete_entry_confirm">Delete this transaction? It will be hidden but kept in storage.</string>
@@ -369,7 +369,7 @@
     <string name="undo_deleted_transfer">Transfer deleted</string>
     <string name="undo_deleted_account">Account deleted</string>
     <string name="undo_deleted_category">Category deleted</string>
-    <string name="undo_deleted_tag">Tag deleted</string>
+    <string name="undo_deleted_label">Label deleted</string>
     <string name="undo_deleted_goal">Goal deleted</string>
     <string name="undo_deleted_recurring">Recurring rule deleted</string>
     <string name="undo_deleted_valuation">Valuation deleted</string>
@@ -600,8 +600,8 @@
     <string name="error_rate_fetch_failed">Could not fetch rates</string>
     <string name="error_refund_invalid">Link the refund to an earlier expense on the same account</string>
     <string name="error_date_invalid">Enter a valid date</string>
-    <string name="error_tag_not_found">Tag not found</string>
-    <string name="error_tag_exists">A tag with this name already exists</string>
+    <string name="error_label_not_found">Label not found</string>
+    <string name="error_label_exists">A label with this name already exists</string>
     <string name="error_unknown">Something went wrong</string>
 
     <!-- Security and privacy -->
@@ -676,7 +676,7 @@
     <string name="settings_currency_title">Currency &amp; Rates</string>
     <string name="settings_currency_hint">Base currency and rates</string>
     <string name="settings_categories_hint">Create, edit and archive</string>
-    <string name="settings_tags_hint">Rename and delete</string>
+    <string name="settings_labels_hint">Rename and delete</string>
     <string name="settings_security_group_hint">Passphrase, biometrics and lock</string>
     <string name="settings_about_title">About Talex</string>
     <string name="settings_about_hint">Version, license and links</string>
@@ -813,4 +813,6 @@
         <item quantity="one">%1$d subscription</item>
         <item quantity="other">%1$d subscriptions</item>
     </plurals>
+    <string name="settings_fan_size_value">Size: %1$d%%</string>
+    <string name="settings_fan_size_hint">From the shipped size to the largest.</string>
 </resources>

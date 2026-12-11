@@ -333,7 +333,6 @@ class AccountDetailViewModel @Inject constructor(
 fun AccountDetailScreen(
     onBack: () -> Unit,
     onOpenEntry: (String) -> Unit,
-    onOpenTransfer: (String) -> Unit,
     viewModel: AccountDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -482,7 +481,7 @@ fun AccountDetailScreen(
                                 accountName = null,
                                 category = entry.categoryId?.let { state.categories[it] },
                                 categoryColor = entryCategoryColor(entry, state.colors),
-                                onClick = transactionClick(entry, onOpenEntry, onOpenTransfer),
+                                onClick = transactionClick(entry, onOpenEntry),
                                 index = index,
                                 count = dayEntries.size,
                                 modifier = Modifier.padding(top = if (index == 0) 0.dp else 2.dp),

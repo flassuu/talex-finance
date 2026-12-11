@@ -4,16 +4,16 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 
 /**
- * Schema version 6 adds an assignable icon key to categories (Phase 9.3). See
- * ADR-0021 for the migration policy; every version bump is additive.
+ * Schema version 7 renames tags to labels, adds an assignable icon to labels and
+ * accounts, and keeps the category icon. See ADR-0021 for the migration policy.
  */
 @Database(
     entities = [
         AccountEntity::class,
         EntryEntity::class,
         CategoryEntity::class,
-        TagEntity::class,
-        EntryTagEntity::class,
+        LabelEntity::class,
+        EntryLabelEntity::class,
         SettingEntity::class,
         TransferGroupEntity::class,
         RateEntity::class,
@@ -24,14 +24,14 @@ import androidx.room.RoomDatabase
         GoalEntity::class,
         GoalContributionEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class TalexDatabase : RoomDatabase() {
     abstract fun accountDao(): AccountDao
     abstract fun entryDao(): EntryDao
     abstract fun categoryDao(): CategoryDao
-    abstract fun tagDao(): TagDao
+    abstract fun labelDao(): LabelDao
     abstract fun settingsDao(): SettingsDao
     abstract fun transferDao(): TransferDao
     abstract fun rateDao(): RateDao

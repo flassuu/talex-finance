@@ -40,16 +40,19 @@ class SeedDemoDataUseCase @Inject constructor(
     suspend operator fun invoke(today: LocalDate = LocalDate.now()): Outcome<Unit> {
         val currency = CurrencyCode.EUR
         categories.seedDefaults()
+        // Opening balances are dated a year back: a starting balance created today
+        // makes the net-worth chart jump from zero, which reads as a spike.
+        val start = today.minusYears(1).withDayOfMonth(1)
 
-        val checking = createAccount("Checking", AccountType.CHECKING, currency, 245_000, today)
+        val checking = createAccount("Checking", AccountType.CHECKING, currency, 245_000, start)
             ?: return Outcome.Failure(AppError.UNKNOWN)
-        createAccount("Savings", AccountType.SAVINGS, currency, 600_000, today)
+        createAccount("Savings", AccountType.SAVINGS, currency, 600_000, start)
             ?: return Outcome.Failure(AppError.UNKNOWN)
-        val cash = createAccount("Cash", AccountType.CASH, currency, 12_000, today)
+        val cash = createAccount("Cash", AccountType.CASH, currency, 12_000, start)
             ?: return Outcome.Failure(AppError.UNKNOWN)
-        createAccount("Investments", AccountType.INVESTMENT, currency, 1_200_000, today)
+        createAccount("Investments", AccountType.INVESTMENT, currency, 1_200_000, start)
             ?: return Outcome.Failure(AppError.UNKNOWN)
-        createAccount("Car loan", AccountType.LOAN, currency, -450_000, today)
+        createAccount("Car loan", AccountType.LOAN, currency, -450_000, start)
             ?: return Outcome.Failure(AppError.UNKNOWN)
         // A second currency makes the cross-currency history and conversions real.
         val travel = createAccount(
@@ -57,7 +60,7 @@ class SeedDemoDataUseCase @Inject constructor(
             AccountType.CHECKING,
             CurrencyCode.USD,
             90_000,
-            today,
+            start,
         ) ?: return Outcome.Failure(AppError.UNKNOWN)
 
         val byKey = categories.observeCategories().first().associateBy { it.stableKey }
@@ -82,18 +85,21 @@ class SeedDemoDataUseCase @Inject constructor(
         )
 
         val entries = buildList {
-            // Four completed months of regular activity, varied so the charts read
-            // like real history instead of a single cluster.
-            for (monthsAgo in 4L downTo 1L) {
+            // A full year of regular activity with a slow seasonal drift, so the
+            // charts read like a real history instead of one spike.
+            for (monthsAgo in 12L downTo 1L) {
                 val monthStart = today.minusMonths(monthsAgo).withDayOfMonth(1)
                 val variation = ((monthsAgo * 7) % 5) * 1_500
+                val seasonal = (monthsAgo % 3) * 1_200
                 add(income(280_000 + variation, monthStart))
-                add(expense(checking, 95_000 + variation, monthStart, "housing", "Rent"))
+                add(expense(checking, 95_000 + seasonal, monthStart, "housing", "Rent"))
                 add(expense(checking, 1_299, monthStart.plusDays(14), "entertainment", "Streaming"))
                 add(expense(checking, 22_000 + variation, monthStart.plusDays(6), "food_groceries", "Groceries"))
                 add(expense(checking, 8_000 + variation, monthStart.plusDays(20), "food_restaurants", "Dinner"))
                 add(expense(cash, 7_000 + variation, monthStart.plusDays(9), "transport", "Fuel"))
                 add(expense(checking, 4_000, monthStart.plusDays(3), "health", "Pharmacy"))
+                add(expense(checking, 3_500 + seasonal, monthStart.plusDays(11), "shopping", "Shopping"))
+                add(expense(checking, 2_900, monthStart.plusDays(24), "entertainment", "Cinema"))
             }
             // The current month, always dated before today.
             fun daysAgo(days: Long) = today.minusDays(days.coerceAtMost((today.dayOfMonth - 1).toLong()))
@@ -121,7 +127,7 @@ class SeedDemoDataUseCase @Inject constructor(
                 destinationAccountId = travel.id,
                 sourceAmount = Money(50_000, currency),
                 destinationAmount = Money(54_500, CurrencyCode.USD),
-                date = today.minusMonths(2).plusDays(4),
+                date = today.minusMonths(7).plusDays(4),
                 description = "Trip budget",
             ),
         )
@@ -142,15 +148,15 @@ class SeedDemoDataUseCase @Inject constructor(
                     description = title,
                     categoryId = byKey[key]?.id,
                     frequency = Frequency.MONTHLY,
-                    anchorDate = today.minusMonths(1).withDayOfMonth(1),
+                    anchorDate = start,
                     active = true,
                 ),
             )
         }
 
-        byKey["food_groceries"]?.let { budgets.setLimit(it.id, Money(35_000, currency), today) }
-        byKey["food_restaurants"]?.let { budgets.setLimit(it.id, Money(12_000, currency), today) }
-        byKey["transport"]?.let { budgets.setLimit(it.id, Money(10_000, currency), today) }
+        byKey["food_groceries"]?.let { budgets.setLimit(it.id, Money(35_000, currency), start) }
+        byKey["food_restaurants"]?.let { budgets.setLimit(it.id, Money(12_000, currency), start) }
+        byKey["transport"]?.let { budgets.setLimit(it.id, Money(10_000, currency), start) }
 
         val goal = goals.create(
             GoalInput(
@@ -160,14 +166,16 @@ class SeedDemoDataUseCase @Inject constructor(
             ),
         )
         if (goal is Outcome.Success) {
-            goals.addContribution(
-                goal.value.id,
-                GoalContributionInput(Money(30_000, currency), today.minusMonths(2)),
-            )
-            goals.addContribution(
-                goal.value.id,
-                GoalContributionInput(Money(20_000, currency), today.minusMonths(1)),
-            )
+            // Six monthly deposits across the year, so the goal pace is real.
+            for (monthsAgo in 6L downTo 1L) {
+                goals.addContribution(
+                    goal.value.id,
+                    GoalContributionInput(
+                        Money(8_000 + (monthsAgo % 3) * 1_000, currency),
+                        today.minusMonths(monthsAgo),
+                    ),
+                )
+            }
         }
 
         // A completed goal exercises the motivation feed.
@@ -181,19 +189,19 @@ class SeedDemoDataUseCase @Inject constructor(
         if (emergency is Outcome.Success) {
             goals.addContribution(
                 emergency.value.id,
-                GoalContributionInput(Money(30_000, currency), today.minusMonths(2)),
+                GoalContributionInput(Money(30_000, currency), today.minusMonths(5)),
             )
             goals.addContribution(
                 emergency.value.id,
-                GoalContributionInput(Money(20_000, currency), today.minusMonths(1)),
+                GoalContributionInput(Money(20_000, currency), today.minusMonths(2)),
             )
         }
 
         val property = createAccount("Apartment", AccountType.PROPERTY, currency, null, today)
             ?: return Outcome.Failure(AppError.UNKNOWN)
-        valuations.add(property.id, ValuationInput(Money(17_400_000, currency), today.minusMonths(3)))
-        valuations.add(property.id, ValuationInput(Money(17_900_000, currency), today.minusMonths(2)))
-        valuations.add(property.id, ValuationInput(Money(18_000_000, currency), today.minusMonths(1)))
+        valuations.add(property.id, ValuationInput(Money(16_800_000, currency), start))
+        valuations.add(property.id, ValuationInput(Money(17_400_000, currency), today.minusMonths(8)))
+        valuations.add(property.id, ValuationInput(Money(17_900_000, currency), today.minusMonths(4)))
         valuations.add(property.id, ValuationInput(Money(18_200_000, currency), today))
 
         return Outcome.Success(Unit)

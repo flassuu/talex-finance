@@ -248,6 +248,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setFan(sectors: List<QuickAddType>) = fanPreferences.set(sectors)
 
+    val fanScale: StateFlow<Float> = fanPreferences.scale
+
+    fun setFanScale(value: Float) = fanPreferences.setScale(value)
+
     fun toggleFan(type: QuickAddType) = fanPreferences.toggle(type)
 
     fun moveFanBy(type: QuickAddType, delta: Int) = fanPreferences.moveBy(type, delta)

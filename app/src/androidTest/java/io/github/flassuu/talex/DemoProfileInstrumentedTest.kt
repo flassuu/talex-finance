@@ -11,6 +11,8 @@ import io.github.flassuu.talex.data.repository.BudgetRepositoryImpl
 import io.github.flassuu.talex.data.repository.CategoryRepositoryImpl
 import io.github.flassuu.talex.data.repository.EntryRepositoryImpl
 import io.github.flassuu.talex.data.repository.GoalRepositoryImpl
+import io.github.flassuu.talex.data.repository.RecurringRepositoryImpl
+import io.github.flassuu.talex.data.repository.TransferRepositoryImpl
 import io.github.flassuu.talex.data.repository.SettingsRepositoryImpl
 import io.github.flassuu.talex.data.repository.ValuationRepositoryImpl
 import io.github.flassuu.talex.data.security.Argon2KeyDeriver
@@ -21,6 +23,7 @@ import io.github.flassuu.talex.data.security.DemoProfileStore
 import io.github.flassuu.talex.data.session.AppSessionManager
 import io.github.flassuu.talex.data.session.LockState
 import io.github.flassuu.talex.domain.usecase.SaveEntryUseCase
+import io.github.flassuu.talex.domain.usecase.SaveTransferUseCase
 import io.github.flassuu.talex.domain.usecase.SeedDemoDataUseCase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -59,6 +62,8 @@ class DemoProfileInstrumentedTest {
     private val budgets = BudgetRepositoryImpl(provider)
     private val goals = GoalRepositoryImpl(provider)
     private val valuations = ValuationRepositoryImpl(provider)
+    private val recurring = RecurringRepositoryImpl(provider)
+    private val transfers = TransferRepositoryImpl(provider)
 
     @After
     fun tearDown() = runBlocking {
@@ -83,6 +88,8 @@ class DemoProfileInstrumentedTest {
             budgets = budgets,
             goals = goals,
             valuations = valuations,
+            recurring = recurring,
+            saveTransfer = SaveTransferUseCase(accounts, transfers),
         )
         assertTrue(seed(LocalDate.now()) is Outcome.Success)
 

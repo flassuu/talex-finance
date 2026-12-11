@@ -52,6 +52,8 @@ data class Account(
     val risk: RiskTier = RiskTier.LOW,
     /** Optional reference monthly cash flow, display only; never a transaction (ADR-0035). */
     val referenceCashFlow: Money? = null,
+    /** An assignable icon key (schema v7); null falls back to the account type. */
+    val icon: String? = null,
 )
 
 enum class EntryType {
@@ -145,9 +147,11 @@ data class Category(
     val icon: String? = null,
 )
 
-data class Tag(
+data class Label(
     val id: String,
     val name: String,
+    /** An assignable icon key (schema v7). */
+    val icon: String? = null,
 )
 
 /** A linked pair of entries that move money between two accounts (ADR-0013). */
@@ -181,7 +185,7 @@ data class EntryInput(
     val payee: String? = null,
     val notes: String? = null,
     val categoryId: String? = null,
-    val tagNames: List<String> = emptyList(),
+    val labelNames: List<String> = emptyList(),
     val lines: List<EntryLineInput> = emptyList(),
     val sourceRuleId: String? = null,
     val schedulePeriod: String? = null,

@@ -214,9 +214,11 @@ class NavigationPreferences @Inject constructor(
 
     private fun load(): NavigationSetup {
         val legacySlots = prefs.getString(KEY_LEGACY_SLOTS, null)?.split(",") ?: emptyList()
-        val dock = prefs.getString(KEY_DOCK, null)?.split(",") ?: legacySlots
-        val fab = prefs.getString(KEY_FAB, null)?.split(",") ?: emptyList()
-        val hidden = prefs.getString(KEY_HIDDEN, null)?.split(",") ?: emptyList()
+        // "tags" was renamed to "labels" in 0.9.1; keep an existing choice.
+        fun migrate(list: List<String>) = list.map { if (it == "tags") "labels" else it }
+        val dock = migrate(prefs.getString(KEY_DOCK, null)?.split(",") ?: legacySlots)
+        val fab = migrate(prefs.getString(KEY_FAB, null)?.split(",") ?: emptyList())
+        val hidden = migrate(prefs.getString(KEY_HIDDEN, null)?.split(",") ?: emptyList())
         return sanitize(dock, fab, hidden)
     }
 
@@ -258,7 +260,7 @@ class NavigationPreferences @Inject constructor(
             RouteKeys.INSIGHTS,
             RouteKeys.CATEGORIES,
             RouteKeys.REPORTS,
-            RouteKeys.TAGS,
+            RouteKeys.LABELS,
             RouteKeys.SETTINGS,
         )
 

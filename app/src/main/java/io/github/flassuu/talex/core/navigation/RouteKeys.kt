@@ -16,6 +16,6 @@ object RouteKeys {
     const val CATEGORIES = "categories"
     const val INSIGHTS = "insights"
     const val REPORTS = "reports"
-    const val TAGS = "tags"
+    const val LABELS = "labels"
     const val SETTINGS = "settings"
 }

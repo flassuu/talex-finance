@@ -12,7 +12,7 @@ import io.github.flassuu.talex.domain.model.Entry
 import io.github.flassuu.talex.domain.model.EntryInput
 import io.github.flassuu.talex.domain.model.EntryLineInput
 import io.github.flassuu.talex.domain.model.EntryType
-import io.github.flassuu.talex.domain.model.Tag
+import io.github.flassuu.talex.domain.model.Label
 import io.github.flassuu.talex.domain.repository.AccountRepository
 import io.github.flassuu.talex.domain.repository.CategoryRepository
 import io.github.flassuu.talex.domain.repository.EntryRepository
@@ -404,7 +404,7 @@ class SaveEntryUseCaseTest {
         }
 
         override suspend fun delete(id: String): Outcome<Unit> = Outcome.Success(Unit)
-        override suspend fun tagsForEntry(id: String): List<Tag> = emptyList()
+        override suspend fun labelsForEntry(id: String): List<Label> = emptyList()
         override suspend fun existsForRulePeriod(ruleId: String, period: String): Boolean = false
 
         private fun toEntry(input: EntryInput) = Entry(

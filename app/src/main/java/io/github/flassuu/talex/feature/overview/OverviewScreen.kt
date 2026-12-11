@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -102,6 +103,7 @@ import javax.inject.Inject
 import kotlin.math.roundToLong
 import kotlin.math.abs
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -704,6 +706,29 @@ private fun OverviewBlockContent(
     }
 }
 
+/** The shared block container: one tonal card with a hairline rim. */
+@Composable
+private fun OverviewCard(
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            content = content,
+        )
+    }
+}
+
 /** A tonal card with one large metric and a short hint (Investments). */
 @Composable
 private fun OverviewValueCard(
@@ -712,26 +737,19 @@ private fun OverviewValueCard(
     hint: String,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 0.dp,
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(text = title, style = MaterialTheme.typography.titleMedium)
-            Text(
-                text = formatMoney(value),
-                style = MaterialTheme.typography.headlineSmall,
-                maxLines = 1,
-                modifier = Modifier.amountSemantics(),
-            )
-            Text(
-                text = hint,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+    OverviewCard(modifier = modifier) {
+        Text(text = title, style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = formatMoney(value),
+            style = MaterialTheme.typography.headlineSmall,
+            maxLines = 1,
+            modifier = Modifier.amountSemantics(),
+        )
+        Text(
+            text = hint,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -741,10 +759,11 @@ private fun AssetsBlock(
     liabilities: Money,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
+    OverviewCard(modifier = modifier) {
+        Text(
+            text = stringResource(R.string.overview_block_assets),
+            style = MaterialTheme.typography.titleMedium,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricTile(
                 title = stringResource(R.string.overview_assets),
@@ -787,25 +806,16 @@ private fun OverviewPreviewCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(text = title, style = MaterialTheme.typography.titleMedium)
-            if (hasContent) {
-                content()
-            } else {
-                Text(
-                    text = emptyText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+    OverviewCard(modifier = modifier) {
+        Text(text = title, style = MaterialTheme.typography.titleMedium)
+        if (hasContent) {
+            content()
+        } else {
+            Text(
+                text = emptyText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -965,8 +975,14 @@ private fun OverviewLayoutSheet(
         val moved = next.removeAt(from.index)
         next.add(to.index.coerceIn(0, next.size), moved)
         orderState.value = next
+        onOrderChange(next)
     }
-    TalexSheet(onDismiss = onDismiss, fullHeight = true, title = stringResource(R.string.overview_layout_title)) {
+    TalexSheet(
+        onDismiss = onDismiss,
+        fullHeight = true,
+        gesturesEnabled = false,
+        title = stringResource(R.string.overview_layout_title),
+    ) {
         Text(
             text = stringResource(R.string.overview_layout_hint),
             style = MaterialTheme.typography.bodyMedium,
@@ -975,7 +991,7 @@ private fun OverviewLayoutSheet(
         )
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.72f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             items(orderState.value, key = { it.key }) { block ->
@@ -1108,7 +1124,7 @@ private fun NetWorthHero(
         delta < 0 -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    // A percentage off a near-zero base is noise; show the amount change instead.
+    // A percenlabele off a near-zero base is noise; show the amount change instead.
     val shownPercent = deltaPercent?.takeIf { abs(it) <= 1.0 }
     val shownValue = selected?.let { trend.getOrNull(it) } ?: netWorth.amountMinor
     val shownDate = selected?.let { today.minusDays((trend.size - 1 - it).toLong()) }

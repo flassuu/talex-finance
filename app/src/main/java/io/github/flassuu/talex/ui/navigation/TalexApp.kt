@@ -106,8 +106,7 @@ import io.github.flassuu.talex.feature.settings.PrivacyViewModel
 import io.github.flassuu.talex.feature.settings.SecuritySettingsScreen
 import io.github.flassuu.talex.feature.settings.SettingsScreen
 import io.github.flassuu.talex.feature.setup.SetupScreen
-import io.github.flassuu.talex.feature.tags.TagsScreen
-import io.github.flassuu.talex.feature.transfers.TransferEditScreen
+import io.github.flassuu.talex.feature.labels.LabelsScreen
 import io.github.flassuu.talex.feature.unlock.UnlockScreen
 import io.github.flassuu.talex.ui.component.CalculatorController
 import io.github.flassuu.talex.ui.component.CalculatorOverlay
@@ -135,6 +134,7 @@ fun TalexApp(viewModel: AppViewModel = hiltViewModel()) {
     val summary by viewModel.recurringSummary.collectAsStateWithLifecycle()
     val setup by viewModel.navigationSetup.collectAsStateWithLifecycle()
     val fanSectors by viewModel.fanSectors.collectAsStateWithLifecycle()
+    val fanScale by viewModel.fanScale.collectAsStateWithLifecycle()
     val haptics = LocalTalexHaptics.current
     var wasLocked by remember { mutableStateOf(false) }
 
@@ -157,6 +157,7 @@ fun TalexApp(viewModel: AppViewModel = hiltViewModel()) {
                     dock = setup.dock,
                     fab = setup.fab,
                     fanSectors = fanSectors,
+                    fanScale = fanScale,
                     sortPreferences = viewModel.sortPreferences,
                     undoBus = viewModel.undoBus,
                 )
@@ -216,13 +217,21 @@ private fun MainShell(
     dock: List<String>,
     fab: List<String>,
     fanSectors: List<QuickAddType>,
+    fanScale: Float,
     sortPreferences: SortPreferences,
     undoBus: UndoBus,
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    var quickAddOpen by remember { mutableStateOf(false) }
+    // The dock highlights the section the user is in, including its child
+    // screens: opening the account editor from Accounts keeps Accounts active.
+    var activeSection by remember { mutableStateOf(Routes.OVERVIEW) }
+    LaunchedEffect(currentRoute) {
+        if (currentRoute != null && isTopLevelRoute(currentRoute)) {
+            activeSection = currentRoute
+        }
+    }
 
     val hazeState = remember { HazeState() }
     val dockScroll = rememberDockScrollState()
@@ -322,9 +331,6 @@ private fun MainShell(
                         onOpenEntry = { entryId ->
                             navController.navigate(Routes.entryEdit(entryId))
                         },
-                        onOpenTransfer = { transferId ->
-                            navController.navigate(Routes.transferEdit(transferId))
-                        },
                     )
                 }
                 composable(Routes.TRANSACTIONS_SEARCH) {
@@ -332,9 +338,6 @@ private fun MainShell(
                         startSearch = true,
                         onOpenEntry = { entryId ->
                             navController.navigate(Routes.entryEdit(entryId))
-                        },
-                        onOpenTransfer = { transferId ->
-                            navController.navigate(Routes.transferEdit(transferId))
                         },
                     )
                 }
@@ -350,15 +353,6 @@ private fun MainShell(
                 ) {
                     EntryEditScreen(onDone = { navController.popBackStack() })
                 }
-                composable(Routes.TRANSFER_NEW) {
-                    TransferEditScreen(onDone = { navController.popBackStack() })
-                }
-                composable(
-                    route = Routes.TRANSFER_EDIT,
-                    arguments = listOf(navArgument("transferId") { type = NavType.StringType }),
-                ) {
-                    TransferEditScreen(onDone = { navController.popBackStack() })
-                }
                 composable(
                     route = Routes.TRANSACTIONS_FILTERED,
                     arguments = listOf(navArgument("categoryId") { type = NavType.StringType }),
@@ -366,9 +360,6 @@ private fun MainShell(
                     TransactionsScreen(
                         onOpenEntry = { entryId ->
                             navController.navigate(Routes.entryEdit(entryId))
-                        },
-                        onOpenTransfer = { transferId ->
-                            navController.navigate(Routes.transferEdit(transferId))
                         },
                     )
                 }
@@ -395,9 +386,6 @@ private fun MainShell(
                         onBack = { navController.popBackStack() },
                         onOpenEntry = { entryId ->
                             navController.navigate(Routes.entryEdit(entryId))
-                        },
-                        onOpenTransfer = { transferId ->
-                            navController.navigate(Routes.transferEdit(transferId))
                         },
                     )
                 }
@@ -432,7 +420,7 @@ private fun MainShell(
                         onOpenFan = { navController.navigate(Routes.FAN) },
                         onOpenCurrency = { navController.navigate(Routes.CURRENCY) },
                         onOpenCategories = { navController.navigate(Routes.CATEGORIES) },
-                        onOpenTags = { navController.navigate(Routes.TAGS) },
+                        onOpenLabels = { navController.navigate(Routes.LABELS) },
                         onOpenSecurity = { navController.navigate(Routes.SECURITY) },
                         onOpenInsights = { navController.navigate(Routes.INSIGHTS_SETTINGS) },
                         onOpenBackup = { navController.navigate(Routes.BACKUP) },
@@ -475,11 +463,12 @@ private fun MainShell(
                 composable(Routes.CHANGE_BASE_CURRENCY) {
                     ChangeBaseCurrencyScreen(onBack = { navController.popBackStack() })
                 }
-                composable(Routes.TAGS) { TagsScreen() }
+                composable(Routes.LABELS) { LabelsScreen() }
             }
         }
         TalexFloatingDock(
             currentRoute = currentRoute,
+            selectedRoute = activeSection,
             slots = dock,
             fabRoutes = fab,
             hazeState = hazeState,
@@ -500,11 +489,11 @@ private fun MainShell(
                     navController.navigate(Routes.entryNew("EXPENSE"))
                 }
             },
-            onQuickAddLongPress = { quickAddOpen = true },
             fanSectors = fanSectors,
+            fanScale = fanScale,
             onFanSelect = { type ->
                 val route = when (type) {
-                    QuickAddType.TRANSFER -> Routes.TRANSFER_NEW
+                    QuickAddType.TRANSFER -> Routes.entryNew("TRANSFER")
                     else -> Routes.entryNew(type.key)
                 }
                 if (route != navController.currentDestination?.route) {
@@ -528,55 +517,6 @@ private fun MainShell(
                 label = "snackbarBottom",
             )
             TalexSnackbarHost(snackbarHostState, bottomPadding = snackbarBottom)
-        }
-        if (quickAddOpen) {
-            ModalBottomSheet(
-                onDismissRequest = { quickAddOpen = false },
-                sheetState = rememberModalBottomSheetState(),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .navigationBarsPadding()
-                        .padding(16.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.quick_add_title),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    TalexSegmentedGroup(modifier = Modifier.padding(top = 12.dp)) {
-                        SegmentedListItem(
-                            title = stringResource(R.string.entry_type_expense),
-                            index = 0,
-                            count = 3,
-                            leadingIcon = Icons.Outlined.SouthWest,
-                            onClick = {
-                                quickAddOpen = false
-                                navController.navigate(Routes.entryNew("EXPENSE"))
-                            },
-                        )
-                        SegmentedListItem(
-                            title = stringResource(R.string.entry_type_income),
-                            index = 1,
-                            count = 3,
-                            leadingIcon = Icons.Outlined.NorthEast,
-                            onClick = {
-                                quickAddOpen = false
-                                navController.navigate(Routes.entryNew("INCOME"))
-                            },
-                        )
-                        SegmentedListItem(
-                            title = stringResource(R.string.entry_type_transfer),
-                            index = 2,
-                            count = 3,
-                            leadingIcon = Icons.Outlined.SwapHoriz,
-                            onClick = {
-                                quickAddOpen = false
-                                navController.navigate(Routes.TRANSFER_NEW)
-                            },
-                        )
-                    }
-                }
-            }
         }
         if (calculator.request != null) {
             if (dialogCount > 0) {
@@ -683,7 +623,7 @@ private val TopLevelRoutes = setOf(
     Routes.INSIGHTS,
     Routes.CATEGORIES,
     Routes.REPORTS,
-    Routes.TAGS,
+    Routes.LABELS,
     Routes.SETTINGS,
 )
 

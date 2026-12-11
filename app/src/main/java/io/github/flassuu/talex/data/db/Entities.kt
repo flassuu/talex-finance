@@ -20,6 +20,8 @@ data class AccountEntity(
     val role: String? = null,
     val risk: String? = null,
     @ColumnInfo(name = "reference_cash_flow_minor") val referenceCashFlowMinor: Long? = null,
+    // An assignable account icon key (schema v7); null falls back to the type glyph.
+    val icon: String? = null,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
 )
@@ -90,19 +92,21 @@ data class CategoryEntity(
 )
 
 @Entity(
-    tableName = "tags",
+    tableName = "labels",
     indices = [Index(value = ["name_normalized"], unique = true)],
 )
-data class TagEntity(
+data class LabelEntity(
     @PrimaryKey val id: String,
     val name: String,
     @ColumnInfo(name = "name_normalized") val nameNormalized: String,
+    /** An assignable label icon key (schema v7). */
+    val icon: String? = null,
     @ColumnInfo(name = "created_at") val createdAt: Long,
 )
 
 @Entity(
-    tableName = "entry_tags",
-    primaryKeys = ["entry_id", "tag_id"],
+    tableName = "entry_labels",
+    primaryKeys = ["entry_id", "label_id"],
     foreignKeys = [
         ForeignKey(
             entity = EntryEntity::class,
@@ -111,17 +115,17 @@ data class TagEntity(
             onDelete = ForeignKey.CASCADE,
         ),
         ForeignKey(
-            entity = TagEntity::class,
+            entity = LabelEntity::class,
             parentColumns = ["id"],
-            childColumns = ["tag_id"],
+            childColumns = ["label_id"],
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index("tag_id")],
+    indices = [Index("label_id")],
 )
-data class EntryTagEntity(
+data class EntryLabelEntity(
     @ColumnInfo(name = "entry_id") val entryId: String,
-    @ColumnInfo(name = "tag_id") val tagId: String,
+    @ColumnInfo(name = "label_id") val labelId: String,
 )
 
 @Entity(tableName = "settings")
@@ -264,8 +268,8 @@ data class GoalWithTotal(
     @ColumnInfo(name = "current_minor") val currentMinor: Long,
 )
 
-/** One tag name linked to an entry, used by the CSV export. */
-data class EntryTagName(
+/** One label name linked to an entry, used by the CSV export. */
+data class EntryLabelName(
     @ColumnInfo(name = "entry_id") val entryId: String,
     val name: String,
 )

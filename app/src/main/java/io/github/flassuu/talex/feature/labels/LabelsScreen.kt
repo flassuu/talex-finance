@@ -1,4 +1,4 @@
-package io.github.flassuu.talex.feature.tags
+package io.github.flassuu.talex.feature.labels
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,7 +45,7 @@ import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.errorMessage
 
 @Composable
-fun TagsScreen(viewModel: TagsViewModel = hiltViewModel()) {
+fun LabelsScreen(viewModel: LabelsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val hostState = remember { SnackbarHostState() }
     val messageText = state.message?.let { message ->
@@ -59,7 +59,7 @@ fun TagsScreen(viewModel: TagsViewModel = hiltViewModel()) {
     }
 
     TalexScreen(
-        title = stringResource(R.string.tags_title),
+        title = stringResource(R.string.labels_title),
         actions = {
             IconButton(onClick = viewModel::startCreate) {
                 Icon(
@@ -70,19 +70,19 @@ fun TagsScreen(viewModel: TagsViewModel = hiltViewModel()) {
         },
         snackbarHost = { TalexSnackbarHost(hostState) },
     ) { padding ->
-        if (state.tags.isEmpty()) {
+        if (state.labels.isEmpty()) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(
-                    text = stringResource(R.string.tags_empty),
+                    text = stringResource(R.string.labels_empty),
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = stringResource(R.string.tags_empty_hint),
+                    text = stringResource(R.string.labels_empty_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -92,18 +92,18 @@ fun TagsScreen(viewModel: TagsViewModel = hiltViewModel()) {
                 modifier = Modifier.fillMaxSize().padding(padding).fillMaxWidth(),
                 contentPadding = dockContentPadding(),
             ) {
-                items(state.tags, key = { it.id }) { tag ->
+                items(state.labels, key = { it.id }) { label ->
                     ListItem(
-                        headlineContent = { Text(tag.name) },
+                        headlineContent = { Text(label.name) },
                         trailingContent = {
                             Row {
-                                IconButton(onClick = { viewModel.startRename(tag) }) {
+                                IconButton(onClick = { viewModel.startRename(label) }) {
                                     Icon(
                                         imageVector = Icons.Outlined.Edit,
-                                        contentDescription = stringResource(R.string.tag_rename),
+                                        contentDescription = stringResource(R.string.label_rename),
                                     )
                                 }
-                                IconButton(onClick = { viewModel.requestDelete(tag) }) {
+                                IconButton(onClick = { viewModel.requestDelete(label) }) {
                                     Icon(
                                         imageVector = Icons.Outlined.Delete,
                                         contentDescription = stringResource(R.string.delete_action),
@@ -118,7 +118,7 @@ fun TagsScreen(viewModel: TagsViewModel = hiltViewModel()) {
     }
 
     state.rename?.let { rename ->
-        RenameTagDialog(
+        RenameLabelDialog(
             state = rename,
             onNameChange = viewModel::onNameChange,
             onConfirm = viewModel::confirmRename,
@@ -127,7 +127,7 @@ fun TagsScreen(viewModel: TagsViewModel = hiltViewModel()) {
     }
 
     state.create?.let { create ->
-        CreateTagDialog(
+        CreateLabelDialog(
             state = create,
             onNameChange = viewModel::onCreateNameChange,
             onConfirm = viewModel::confirmCreate,
@@ -135,11 +135,11 @@ fun TagsScreen(viewModel: TagsViewModel = hiltViewModel()) {
         )
     }
 
-    state.delete?.let { tag ->
+    state.delete?.let { label ->
         TalexDialog(
             onDismissRequest = viewModel::cancelDelete,
-            title = { Text(stringResource(R.string.tag_delete_title)) },
-            text = { Text(stringResource(R.string.tag_delete_confirm, tag.name)) },
+            title = { Text(stringResource(R.string.label_delete_title)) },
+            text = { Text(stringResource(R.string.label_delete_confirm, label.name)) },
             confirmButton = {
                 TextButton(onClick = viewModel::confirmDelete) {
                     Text(stringResource(R.string.delete_action))
@@ -155,21 +155,21 @@ fun TagsScreen(viewModel: TagsViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun CreateTagDialog(
-    state: TagsViewModel.CreateState,
+private fun CreateLabelDialog(
+    state: LabelsViewModel.CreateState,
     onNameChange: (String) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     TalexDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.add_tag_action)) },
+        title = { Text(stringResource(R.string.add_label_action)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 TalexTextField(
                     value = state.name,
                     onValueChange = onNameChange,
-                    label = stringResource(R.string.tag_name_label),
+                    label = stringResource(R.string.label_name_label),
                     singleLine = true,
                     isError = state.error != null,
                     modifier = Modifier.fillMaxWidth(),
@@ -195,21 +195,21 @@ private fun CreateTagDialog(
 }
 
 @Composable
-private fun RenameTagDialog(
-    state: TagsViewModel.RenameState,
+private fun RenameLabelDialog(
+    state: LabelsViewModel.RenameState,
     onNameChange: (String) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     TalexDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.tag_rename)) },
+        title = { Text(stringResource(R.string.label_rename)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 TalexTextField(
                     value = state.name,
                     onValueChange = onNameChange,
-                    label = stringResource(R.string.tag_name_label),
+                    label = stringResource(R.string.label_name_label),
                     singleLine = true,
                     isError = state.error != null,
                     modifier = Modifier.fillMaxWidth(),

@@ -134,8 +134,8 @@ interface EntryDao {
     @Query("DELETE FROM entries WHERE id = :id")
     suspend fun deleteById(id: String)
 
-    @Query("DELETE FROM entry_tags WHERE entry_id IN (SELECT id FROM entries WHERE account_id = :accountId)")
-    suspend fun deleteTagsForAccount(accountId: String)
+    @Query("DELETE FROM entry_labels WHERE entry_id IN (SELECT id FROM entries WHERE account_id = :accountId)")
+    suspend fun deleteLabelsForAccount(accountId: String)
 
     @Query("DELETE FROM entry_lines WHERE entry_id IN (SELECT id FROM entries WHERE account_id = :accountId)")
     suspend fun deleteLinesForAccount(accountId: String)
@@ -146,8 +146,8 @@ interface EntryDao {
     @Query("SELECT * FROM entries WHERE account_id = :accountId")
     suspend fun allForAccount(accountId: String): List<EntryEntity>
 
-    @Query("SELECT * FROM entry_tags WHERE entry_id IN (SELECT id FROM entries WHERE account_id = :accountId)")
-    suspend fun tagsForAccount(accountId: String): List<EntryTagEntity>
+    @Query("SELECT * FROM entry_labels WHERE entry_id IN (SELECT id FROM entries WHERE account_id = :accountId)")
+    suspend fun labelsForAccount(accountId: String): List<EntryLabelEntity>
 
     @Query("SELECT * FROM entry_lines WHERE entry_id IN (SELECT id FROM entries WHERE account_id = :accountId)")
     suspend fun linesForAccount(accountId: String): List<EntryLineEntity>
@@ -211,65 +211,65 @@ interface CategoryDao {
 }
 
 @Dao
-interface TagDao {
+interface LabelDao {
 
-    @Query("SELECT * FROM tags ORDER BY name COLLATE NOCASE ASC")
-    fun observeAll(): Flow<List<TagEntity>>
+    @Query("SELECT * FROM labels ORDER BY name COLLATE NOCASE ASC")
+    fun observeAll(): Flow<List<LabelEntity>>
 
-    @Query("SELECT * FROM tags WHERE name_normalized = :normalized LIMIT 1")
-    suspend fun findByNormalizedName(normalized: String): TagEntity?
+    @Query("SELECT * FROM labels WHERE name_normalized = :normalized LIMIT 1")
+    suspend fun findByNormalizedName(normalized: String): LabelEntity?
 
-    @Query("SELECT * FROM tags WHERE id = :id LIMIT 1")
-    suspend fun getById(id: String): TagEntity?
+    @Query("SELECT * FROM labels WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): LabelEntity?
 
-    @Query("UPDATE tags SET name = :name, name_normalized = :normalized WHERE id = :id")
+    @Query("UPDATE labels SET name = :name, name_normalized = :normalized WHERE id = :id")
     suspend fun updateName(id: String, name: String, normalized: String)
 
-    @Query("DELETE FROM tags WHERE id = :id")
+    @Query("DELETE FROM labels WHERE id = :id")
     suspend fun deleteById(id: String)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insert(entity: TagEntity)
+    suspend fun insert(entity: LabelEntity)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertEntryTag(entity: EntryTagEntity)
+    suspend fun insertEntryLabel(entity: EntryLabelEntity)
 
     @Query(
         """
-        SELECT t.* FROM tags t
-        INNER JOIN entry_tags et ON et.tag_id = t.id
+        SELECT t.* FROM labels t
+        INNER JOIN entry_labels et ON et.label_id = t.id
         WHERE et.entry_id = :entryId
         ORDER BY t.name COLLATE NOCASE ASC
         """,
     )
-    fun observeForEntry(entryId: String): Flow<List<TagEntity>>
+    fun observeForEntry(entryId: String): Flow<List<LabelEntity>>
 
     @Query(
         """
-        SELECT t.* FROM tags t
-        INNER JOIN entry_tags et ON et.tag_id = t.id
+        SELECT t.* FROM labels t
+        INNER JOIN entry_labels et ON et.label_id = t.id
         WHERE et.entry_id = :entryId
         ORDER BY t.name COLLATE NOCASE ASC
         """,
     )
-    suspend fun getForEntry(entryId: String): List<TagEntity>
+    suspend fun getForEntry(entryId: String): List<LabelEntity>
 
-    @Query("DELETE FROM entry_tags WHERE entry_id = :entryId")
-    suspend fun deleteTagsForEntry(entryId: String)
+    @Query("DELETE FROM entry_labels WHERE entry_id = :entryId")
+    suspend fun deleteLabelsForEntry(entryId: String)
 
-    @Query("SELECT entry_id FROM entry_tags WHERE tag_id = :tagId")
-    suspend fun entryIdsForTag(tagId: String): List<String>
+    @Query("SELECT entry_id FROM entry_labels WHERE label_id = :labelId")
+    suspend fun entryIdsForLabel(labelId: String): List<String>
 
-    @Query("SELECT * FROM entry_tags WHERE entry_id = :entryId")
-    suspend fun linksForEntry(entryId: String): List<EntryTagEntity>
+    @Query("SELECT * FROM entry_labels WHERE entry_id = :entryId")
+    suspend fun linksForEntry(entryId: String): List<EntryLabelEntity>
 
     @Query(
         """
-        SELECT et.entry_id AS entry_id, t.name AS name FROM entry_tags et
-        INNER JOIN tags t ON t.id = et.tag_id
+        SELECT et.entry_id AS entry_id, t.name AS name FROM entry_labels et
+        INNER JOIN labels t ON t.id = et.label_id
         """,
     )
-    suspend fun allEntryTags(): List<EntryTagName>
+    suspend fun allEntryLabels(): List<EntryLabelName>
 }
 
 @Dao

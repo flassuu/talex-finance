@@ -12,8 +12,8 @@ import io.github.flassuu.talex.data.db.AccountEntity
 import io.github.flassuu.talex.data.db.CategoryEntity
 import io.github.flassuu.talex.data.db.DatabaseProvider
 import io.github.flassuu.talex.data.db.EntryEntity
-import io.github.flassuu.talex.data.db.EntryTagEntity
-import io.github.flassuu.talex.data.db.TagEntity
+import io.github.flassuu.talex.data.db.EntryLabelEntity
+import io.github.flassuu.talex.data.db.LabelEntity
 import io.github.flassuu.talex.data.db.TalexDatabase
 import io.github.flassuu.talex.data.repository.AccountRepositoryImpl
 import io.github.flassuu.talex.data.repository.CategoryRepositoryImpl
@@ -47,7 +47,7 @@ class EntryRepositoryInstrumentedTest {
     }
 
     @Test
-    fun saveEntryUseCaseCreatesExpenseWithCategoryAndTags() = runBlocking {
+    fun saveEntryUseCaseCreatesExpenseWithCategoryAndLabels() = runBlocking {
         System.loadLibrary("sqlcipher")
         val database = open(key)
         database.openHelper.writableDatabase
@@ -68,7 +68,7 @@ class EntryRepositoryInstrumentedTest {
                 date = LocalDate.of(2026, 11, 11),
                 description = "Lunch",
                 categoryId = "cat",
-                tagNames = listOf("work", "Work"),
+                labelNames = listOf("work", "Work"),
             ),
         )
 
@@ -125,7 +125,7 @@ class EntryRepositoryInstrumentedTest {
     }
 
     @Test
-    fun rawInsertWithCategoryAndTagSucceeds() = runBlocking {
+    fun rawInsertWithCategoryAndLabelSucceeds() = runBlocking {
         System.loadLibrary("sqlcipher")
         val database = open(key)
         database.openHelper.writableDatabase
@@ -146,10 +146,10 @@ class EntryRepositoryInstrumentedTest {
                     updatedAt = 0,
                 ),
             )
-            database.tagDao().insert(
-                TagEntity(id = "t1", name = "work", nameNormalized = "work", createdAt = 0),
+            database.labelDao().insert(
+                LabelEntity(id = "t1", name = "work", nameNormalized = "work", createdAt = 0),
             )
-            database.tagDao().insertEntryTag(EntryTagEntity(entryId = "e1", tagId = "t1"))
+            database.labelDao().insertEntryLabel(EntryLabelEntity(entryId = "e1", labelId = "t1"))
         }
 
         assertNotNull(database.entryDao().getById("e1"))

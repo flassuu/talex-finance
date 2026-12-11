@@ -137,16 +137,16 @@
     <string name="category_other_income">Sonstiges</string>
 
     <!-- Tags -->
-    <string name="tags_title">Tags</string>
-    <string name="tags_empty">Noch keine Tags</string>
-    <string name="tags_empty_hint">Füge Buchungen Tags hinzu, um sie kategorienübergreifend zu gruppieren.</string>
-    <string name="tag_rename">Tag umbenennen</string>
-    <string name="tag_name_label">Tag-Name</string>
-    <string name="tag_renamed">Tag umbenannt</string>
-    <string name="tag_created">Tag erstellt</string>
-    <string name="tag_deleted">Tag gelöscht</string>
-    <string name="tag_delete_title">Tag löschen</string>
-    <string name="tag_delete_confirm">Tag „%1$s“ löschen? Die Buchungen behalten ihre Daten, verlieren aber diesen Tag.</string>
+    <string name="labels_title">Labels</string>
+    <string name="labels_empty">Noch keine Labels</string>
+    <string name="labels_empty_hint">Füge Buchungen Labels hinzu, um sie kategorienübergreifend zu gruppieren.</string>
+    <string name="label_rename">Label umbenennen</string>
+    <string name="label_name_label">Label-Name</string>
+    <string name="label_renamed">Label umbenannt</string>
+    <string name="label_created">Label erstellt</string>
+    <string name="label_deleted">Label gelöscht</string>
+    <string name="label_delete_title">Label löschen</string>
+    <string name="label_delete_confirm">Label „%1$s“ löschen? Die Buchungen behalten ihre Daten, verlieren aber dieses Label.</string>
 
     <!-- Transactions -->
     <string name="search_hint">Beschreibung, Empfänger oder Notizen durchsuchen</string>
@@ -172,9 +172,9 @@
     <string name="entry_description_optional">Beschreibung</string>
     <string name="entry_payee_label">Empfänger</string>
     <string name="entry_notes_label">Notizen</string>
-    <string name="entry_tags_label">Tags</string>
-    <string name="add_tag_action">Tag hinzufügen</string>
-    <string name="remove_tag">Tag entfernen</string>
+    <string name="entry_labels_label">Labels</string>
+    <string name="add_label_action">Label hinzufügen</string>
+    <string name="remove_label">Label entfernen</string>
     <string name="no_accounts_hint">Füge ein Konto hinzu, bevor du eine Buchung erfasst.</string>
     <string name="delete_entry">Buchung löschen</string>
     <string name="delete_entry_confirm">Diese Buchung löschen? Sie wird ausgeblendet, bleibt aber gespeichert.</string>
@@ -369,7 +369,7 @@
     <string name="undo_deleted_transfer">Übertragung gelöscht</string>
     <string name="undo_deleted_account">Konto gelöscht</string>
     <string name="undo_deleted_category">Kategorie gelöscht</string>
-    <string name="undo_deleted_tag">Tag gelöscht</string>
+    <string name="undo_deleted_label">Label gelöscht</string>
     <string name="undo_deleted_goal">Ziel gelöscht</string>
     <string name="undo_deleted_recurring">Wiederkehrende Regel gelöscht</string>
     <string name="undo_deleted_valuation">Bewertung gelöscht</string>
@@ -599,8 +599,8 @@
     <string name="error_rate_fetch_failed">Kurse konnten nicht abgerufen werden</string>
     <string name="error_refund_invalid">Verknüpfe die Erstattung mit einer früheren Ausgabe auf demselben Konto</string>
     <string name="error_date_invalid">Gib ein gültiges Datum ein</string>
-    <string name="error_tag_not_found">Tag nicht gefunden</string>
-    <string name="error_tag_exists">Ein Tag mit diesem Namen existiert bereits</string>
+    <string name="error_label_not_found">Label nicht gefunden</string>
+    <string name="error_label_exists">Ein Label mit diesem Namen existiert bereits</string>
     <string name="error_unknown">Etwas ist schiefgelaufen</string>
 
     <!-- Security and privacy -->
@@ -675,7 +675,7 @@
     <string name="settings_currency_title">Währung &amp; Kurse</string>
     <string name="settings_currency_hint">Basiswährung und Kurse</string>
     <string name="settings_categories_hint">Erstellen, bearbeiten und archivieren</string>
-    <string name="settings_tags_hint">Umbenennen und löschen</string>
+    <string name="settings_labels_hint">Umbenennen und löschen</string>
     <string name="settings_security_group_hint">Passphrase, Biometrie und Sperre</string>
     <string name="settings_about_title">Über Talex</string>
     <string name="settings_about_hint">Version, Lizenz und Links</string>
@@ -812,6 +812,8 @@
         <item quantity="one">%1$d Abo</item>
         <item quantity="other">%1$d Abos</item>
     </plurals>
+    <string name="settings_fan_size_value">Größe: %1$d%%</string>
+    <string name="settings_fan_size_hint">Von der ausgelieferten Größe bis zur größten.</string>
 </resources>
 
 

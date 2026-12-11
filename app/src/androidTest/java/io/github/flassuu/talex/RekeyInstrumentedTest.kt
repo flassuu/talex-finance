@@ -58,8 +58,8 @@ class RekeyInstrumentedTest {
         database.close()
 
         val installed = context.getDatabasePath(databaseName)
-        val staged = context.getDatabasePath("$databaseName-old")
-        check(staged.renameTo(installed)) { "Could not install the exported database" }
+        val slabeled = context.getDatabasePath("$databaseName-old")
+        check(slabeled.renameTo(installed)) { "Could not install the exported database" }
 
         val reopened = open(databaseName, newKey)
         assertEquals("Card", reopened.accountDao().getById("acc")?.name)
@@ -79,9 +79,9 @@ class RekeyInstrumentedTest {
     private fun export(database: TalexDatabase, target: java.io.File, key: ByteArray) {
         val sql = database.openHelper.writableDatabase as SQLiteDatabase
         sql.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
-        val stagingKey = "staging-passphrase-for-test"
+        val slabelingKey = "slabeling-passphrase-for-test"
         sql.rawExecSQL(
-            "ATTACH DATABASE '${target.absolutePath}' AS rekeyed KEY '$stagingKey'",
+            "ATTACH DATABASE '${target.absolutePath}' AS rekeyed KEY '$slabelingKey'",
         )
         try {
             sql.rawExecSQL("SELECT sqlcipher_export('rekeyed')")
@@ -90,7 +90,7 @@ class RekeyInstrumentedTest {
         }
         val copy = SQLiteDatabase.openDatabase(
             target.absolutePath,
-            stagingKey,
+            slabelingKey,
             null,
             SQLiteDatabase.OPEN_READWRITE,
             null,

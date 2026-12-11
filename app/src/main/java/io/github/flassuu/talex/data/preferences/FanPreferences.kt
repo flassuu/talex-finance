@@ -23,6 +23,10 @@ class FanPreferences @Inject constructor(
     private val _sectors = MutableStateFlow(load())
     val sectors: StateFlow<List<QuickAddType>> = _sectors.asStateFlow()
 
+    private val _scale = MutableStateFlow(loadScale())
+    /** The fan radius multiplier, from the shipped size to the largest. */
+    val scale: StateFlow<Float> = _scale.asStateFlow()
+
     /** Replaces the whole sector list, normalized by [QuickAddType.sanitize]. */
     fun set(sectors: List<QuickAddType>) {
         persist(sectors)
@@ -30,6 +34,15 @@ class FanPreferences @Inject constructor(
 
     /** Resets to the shipped four-sector fan. */
     fun reset() = persist(QuickAddType.DEFAULT_ORDER)
+
+    fun setScale(value: Float) {
+        val clamped = value.coerceIn(MIN_SCALE, MAX_SCALE)
+        prefs.edit().putFloat(KEY_SCALE, clamped).apply()
+        _scale.value = clamped
+    }
+
+    private fun loadScale(): Float =
+        prefs.getFloat(KEY_SCALE, DEFAULT_SCALE).coerceIn(MIN_SCALE, MAX_SCALE)
 
     /** Turns one type on (appended) or off, respecting the 2..5 bounds. */
     fun toggle(type: QuickAddType) {
@@ -84,5 +97,11 @@ class FanPreferences @Inject constructor(
     companion object {
         private const val PREFS = "talex.quick_add_fan"
         private const val KEY_SECTORS = "sectors"
+        private const val KEY_SCALE = "scale"
+
+        /** 1.0 is the shipped 132 dp ring; the slider grows it to 1.4x. */
+        const val MIN_SCALE = 1f
+        const val MAX_SCALE = 1.4f
+        const val DEFAULT_SCALE = 1.15f
     }
 }

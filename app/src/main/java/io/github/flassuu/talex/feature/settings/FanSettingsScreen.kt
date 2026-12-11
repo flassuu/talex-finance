@@ -2,6 +2,7 @@ package io.github.flassuu.talex.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,12 +49,14 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.core.appearance.LocalTalexPaddings
 import io.github.flassuu.talex.core.appearance.TalexPaddings
 import io.github.flassuu.talex.core.navigation.QuickAddType
+import io.github.flassuu.talex.data.preferences.FanPreferences
 import io.github.flassuu.talex.ui.component.DockClearance
 import io.github.flassuu.talex.ui.component.TalexLargeTopBar
 import io.github.flassuu.talex.ui.haptics.Feel
@@ -131,6 +135,7 @@ fun FanSettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val active by viewModel.fanSectors.collectAsStateWithLifecycle()
+    val fanScale by viewModel.fanScale.collectAsStateWithLifecycle()
     val haptics = LocalTalexHaptics.current
     val paddings = LocalTalexPaddings.current
     val rowHeight = 48.dp + paddings.medium
@@ -187,12 +192,35 @@ fun FanSettingsScreen(
         ) {
             items(slotsState.value, key = { it.key }) { slot ->
                 when (slot) {
-                    is FanSlot.Intro -> Text(
-                        text = stringResource(R.string.settings_fan_description),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    is FanSlot.Intro -> Column(
                         modifier = Modifier.padding(bottom = paddings.small),
-                    )
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_fan_description),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.settings_fan_size_value,
+                                (fanScale * 100).roundToInt(),
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Slider(
+                            value = fanScale,
+                            onValueChange = viewModel::setFanScale,
+                            valueRange = FanPreferences.MIN_SCALE..FanPreferences.MAX_SCALE,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_fan_size_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
 
                     is FanSlot.Header -> FanHeader(
                         title = if (slot.title == "sectors") {

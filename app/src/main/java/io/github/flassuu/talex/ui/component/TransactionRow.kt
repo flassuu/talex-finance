@@ -200,14 +200,12 @@ fun TalexDayHeader(day: LocalDate, net: Money?) {
     }
 }
 
-/** Opens the entry editor, the transfer editor, or nothing for system entries. */
+/** Opens the shared entry editor, or nothing for system entries. */
 fun transactionClick(
     entry: Entry,
     onOpenEntry: (String) -> Unit,
-    onOpenTransfer: (String) -> Unit,
 ): (() -> Unit)? = when (entry.type) {
     EntryType.OPENING, EntryType.ADJUSTMENT -> null
-    EntryType.TRANSFER -> entry.transferGroupId?.let { groupId -> { onOpenTransfer(groupId) } }
     else -> ({ onOpenEntry(entry.id) })
 }
 

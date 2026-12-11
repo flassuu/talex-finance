@@ -145,11 +145,37 @@ object TalexMigrations {
         }
     }
 
+    /**
+     * v6 -> v7: tags become labels, the label and account icon columns arrive,
+     * and the join table follows the rename. Additive apart from the rename; the
+     * indexes are recreated with the names Room expects.
+     */
+    val MIGRATION_6_7 = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `accounts` ADD COLUMN `icon` TEXT")
+            db.execSQL("ALTER TABLE `tags` RENAME TO `labels`")
+            db.execSQL("ALTER TABLE `labels` ADD COLUMN `icon` TEXT")
+            db.execSQL("ALTER TABLE `entry_tags` RENAME TO `entry_labels`")
+            db.execSQL("ALTER TABLE `entry_labels` RENAME COLUMN `tag_id` TO `label_id`")
+            db.execSQL("DROP INDEX IF EXISTS `index_tags_name_normalized`")
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_labels_name_normalized` " +
+                    "ON `labels` (`name_normalized`)",
+            )
+            db.execSQL("DROP INDEX IF EXISTS `index_entry_tags_tag_id`")
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_entry_labels_label_id` " +
+                    "ON `entry_labels` (`label_id`)",
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
         MIGRATION_3_4,
         MIGRATION_4_5,
         MIGRATION_5_6,
+        MIGRATION_6_7,
     )
 }

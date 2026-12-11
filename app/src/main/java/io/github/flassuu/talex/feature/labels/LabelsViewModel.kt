@@ -1,4 +1,4 @@
-package io.github.flassuu.talex.feature.tags
+package io.github.flassuu.talex.feature.labels
 
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
@@ -8,8 +8,8 @@ import io.github.flassuu.talex.R
 import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
 import io.github.flassuu.talex.core.undo.UndoBus
-import io.github.flassuu.talex.domain.model.Tag
-import io.github.flassuu.talex.domain.repository.TagRepository
+import io.github.flassuu.talex.domain.model.Label
+import io.github.flassuu.talex.domain.repository.LabelRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -20,13 +20,13 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class TagsViewModel @Inject constructor(
-    private val tags: TagRepository,
+class LabelsViewModel @Inject constructor(
+    private val labels: LabelRepository,
     private val undoBus: UndoBus,
 ) : ViewModel() {
 
     data class RenameState(
-        val tag: Tag,
+        val label: Label,
         val name: String,
         val error: AppError? = null,
         val busy: Boolean = false,
@@ -45,28 +45,28 @@ class TagsViewModel @Inject constructor(
     )
 
     data class UiState(
-        val tags: List<Tag> = emptyList(),
+        val labels: List<Label> = emptyList(),
         val rename: RenameState? = null,
         val create: CreateState? = null,
-        val delete: Tag? = null,
+        val delete: Label? = null,
         val message: UiMessage? = null,
     )
 
     private data class LocalState(
         val rename: RenameState? = null,
         val create: CreateState? = null,
-        val delete: Tag? = null,
+        val delete: Label? = null,
         val message: UiMessage? = null,
     )
 
     private val local = MutableStateFlow(LocalState())
 
-    val uiState: StateFlow<UiState> = combine(tags.observeTags(), local) { list, state ->
+    val uiState: StateFlow<UiState> = combine(labels.observeLabels(), local) { list, state ->
         UiState(list, state.rename, state.create, state.delete, state.message)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
-    fun startRename(tag: Tag) = local.update {
-        it.copy(rename = RenameState(tag = tag, name = tag.name))
+    fun startRename(label: Label) = local.update {
+        it.copy(rename = RenameState(label = label, name = label.name))
     }
 
     fun startCreate() = local.update { it.copy(create = CreateState()) }
@@ -86,9 +86,9 @@ class TagsViewModel @Inject constructor(
         }
         viewModelScope.launch {
             local.update { it.copy(create = create.copy(busy = true, error = null)) }
-            when (val result = tags.findOrCreate(create.name)) {
+            when (val result = labels.findOrCreate(create.name)) {
                 is Outcome.Success -> local.update {
-                    it.copy(create = null, message = UiMessage(res = R.string.tag_created))
+                    it.copy(create = null, message = UiMessage(res = R.string.label_created))
                 }
                 is Outcome.Failure -> local.update {
                     it.copy(create = create.copy(busy = false, error = result.error))
@@ -112,9 +112,9 @@ class TagsViewModel @Inject constructor(
         }
         viewModelScope.launch {
             local.update { it.copy(rename = rename.copy(busy = true, error = null)) }
-            when (val result = tags.rename(rename.tag.id, rename.name)) {
+            when (val result = labels.rename(rename.label.id, rename.name)) {
                 is Outcome.Success -> local.update {
-                    it.copy(rename = null, message = UiMessage(res = R.string.tag_renamed))
+                    it.copy(rename = null, message = UiMessage(res = R.string.label_renamed))
                 }
                 is Outcome.Failure -> local.update {
                     it.copy(rename = rename.copy(busy = false, error = result.error))
@@ -123,17 +123,17 @@ class TagsViewModel @Inject constructor(
         }
     }
 
-    fun requestDelete(tag: Tag) = local.update { it.copy(delete = tag) }
+    fun requestDelete(label: Label) = local.update { it.copy(delete = label) }
 
     fun cancelDelete() = local.update { it.copy(delete = null) }
 
     fun confirmDelete() {
-        val tag = local.value.delete ?: return
+        val label = local.value.delete ?: return
         viewModelScope.launch {
             local.update { it.copy(delete = null) }
-            when (val result = tags.delete(tag.id)) {
+            when (val result = labels.delete(label.id)) {
                 is Outcome.Success -> {
-                    undoBus.post(R.string.undo_deleted_tag) { tags.undoDelete() }
+                    undoBus.post(R.string.undo_deleted_label) { labels.undoDelete() }
                     local.update { it.copy(message = null) }
                 }
 

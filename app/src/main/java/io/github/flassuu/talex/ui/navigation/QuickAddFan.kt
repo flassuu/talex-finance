@@ -164,7 +164,7 @@ internal fun QuickAddFan(
         // A modal scrim that stops at the dock top: the form behind is calmed,
         // the dock and the plus stay bright and tappable.
         drawRect(
-            color = scrim.copy(alpha = 0.48f * value),
+            color = scrim.copy(alpha = 0.36f * value),
             topLeft = Offset.Zero,
             size = Size(size.width, scrimBottom.coerceIn(0f, size.height)),
         )
@@ -178,7 +178,7 @@ internal fun QuickAddFan(
             val start = 180f + index * sweep
             val hovered = hover[index]
             // Solid enough to read over any content, tinted by the type accent.
-            val fill = lerp(surface, accents[index], 0.42f + 0.20f * hovered)
+            val fill = lerp(surface, accents[index], 0.20f + 0.14f * hovered)
             val path = Path().apply {
                 addArc(outerRect, start, sweep * local)
                 arcTo(innerRect, start + sweep * local, -sweep * local, false)

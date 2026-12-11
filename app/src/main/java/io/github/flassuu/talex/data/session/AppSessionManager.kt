@@ -368,13 +368,13 @@ class AppSessionManager @Inject constructor(
                 provider.set(null)
                 runCatching { current?.close() }
 
-                val staged = File(fileStore.databaseFile.path + ".staged")
-                tempDb.copyTo(staged, overwrite = true)
+                val slabeled = File(fileStore.databaseFile.path + ".slabeled")
+                tempDb.copyTo(slabeled, overwrite = true)
                 listOf("-wal", "-shm", "-journal").forEach { suffix ->
                     File(fileStore.databaseFile.path + suffix).delete()
                 }
-                if (!staged.renameTo(fileStore.databaseFile)) {
-                    staged.delete()
+                if (!slabeled.renameTo(fileStore.databaseFile)) {
+                    slabeled.delete()
                     // Put the previous database back into service; nothing was lost.
                     currentKey?.let { runCatching { openInto(it) } }
                     return@withContext Outcome.Failure(AppError.BACKUP_INVALID)
@@ -456,10 +456,10 @@ class AppSessionManager @Inject constructor(
         // The attached copy is created with a throwaway passphrase; the new key is
         // applied afterwards with changePassword(), which uses the same passphrase
         // semantics as opening the database.
-        val stagingKey = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        val slabelingKey = ByteArray(32).also { SecureRandom().nextBytes(it) }
             .joinToString("") { "%02x".format(it) }
         val escapedPath = temp.absolutePath.replace("'", "''")
-        sql.rawExecSQL("ATTACH DATABASE '$escapedPath' AS rekeyed KEY '$stagingKey'")
+        sql.rawExecSQL("ATTACH DATABASE '$escapedPath' AS rekeyed KEY '$slabelingKey'")
         try {
             sql.rawExecSQL("SELECT sqlcipher_export('rekeyed')")
         } finally {
@@ -467,7 +467,7 @@ class AppSessionManager @Inject constructor(
         }
         val copy = SQLiteDatabase.openDatabase(
             temp.absolutePath,
-            stagingKey,
+            slabelingKey,
             null,
             SQLiteDatabase.OPEN_READWRITE,
             null,

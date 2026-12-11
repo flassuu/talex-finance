@@ -36,7 +36,7 @@ enum class NavDestination(
     INSIGHTS(RouteKeys.INSIGHTS, R.string.insights_title, Icons.Outlined.Notifications),
     CATEGORIES(RouteKeys.CATEGORIES, R.string.categories_title, Icons.Outlined.Category),
     REPORTS(RouteKeys.REPORTS, R.string.reports_title, Icons.Outlined.BarChart),
-    TAGS(RouteKeys.TAGS, R.string.tags_title, Icons.AutoMirrored.Outlined.Label),
+    LABELS(RouteKeys.LABELS, R.string.labels_title, Icons.AutoMirrored.Outlined.Label),
     SETTINGS(RouteKeys.SETTINGS, R.string.settings_title, Icons.Outlined.Settings),
     ;
 

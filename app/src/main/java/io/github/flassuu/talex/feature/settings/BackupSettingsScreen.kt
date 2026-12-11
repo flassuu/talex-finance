@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -45,6 +47,14 @@ import io.github.flassuu.talex.ui.component.TalexSettingCard
 import io.github.flassuu.talex.ui.component.errorMessage
 import io.github.flassuu.talex.ui.component.segmentShape
 import io.github.flassuu.talex.core.csv.CsvDataset
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 
 @Composable
 fun BackupSettingsScreen(
@@ -186,6 +196,15 @@ fun BackupSettingsScreen(
                     )
                 }
             }
+
+            if (!state.isDemo) {
+                DangerZone(
+                    state = state.wipe,
+                    busy = state.busy,
+                    onToggle = viewModel::toggleWipeStep,
+                    onWipe = viewModel::wipeAllData,
+                )
+            }
         }
     }
 
@@ -282,4 +301,100 @@ private fun datasetHint(dataset: CsvDataset): Int = when (dataset) {
     CsvDataset.BUDGETS -> R.string.settings_csv_budgets_hint
     CsvDataset.GOALS -> R.string.settings_csv_goals_hint
     CsvDataset.GOAL_CONTRIBUTIONS -> R.string.settings_csv_goal_contributions_hint
+}
+
+/**
+ * The triple-confirmed wipe (ADR-0045), styled as large tonal rows: each switch
+ * is a full-width card with a leading state icon, and the destructive action
+ * only unlocks when all three are on.
+ */
+@Composable
+private fun DangerZone(
+    state: SettingsViewModel.WipeState,
+    busy: Boolean,
+    onToggle: (SettingsViewModel.WipeStep) -> Unit,
+    onWipe: () -> Unit,
+) {
+    Text(
+        text = stringResource(R.string.settings_wipe_title),
+        style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(top = 10.dp),
+    )
+    Text(
+        text = stringResource(R.string.settings_wipe_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    WipeRow(
+        title = stringResource(R.string.settings_wipe_step_understood),
+        checked = state.understood,
+        onClick = { onToggle(SettingsViewModel.WipeStep.UNDERSTOOD) },
+    )
+    WipeRow(
+        title = stringResource(R.string.settings_wipe_step_backup),
+        checked = state.backedUp,
+        onClick = { onToggle(SettingsViewModel.WipeStep.BACKED_UP) },
+    )
+    WipeRow(
+        title = stringResource(R.string.settings_wipe_step_irreversible),
+        checked = state.irreversible,
+        onClick = { onToggle(SettingsViewModel.WipeStep.IRREVERSIBLE) },
+    )
+    Button(
+        onClick = onWipe,
+        enabled = state.armed && !busy,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.error,
+            contentColor = MaterialTheme.colorScheme.onError,
+        ),
+        modifier = Modifier.fillMaxWidth().height(56.dp),
+        shape = RoundedCornerShape(20.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.WarningAmber,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+        )
+        Text(
+            text = stringResource(R.string.settings_wipe_action),
+            modifier = Modifier.padding(start = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun WipeRow(
+    title: String,
+    checked: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = if (checked) {
+            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = if (checked) Icons.Outlined.CheckCircle
+                else Icons.Outlined.RadioButtonUnchecked,
+                contentDescription = null,
+                tint = if (checked) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(start = 12.dp),
+            )
+        }
+    }
 }

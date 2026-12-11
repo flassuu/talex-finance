@@ -43,6 +43,9 @@ class AppViewModel @Inject constructor(
     /** The quick-add fan sectors, available before unlock (ADR-0046). */
     val fanSectors: StateFlow<List<QuickAddType>> = fanPreferences.sectors
 
+    /** The fan size multiplier from the fan settings. */
+    val fanScale: StateFlow<Float> = fanPreferences.scale
+
     private val _isDemo = MutableStateFlow(session.isDemoProfile())
     val isDemo: StateFlow<Boolean> = _isDemo.asStateFlow()
 

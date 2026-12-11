@@ -26,7 +26,7 @@ class TransactionCsvCodecTest {
         description = "Lunch",
         payee = "Cafe",
         category = category,
-        tags = listOf("work", "food"),
+        labels = listOf("work", "food"),
         groupId = groupId,
         externalId = "",
     )
@@ -41,13 +41,13 @@ class TransactionCsvCodecTest {
         assertEquals(0, BigDecimal("-12.34").compareTo(decoded.amount))
         assertEquals("Checking", decoded.account)
         assertEquals("Food/Groceries", decoded.category)
-        assertEquals(listOf("work", "food"), decoded.tags)
+        assertEquals(listOf("work", "food"), decoded.labels)
     }
 
     @Test
     fun decodesGroupsAndTransfers() {
         val text = """
-            type,date,amount,currency,account,description,payee,category,tags,group_id,external_id
+            type,date,amount,currency,account,description,payee,category,labels,group_id,external_id
             expense,2026-03-04,-70.00,EUR,Checking,Receipt,,Food, ,g1,
             expense,2026-03-04,-30.00,EUR,Checking,Receipt,,Food/Sweets, ,g1,
             transfer,2026-03-05,-100.00,EUR,Checking,Move,,, ,t1,

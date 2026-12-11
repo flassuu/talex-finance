@@ -11,8 +11,6 @@ object Routes {
     const val ACCOUNT_DETAIL = "accounts/{accountId}"
     const val ENTRY_NEW = "entry_new/{type}"
     const val ENTRY_EDIT = "entry_edit/{entryId}"
-    const val TRANSFER_NEW = "transfer_new"
-    const val TRANSFER_EDIT = "transfer_edit/{transferId}"
     const val CATEGORIES = RouteKeys.CATEGORIES
     const val RECURRING = RouteKeys.RECURRING
     const val BUDGETS = RouteKeys.BUDGETS
@@ -33,7 +31,7 @@ object Routes {
     const val ABOUT = "about"
     const val RATES = "rates"
     const val CHANGE_BASE_CURRENCY = "change_base_currency"
-    const val TAGS = RouteKeys.TAGS
+    const val LABELS = RouteKeys.LABELS
     const val REPORTS = RouteKeys.REPORTS
 
     fun accountDetail(accountId: String): String = "accounts/$accountId"
@@ -43,8 +41,6 @@ object Routes {
     fun entryNew(type: String): String = "entry_new/$type"
 
     fun entryEdit(entryId: String): String = "entry_edit/$entryId"
-
-    fun transferEdit(transferId: String): String = "transfer_edit/$transferId"
 
     fun goalDetail(goalId: String): String = "goals/$goalId"
 }

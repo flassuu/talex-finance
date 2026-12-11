@@ -135,15 +135,15 @@
     <string name="category_other_income">Інше</string>
 
     <!-- Tags -->
-    <string name="tags_title">Теги</string>
-    <string name="tags_empty">Ще немає тегів</string>
-    <string name="tags_empty_hint">Додавайте теги до операцій, щоб групувати їх незалежно від категорій.</string>
-    <string name="tag_rename">Перейменувати тег</string>
-    <string name="tag_name_label">Назва тегу</string>
-    <string name="tag_renamed">Тег перейменовано</string>
-    <string name="tag_deleted">Тег видалено</string>
-    <string name="tag_delete_title">Видалити тег</string>
-    <string name="tag_delete_confirm">Видалити тег «%1$s»? Операції збережуться, але втратять цей тег.</string>
+    <string name="labels_title">Мітки</string>
+    <string name="labels_empty">Ще немає міток</string>
+    <string name="labels_empty_hint">Додавайте мітки до операцій, щоб групувати їх поза категоріями.</string>
+    <string name="label_rename">Перейменувати мітку</string>
+    <string name="label_name_label">Назва мітки</string>
+    <string name="label_renamed">Мітку перейменовано</string>
+    <string name="label_deleted">Мітку видалено</string>
+    <string name="label_delete_title">Видалити мітку</string>
+    <string name="label_delete_confirm">Видалити мітку «%1$s»? Операції збережуть дані, але втратять цю мітку.</string>
 
     <!-- Transactions -->
     <string name="search_hint">Пошук за описом, отримувачем або нотатками</string>
@@ -165,9 +165,9 @@
     <string name="entry_description_optional">Опис (необовʼязково)</string>
     <string name="entry_payee_label">Отримувач (необовʼязково)</string>
     <string name="entry_notes_label">Нотатки (необовʼязково)</string>
-    <string name="entry_tags_label">Теги</string>
-    <string name="add_tag_action">Додати тег</string>
-    <string name="remove_tag">Видалити тег</string>
+    <string name="entry_labels_label">Мітки</string>
+    <string name="add_label_action">Додати мітку</string>
+    <string name="remove_label">Прибрати мітку</string>
     <string name="no_accounts_hint">Додайте рахунок, перш ніж записувати операцію.</string>
     <string name="delete_entry">Видалити операцію</string>
     <string name="delete_entry_confirm">Видалити цю операцію? Вона зникне зі списків, але залишиться в сховищі.</string>
@@ -378,7 +378,7 @@
     <string name="undo_deleted_transfer">Переказ видалено</string>
     <string name="undo_deleted_account">Рахунок видалено</string>
     <string name="undo_deleted_category">Категорію видалено</string>
-    <string name="undo_deleted_tag">Тег видалено</string>
+    <string name="undo_deleted_label">Мітку видалено</string>
     <string name="undo_deleted_goal">Ціль видалено</string>
     <string name="undo_deleted_recurring">Регулярну операцію видалено</string>
     <string name="undo_deleted_valuation">Оцінку видалено</string>
@@ -609,8 +609,8 @@
     <string name="error_rate_fetch_failed">Не вдалося отримати курси</string>
     <string name="error_refund_invalid">Прив’яжіть повернення до попередньої витрати на тому ж рахунку</string>
     <string name="error_date_invalid">Введіть коректну дату</string>
-    <string name="error_tag_not_found">Тег не знайдено</string>
-    <string name="error_tag_exists">Тег із такою назвою вже існує</string>
+    <string name="error_label_not_found">Мітку не знайдено</string>
+    <string name="error_label_exists">Мітка з такою назвою вже існує</string>
     <string name="error_unknown">Щось пішло не так</string>
 
     <!-- Security and privacy -->
@@ -670,7 +670,7 @@
     <string name="cd_chart_categories">Розподіл топ-категорій за %1$d категоріями.</string>
 
     <!-- Phase 8 -->
-    <string name="tag_created">Тег створено</string>
+    <string name="label_created">Мітку створено</string>
     <string name="settings_navigation_title">Навігація</string>
     <string name="settings_navigation_hint">Док, FAB і приховані зони</string>
     <string name="settings_navigation_drag_hint">Перетягніть за ручку, щоб змінити порядок. Порядок задає док і FAB.</string>
@@ -735,7 +735,7 @@
     <string name="appearance_blur_opacity">Прозорість</string>
     <string name="settings_currency_hint">Базова валюта та курси</string>
     <string name="settings_categories_hint">Створення, редагування й архів</string>
-    <string name="settings_tags_hint">Перейменування й видалення</string>
+    <string name="settings_labels_hint">Перейменування й видалення</string>
     <string name="settings_security_group_hint">Пароль, біометрія та блокування</string>
     <string name="settings_wipe_title">Небезпечна зона</string>
     <string name="settings_wipe_hint">Стирає всі рахунки, операції, бюджети, цілі та активи на цьому пристрої. Без резервної копії шляху назад немає.</string>
@@ -831,4 +831,6 @@
     <string name="next_day_action">Наступний день</string>
     <string name="overview_trend_30d">Тренд за 30 днів</string>
     <string name="cd_search_history">Пошук в історії</string>
+    <string name="settings_fan_size_value">Розмір: %1$d%%</string>
+    <string name="settings_fan_size_hint">Від поточного розміру до найбільшого.</string>
 </resources>
