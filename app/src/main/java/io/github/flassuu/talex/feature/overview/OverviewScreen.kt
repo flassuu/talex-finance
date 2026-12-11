@@ -525,17 +525,17 @@ fun OverviewScreen(
     viewModel: OverviewViewModel = hiltViewModel(),
     privacy: PrivacyViewModel = hiltViewModel(),
     onOpenSearch: () -> Unit = {},
+    onEditLayout: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val layout by viewModel.layout.collectAsStateWithLifecycle()
     val amountsHidden by privacy.hidden.collectAsStateWithLifecycle()
     val haptics = LocalTalexHaptics.current
-    var editing by remember { mutableStateOf(false) }
 
     TalexScreen(
         title = stringResource(R.string.overview_title),
         actions = {
-            IconButton(onClick = { editing = true }) {
+            IconButton(onClick = onEditLayout) {
                 Icon(
                     imageVector = Icons.Outlined.Edit,
                     contentDescription = stringResource(R.string.overview_edit_layout),
@@ -572,7 +572,7 @@ fun OverviewScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
-                FilledTonalButton(onClick = { editing = true }) {
+                FilledTonalButton(onClick = onEditLayout) {
                     Text(stringResource(R.string.overview_edit_layout))
                 }
             }
@@ -593,16 +593,6 @@ fun OverviewScreen(
         }
     }
 
-    if (editing) {
-        OverviewLayoutSheet(
-            layout = layout,
-            onDismiss = { editing = false },
-            onVisibleChange = viewModel::setBlockVisible,
-            onOrderChange = viewModel::setBlockOrder,
-            onMoveBy = viewModel::moveBlockBy,
-            onReset = viewModel::resetLayout,
-        )
-    }
 }
 
 /** One Overview block, kept independent so the order and visibility are pure UI. */
@@ -705,29 +695,6 @@ private fun OverviewBlockContent(
     }
 }
 
-/** The shared block container: one tonal card with a hairline rim. */
-@Composable
-private fun OverviewCard(
-    modifier: Modifier = Modifier,
-    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            content = content,
-        )
-    }
-}
-
 /** A tonal card with one large metric and a short hint (Investments). */
 @Composable
 private fun OverviewValueCard(
@@ -736,19 +703,26 @@ private fun OverviewValueCard(
     hint: String,
     modifier: Modifier = Modifier,
 ) {
-    OverviewCard(modifier = modifier) {
-        Text(text = title, style = MaterialTheme.typography.titleMedium)
-        Text(
-            text = formatMoney(value),
-            style = MaterialTheme.typography.headlineSmall,
-            maxLines = 1,
-            modifier = Modifier.amountSemantics(),
-        )
-        Text(
-            text = hint,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 0.dp,
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(text = title, style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = formatMoney(value),
+                style = MaterialTheme.typography.headlineSmall,
+                maxLines = 1,
+                modifier = Modifier.amountSemantics(),
+            )
+            Text(
+                text = hint,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -758,41 +732,38 @@ private fun AssetsBlock(
     liabilities: Money,
     modifier: Modifier = Modifier,
 ) {
-    OverviewCard(modifier = modifier) {
-        Text(
-            text = stringResource(R.string.overview_block_assets),
-            style = MaterialTheme.typography.titleMedium,
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        MetricTile(
+            title = stringResource(R.string.overview_assets),
+            value = formatMoney(assets),
+            hint = stringResource(R.string.overview_assets_hint),
+            share = null,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            valueStyle = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.weight(1f),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MetricTile(
-                title = stringResource(R.string.overview_assets),
-                value = formatMoney(assets),
-                hint = stringResource(R.string.overview_assets_hint),
-                share = null,
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                valueStyle = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f),
-            )
-            MetricTile(
-                title = stringResource(R.string.overview_liabilities),
-                value = formatMoney(liabilities),
-                hint = stringResource(R.string.overview_liabilities_hint),
-                share = null,
-                containerColor = if (liabilities.amountMinor > 0L) {
-                    MaterialTheme.colorScheme.errorContainer
-                } else {
-                    MaterialTheme.colorScheme.secondaryContainer
-                },
-                contentColor = if (liabilities.amountMinor > 0L) {
-                    MaterialTheme.colorScheme.onErrorContainer
-                } else {
-                    MaterialTheme.colorScheme.onSecondaryContainer
-                },
-                valueStyle = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        MetricTile(
+            title = stringResource(R.string.overview_liabilities),
+            value = formatMoney(liabilities),
+            hint = stringResource(R.string.overview_liabilities_hint),
+            share = null,
+            containerColor = if (liabilities.amountMinor > 0L) {
+                MaterialTheme.colorScheme.errorContainer
+            } else {
+                MaterialTheme.colorScheme.secondaryContainer
+            },
+            contentColor = if (liabilities.amountMinor > 0L) {
+                MaterialTheme.colorScheme.onErrorContainer
+            } else {
+                MaterialTheme.colorScheme.onSecondaryContainer
+            },
+            valueStyle = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
@@ -805,16 +776,25 @@ private fun OverviewPreviewCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    OverviewCard(modifier = modifier) {
-        Text(text = title, style = MaterialTheme.typography.titleMedium)
-        if (hasContent) {
-            content()
-        } else {
-            Text(
-                text = emptyText,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(text = title, style = MaterialTheme.typography.titleMedium)
+            if (hasContent) {
+                content()
+            } else {
+                Text(
+                    text = emptyText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -949,157 +929,6 @@ private fun InsightCount(label: String, count: Int, modifier: Modifier = Modifie
             overflow = TextOverflow.Ellipsis,
         )
     }
-}
-
-@Composable
-private fun OverviewLayoutSheet(
-    layout: OverviewLayout,
-    onDismiss: () -> Unit,
-    onVisibleChange: (OverviewBlock, Boolean) -> Unit,
-    onOrderChange: (List<OverviewBlock>) -> Unit,
-    onMoveBy: (OverviewBlock, Int) -> Unit,
-    onReset: () -> Unit,
-) {
-    val haptics = LocalTalexHaptics.current
-    val listState = rememberLazyListState()
-    // The local order is the authority while a drag is in progress; it is
-    // persisted when the finger lifts, like the navigation editor.
-    val orderState = remember { mutableStateOf(layout.order) }
-    val dragActive = remember { mutableStateOf(false) }
-    LaunchedEffect(layout.order) {
-        if (!dragActive.value) orderState.value = layout.order
-    }
-    val reorderState = rememberReorderableLazyListState(listState) { from, to ->
-        val next = orderState.value.toMutableList()
-        val moved = next.removeAt(from.index)
-        next.add(to.index.coerceIn(0, next.size), moved)
-        orderState.value = next
-        onOrderChange(next)
-    }
-    TalexSheet(
-        onDismiss = onDismiss,
-        fullHeight = true,
-        gesturesEnabled = false,
-        title = stringResource(R.string.overview_layout_title),
-    ) {
-        Text(
-            text = stringResource(R.string.overview_layout_hint),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 10.dp),
-        )
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.72f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            items(orderState.value, key = { it.key }) { block ->
-                ReorderableItem(reorderState, key = block.key) { dragging ->
-                    OverviewBlockRow(
-                        block = block,
-                        visible = block !in layout.hidden,
-                        dragging = dragging,
-                        onVisibleChange = { onVisibleChange(block, it) },
-                        onMoveUp = { onMoveBy(block, -1) },
-                        onMoveDown = { onMoveBy(block, 1) },
-                        dragHandle = Modifier.draggableHandle(
-                            onDragStarted = {
-                                dragActive.value = true
-                                haptics?.perform(Feel.Press)
-                            },
-                            onDragStopped = {
-                                dragActive.value = false
-                                onOrderChange(orderState.value)
-                                haptics?.perform(Feel.Confirm)
-                            },
-                        ),
-                    )
-                }
-            }
-            item(key = "reset") {
-                FilledTonalButton(
-                    onClick = {
-                        haptics?.perform(Feel.Confirm)
-                        onReset()
-                        orderState.value = OverviewPreferences.DEFAULT_ORDER
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp),
-                    shape = RoundedCornerShape(20.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.RestartAlt,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.overview_layout_reset))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun OverviewBlockRow(
-    block: OverviewBlock,
-    visible: Boolean,
-    dragging: Boolean,
-    onVisibleChange: (Boolean) -> Unit,
-    onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit,
-    dragHandle: Modifier,
-) {
-    val label = stringResource(overviewBlockLabel(block))
-    val up = stringResource(R.string.settings_navigation_move_up)
-    val down = stringResource(R.string.settings_navigation_move_down)
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(4.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = if (dragging) 6.dp else 0.dp,
-        shadowElevation = if (dragging) 8.dp else 0.dp,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 4.dp)
-                .semantics {
-                    customActions = listOf(
-                        CustomAccessibilityAction(up) { onMoveUp(); true },
-                        CustomAccessibilityAction(down) { onMoveDown(); true },
-                    )
-                },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-            )
-            Switch(checked = visible, onCheckedChange = onVisibleChange)
-            IconButton(onClick = {}, modifier = dragHandle) {
-                Icon(
-                    imageVector = Icons.Outlined.DragHandle,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-private fun overviewBlockLabel(block: OverviewBlock): Int = when (block) {
-    OverviewBlock.NET_WORTH -> R.string.overview_block_net_worth
-    OverviewBlock.CAPITAL -> R.string.overview_block_capital
-    OverviewBlock.CAPITAL_PROFILE -> R.string.overview_block_profile
-    OverviewBlock.CASH_FLOW -> R.string.overview_block_cash_flow
-    OverviewBlock.CATEGORIES -> R.string.overview_block_categories
-    OverviewBlock.INVESTMENTS -> R.string.overview_block_investments
-    OverviewBlock.BUDGETS -> R.string.overview_block_budgets
-    OverviewBlock.GOALS -> R.string.overview_block_goals
-    OverviewBlock.ASSETS -> R.string.overview_block_assets
-    OverviewBlock.SUBSCRIPTIONS -> R.string.overview_block_subscriptions
-    OverviewBlock.INSIGHTS -> R.string.overview_block_insights
 }
 
 @Composable

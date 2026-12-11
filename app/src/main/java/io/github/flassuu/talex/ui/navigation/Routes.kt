@@ -4,6 +4,7 @@ import io.github.flassuu.talex.core.navigation.RouteKeys
 
 object Routes {
     const val OVERVIEW = RouteKeys.OVERVIEW
+    const val OVERVIEW_LAYOUT = "overview_layout"
     const val TRANSACTIONS = RouteKeys.TRANSACTIONS
     const val TRANSACTIONS_SEARCH = "transactions_search"
     const val TRANSACTIONS_FILTERED = "transactions_filtered/{categoryId}"
