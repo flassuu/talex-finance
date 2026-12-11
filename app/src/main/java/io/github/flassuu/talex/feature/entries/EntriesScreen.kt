@@ -1,8 +1,14 @@
 package io.github.flassuu.talex.feature.entries
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -360,169 +366,11 @@ fun TransactionsScreen(
         },
         actions = {
             if (!searchOpen) {
-                IconButton(onClick = { sortMenuOpen = true }) {
+                IconButton(onClick = { sortMenuOpen = !sortMenuOpen }) {
                     Icon(
                         imageVector = Icons.Outlined.Sort,
                         contentDescription = stringResource(R.string.sort_action),
                     )
-                }
-                if (sortMenuOpen) {
-                    TalexSheet(
-                        onDismiss = { sortMenuOpen = false },
-                        title = stringResource(R.string.sort_and_filters),
-                        fullHeight = true,
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            FilterSectionTitle(stringResource(R.string.sort_action))
-                            TalexSegmentedGroup {
-                                TransactionSort.entries.forEachIndexed { index, option ->
-                                    SegmentedListItem(
-                                        title = sortLabel(option),
-                                        index = index,
-                                        count = TransactionSort.entries.size,
-                                        showChevron = false,
-                                        trailingContent = if (state.sort == option) {
-                                            {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.Check,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(20.dp),
-                                                )
-                                            }
-                                        } else {
-                                            null
-                                        },
-                                        onClick = {
-                                            viewModel.setSort(option)
-                                        },
-                                    )
-                                }
-                            }
-
-                            FilterSectionTitle(stringResource(R.string.filter_time))
-                            TalexSegmentedGroup {
-                                val periods = listOf(
-                                    TransactionPeriod.ALL to stringResource(R.string.filter_all_time),
-                                    TransactionPeriod.THIS_MONTH to stringResource(R.string.filter_this_month),
-                                    TransactionPeriod.THIS_YEAR to stringResource(R.string.filter_this_year),
-                                )
-                                periods.forEachIndexed { index, (period, label) ->
-                                    SegmentedListItem(
-                                        title = label,
-                                        index = index,
-                                        count = periods.size,
-                                        showChevron = false,
-                                        trailingContent = if (state.period == period) {
-                                            {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.Check,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(20.dp),
-                                                )
-                                            }
-                                        } else {
-                                            null
-                                        },
-                                        onClick = { viewModel.setPeriod(period) },
-                                    )
-                                }
-                            }
-
-                            FilterSectionTitle(stringResource(R.string.filter_type))
-                            TalexSegmentedGroup {
-                                val types = listOf(
-                                    null to stringResource(R.string.filter_all_types),
-                                    EntryType.INCOME to stringResource(R.string.entry_type_income),
-                                    EntryType.EXPENSE to stringResource(R.string.entry_type_expense),
-                                    EntryType.TRANSFER to stringResource(R.string.entry_type_transfer),
-                                    EntryType.REFUND to stringResource(R.string.entry_type_refund),
-                                )
-                                types.forEachIndexed { index, (type, label) ->
-                                    SegmentedListItem(
-                                        title = label,
-                                        index = index,
-                                        count = types.size,
-                                        showChevron = false,
-                                        trailingContent = if (state.typeFilter == type) {
-                                            {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.Check,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(20.dp),
-                                                )
-                                            }
-                                        } else {
-                                            null
-                                        },
-                                        onClick = { viewModel.setTypeFilter(type) },
-                                    )
-                                }
-                            }
-
-                            FilterSectionTitle(stringResource(R.string.filter_category))
-                            TalexSegmentedGroup {
-                                val categories = listOf(
-                                    null to stringResource(R.string.filter_all_categories),
-                                ) + state.categories.values
-                                    .sortedBy { it.name.lowercase() }
-                                    .map { it.id to categoryDisplayName(it) }
-                                categories.forEachIndexed { index, (id, label) ->
-                                    SegmentedListItem(
-                                        title = label,
-                                        index = index,
-                                        count = categories.size,
-                                        showChevron = false,
-                                        trailingContent = if (state.filterCategory?.id == id) {
-                                            {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.Check,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(20.dp),
-                                                )
-                                            }
-                                        } else {
-                                            null
-                                        },
-                                        onClick = { viewModel.setCategoryFilter(id) },
-                                    )
-                                }
-                            }
-
-                            FilterSectionTitle(stringResource(R.string.filter_account))
-                            TalexSegmentedGroup {
-                                val accounts = listOf(
-                                    null to stringResource(R.string.filter_all_accounts),
-                                ) + state.accounts.values
-                                    .sortedBy { it.name.lowercase() }
-                                    .map { it.id to it.name }
-                                accounts.forEachIndexed { index, (id, label) ->
-                                    SegmentedListItem(
-                                        title = label,
-                                        index = index,
-                                        count = accounts.size,
-                                        showChevron = false,
-                                        trailingContent = if (state.filterAccount?.id == id) {
-                                            {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.Check,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(20.dp),
-                                                )
-                                            }
-                                        } else {
-                                            null
-                                        },
-                                        onClick = { viewModel.setAccountFilter(id) },
-                                    )
-                                }
-                            }
-                        }
-                    }
                 }
                 IconButton(onClick = { searchOpen = true }) {
                     Icon(
@@ -534,6 +382,22 @@ fun TransactionsScreen(
         },
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            AnimatedVisibility(
+                visible = sortMenuOpen,
+                enter = expandVertically(animationSpec = tween(180)) +
+                    fadeIn(animationSpec = tween(140)),
+                exit = shrinkVertically(animationSpec = tween(140)) +
+                    fadeOut(animationSpec = tween(100)),
+            ) {
+                TransactionFilterBar(
+                    state = state,
+                    onSort = viewModel::setSort,
+                    onPeriod = viewModel::setPeriod,
+                    onType = viewModel::setTypeFilter,
+                    onCategory = viewModel::setCategoryFilter,
+                    onAccount = viewModel::setAccountFilter,
+                )
+            }
             if (state.entries.isEmpty()) {
                 Box(
                     modifier = Modifier.fillMaxSize().padding(24.dp),
@@ -710,6 +574,7 @@ private fun sortLabel(sort: TransactionSort): String = stringResource(
 @Composable
 private fun TransactionFilterBar(
     state: EntriesViewModel.UiState,
+    onSort: (TransactionSort) -> Unit,
     onPeriod: (TransactionPeriod) -> Unit,
     onType: (EntryType?) -> Unit,
     onCategory: (String?) -> Unit,
@@ -732,6 +597,7 @@ private fun TransactionFilterBar(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        item { FilterPill(sortLabel(state.sort)) { sheet = FilterSheet.SORT } }
         item { FilterPill(periodLabel) { sheet = FilterSheet.PERIOD } }
         item { FilterPill(typeLabel) { sheet = FilterSheet.TYPE } }
         item { FilterPill(categoryLabel) { sheet = FilterSheet.CATEGORY } }
@@ -740,6 +606,7 @@ private fun TransactionFilterBar(
 
     sheet?.let { current ->
         val title = when (current) {
+            FilterSheet.SORT -> stringResource(R.string.sort_action)
             FilterSheet.PERIOD -> stringResource(R.string.filter_time)
             FilterSheet.TYPE -> stringResource(R.string.filter_type)
             FilterSheet.CATEGORY -> stringResource(R.string.filter_category)
@@ -748,6 +615,32 @@ private fun TransactionFilterBar(
         TalexSheet(onDismiss = { sheet = null }, title = title, fullHeight = false) {
             TalexSegmentedGroup {
                 when (current) {
+                    FilterSheet.SORT -> {
+                        TransactionSort.entries.forEachIndexed { index, option ->
+                            SegmentedListItem(
+                                title = sortLabel(option),
+                                index = index,
+                                count = TransactionSort.entries.size,
+                                showChevron = false,
+                                trailingContent = if (state.sort == option) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                                onClick = {
+                                    onSort(option)
+                                    sheet = null
+                                },
+                            )
+                        }
+                    }
+
                     FilterSheet.PERIOD -> {
                         val options = listOf(
                             stringResource(R.string.filter_all_time) to (state.period == TransactionPeriod.ALL),
@@ -851,7 +744,7 @@ private fun TransactionFilterBar(
     }
 }
 
-private enum class FilterSheet { PERIOD, TYPE, CATEGORY, ACCOUNT }
+private enum class FilterSheet { SORT, PERIOD, TYPE, CATEGORY, ACCOUNT }
 
 @Composable
 private fun FilterPill(label: String, onClick: () -> Unit) {

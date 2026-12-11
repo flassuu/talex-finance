@@ -101,13 +101,13 @@ internal fun QuickAddType.accent(): Color {
 }
 
 /** Inner dead zone around the button. */
-internal val FanInnerRadius: Dp = 44.dp
+internal val FanInnerRadius: Dp = 34.dp
 
 /**
  * Outer radius of the fan. Kept at roughly three button diameters so the ring
  * stays thumb-reachable and reads as one control rather than a screen overlay.
  */
-internal val QuickAddFanRadius: Dp = 132.dp
+internal val QuickAddFanRadius: Dp = 176.dp
 
 /**
  * The quick-add fan (ADR-0046): one opaque, scrimmed half-ring drawn in a single
@@ -218,15 +218,35 @@ internal fun QuickAddFan(
                 val local = (value * sectors.size - index).coerceIn(0f, 1f)
                 if (local < 0.98f) return@forEachIndexed
                 val start = 180f + index * sweep
+                val outline = hover[index]
                 drawArc(
-                    color = accents[index].copy(alpha = 0.85f),
+                    color = if (outline > 0.35f) {
+                        Color.White.copy(alpha = 0.92f * outline)
+                    } else {
+                        accents[index].copy(alpha = 0.85f)
+                    },
                     startAngle = start,
                     sweepAngle = sweep,
                     useCenter = false,
                     topLeft = Offset(centre.x - outerPx, centre.y - outerPx),
                     size = Size(outerPx * 2, outerPx * 2),
-                    style = Stroke(width = (1.2f + 1.2f * hover[index]) * density.density),
+                    style = Stroke(width = (1.2f + 1.8f * outline) * density.density),
                 )
+                if (outline > 0.35f) {
+                    // A light seam along the two radial edges of the picked slice.
+                    val light = Color.White.copy(alpha = 0.85f * outline)
+                    for (edge in listOf(start, start + sweep)) {
+                        val angle = Math.toRadians(edge.toDouble())
+                        val dx = cos(angle).toFloat()
+                        val dy = sin(angle).toFloat()
+                        drawLine(
+                            color = light,
+                            start = Offset(centre.x + dx * innerPx, centre.y + dy * innerPx),
+                            end = Offset(centre.x + dx * outerPx, centre.y + dy * outerPx),
+                            strokeWidth = 2f * density.density,
+                        )
+                    }
+                }
             }
 
             if (value >= 0.98f && sectors.size > 1) {

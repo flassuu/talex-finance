@@ -134,7 +134,6 @@ fun TalexApp(viewModel: AppViewModel = hiltViewModel()) {
     val summary by viewModel.recurringSummary.collectAsStateWithLifecycle()
     val setup by viewModel.navigationSetup.collectAsStateWithLifecycle()
     val fanSectors by viewModel.fanSectors.collectAsStateWithLifecycle()
-    val fanScale by viewModel.fanScale.collectAsStateWithLifecycle()
     val haptics = LocalTalexHaptics.current
     var wasLocked by remember { mutableStateOf(false) }
 
@@ -157,7 +156,6 @@ fun TalexApp(viewModel: AppViewModel = hiltViewModel()) {
                     dock = setup.dock,
                     fab = setup.fab,
                     fanSectors = fanSectors,
-                    fanScale = fanScale,
                     sortPreferences = viewModel.sortPreferences,
                     undoBus = viewModel.undoBus,
                 )
@@ -217,7 +215,6 @@ private fun MainShell(
     dock: List<String>,
     fab: List<String>,
     fanSectors: List<QuickAddType>,
-    fanScale: Float,
     sortPreferences: SortPreferences,
     undoBus: UndoBus,
 ) {
@@ -490,7 +487,6 @@ private fun MainShell(
                 }
             },
             fanSectors = fanSectors,
-            fanScale = fanScale,
             onFanSelect = { type ->
                 val route = when (type) {
                     QuickAddType.TRANSFER -> Routes.entryNew("TRANSFER")

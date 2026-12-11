@@ -259,7 +259,6 @@ fun TalexFloatingDock(
     onNavigate: (String) -> Unit,
     onQuickAdd: () -> Unit,
     fanSectors: List<QuickAddType> = QuickAddType.DEFAULT_ORDER,
-    fanScale: Float = 1f,
     onFanSelect: (QuickAddType) -> Unit = {},
     calculatorOpen: Boolean = false,
     saveReady: Boolean = false,
@@ -381,7 +380,7 @@ fun TalexFloatingDock(
                 hoveredIndex = fan.hovered,
                 centre = centre,
                 scrimBottom = scrimBottom,
-                outerRadius = QuickAddFanRadius * fanScale,
+                outerRadius = QuickAddFanRadius,
                 hazeState = hazeState,
                 modifier = Modifier.matchParentSize(),
             )
@@ -501,14 +500,14 @@ fun TalexFloatingDock(
                                 geometry.dockCoordinates = it
                                 geometry.dock = it.boundsInRoot()
                             }
-                            .pointerInput(destinations, overflow, fanSectors.size, fanScale) {
+                            .pointerInput(destinations, overflow, fanSectors.size) {
                                 if (calculatorOpen) return@pointerInput
                                 val slotExpand = 14.dp.toPx()
                                 val menuExpand = 12.dp.toPx()
                                 val openThreshold = 18.dp.toPx()
                                 val fanGapPx = with(density) { 4.dp.toPx() }
                                 val innerPx = with(density) { FanInnerRadius.toPx() }
-                                val outerPx = with(density) { QuickAddFanRadius.toPx() * fanScale }
+                                val outerPx = with(density) { QuickAddFanRadius.toPx() }
                                 fun fanCentrePx(): Offset? {
                                     val p = geometry.plus ?: return null
                                     val top = geometry.dock?.top ?: p.top
@@ -585,10 +584,15 @@ fun TalexFloatingDock(
                                             }
                                             mode = DockDragMode.FAN
                                             hoverArmJob?.cancel()
+                                            hoverArmJob = null
                                             fan.isOpen = true
                                             fan.hintVisible = false
                                             plusHovered = false
                                             plusEntryY = null
+                                            // The dock stops previewing a slot while
+                                            // the ring is the active surface.
+                                            dragActive = false
+                                            dragTarget = null
                                             haptics?.perform(Feel.TickSoft)
                                         }
 
@@ -607,10 +611,17 @@ fun TalexFloatingDock(
                                                 mode = fanOrigin ?: DockDragMode.PLUS
                                                 plusHovered =
                                                     geometry.plus?.contains(root) == true
+                                                plusEntryY = null
                                                 if (mode == DockDragMode.SLOTS) {
-                                                    hoveredSlot = geometry.slotLayout()
+                                                    val slot = geometry.slotLayout()
                                                         .indexAt(root.x, slotExpand)
-                                                    dragTarget = hoveredSlot
+                                                    hoveredSlot = slot
+                                                    dragTarget = if (plusHovered) null else slot
+                                                    dragActive = true
+                                                } else {
+                                                    hoveredSlot = null
+                                                    dragTarget = null
+                                                    dragActive = false
                                                 }
                                                 fanOrigin = null
                                                 change.consume()

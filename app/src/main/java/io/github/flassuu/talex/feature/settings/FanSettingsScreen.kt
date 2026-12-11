@@ -29,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -135,7 +134,6 @@ fun FanSettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val active by viewModel.fanSectors.collectAsStateWithLifecycle()
-    val fanScale by viewModel.fanScale.collectAsStateWithLifecycle()
     val haptics = LocalTalexHaptics.current
     val paddings = LocalTalexPaddings.current
     val rowHeight = 48.dp + paddings.medium
@@ -199,25 +197,6 @@ fun FanSettingsScreen(
                         Text(
                             text = stringResource(R.string.settings_fan_description),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = stringResource(
-                                R.string.settings_fan_size_value,
-                                (fanScale * 100).roundToInt(),
-                            ),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Slider(
-                            value = fanScale,
-                            onValueChange = viewModel::setFanScale,
-                            valueRange = FanPreferences.MIN_SCALE..FanPreferences.MAX_SCALE,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_fan_size_hint),
-                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
