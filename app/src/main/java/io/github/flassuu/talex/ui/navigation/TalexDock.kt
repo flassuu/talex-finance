@@ -593,7 +593,7 @@ fun TalexFloatingDock(
                                 if (calculatorOpen) return@pointerInput
                                 val innerPx = FanInnerRadius.toPx()
                                 val outerPx = fanRadius.toPx()
-                                val slotExpand = 14.dp.toPx()
+                                val slotExpand = 18.dp.toPx()
                                 val menuExpand = 12.dp.toPx()
                                 val gapPx = FanGap.toPx()
                                 val config = DockGestureConfig(
@@ -897,7 +897,9 @@ private fun DockSlot(
             return@LaunchedEffect
         }
         if (entered) {
-            iconScale.animateTo(1.24f, spring(dampingRatio = 0.5f, stiffness = 700f))
+            // The pop-to-large phase runs twice as fast (stiffness x4); the
+            // settle back keeps its calm speed.
+            iconScale.animateTo(1.24f, spring(dampingRatio = 0.5f, stiffness = 2800f))
             iconScale.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 520f))
         } else {
             iconScale.animateTo(0.88f, spring(dampingRatio = 0.6f, stiffness = 700f))
