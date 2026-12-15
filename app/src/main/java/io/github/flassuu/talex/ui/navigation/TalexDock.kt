@@ -105,7 +105,10 @@ import io.github.flassuu.talex.ui.theme.LocalFrostedTintAlpha
 import io.github.flassuu.talex.ui.theme.frostedGlass
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** An overflow destination shown in the `=FABs` speed-dial. */
@@ -287,13 +290,15 @@ fun TalexFloatingDock(
     // no section and the plus carries the focus just like when the fan is open.
     val entryFocused = currentRoute == Routes.ENTRY_NEW || currentRoute == Routes.ENTRY_EDIT
     val reducedMotion = rememberReducedMotion()
-    // One animation drives the ring reveal and the lifted button, so the two
-    // never drift apart.
+    // The ring reveal follows the fan state; the lifted button follows the
+    // finger through [liftTarget], so it is pulled instead of played. Both are
+    // springs, so retargeting mid-gesture stays continuous.
     val fanProgress = remember { Animatable(0f) }
+    val liftProgress = remember { Animatable(0f) }
     var plusLifted by remember { mutableStateOf(false) }
+    val liftTarget = remember { MutableStateFlow(0f) }
     LaunchedEffect(fan.isOpen) {
         if (fan.isOpen) {
-            plusLifted = true
             fanProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = if (reducedMotion) tween(120) else TalexMotion.SpatialDefault,
@@ -307,7 +312,20 @@ fun TalexFloatingDock(
                     spring(dampingRatio = 0.86f, stiffness = 480f)
                 },
             )
-            plusLifted = false
+        }
+    }
+    LaunchedEffect(reducedMotion) {
+        liftTarget.collectLatest { target ->
+            if (target > 0f) plusLifted = true
+            if (reducedMotion) {
+                liftProgress.snapTo(target)
+            } else {
+                liftProgress.animateTo(
+                    targetValue = target,
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
+                )
+            }
+            if (target <= 0f) plusLifted = false
         }
     }
     var dragActive by remember { mutableStateOf(false) }
@@ -395,9 +413,11 @@ fun TalexFloatingDock(
             // The dock layer fills the shell, so measured root coordinates are
             // already the canvas coordinates.
             val dockTop = geometry.dock?.top ?: plus.top
-            // The ring is anchored on the lifted plus, which sits at the dock's
-            // top edge: the slices radiate from the button and end at the dock.
-            val centre = Offset(x = plus.center.x, y = dockTop)
+            // The ring is anchored on the lifted plus, half a gap above the
+            // dock's top edge, so the tiles rest at the same distance from the
+            // dock as they do from each other.
+            val gapPx = with(density) { FanGap.toPx() }
+            val centre = Offset(x = plus.center.x, y = dockTop - gapPx / 2f)
             val scrimBottom = dockTop.coerceAtLeast(0f)
             QuickAddFan(
                 progress = fanProgress,
@@ -407,6 +427,8 @@ fun TalexFloatingDock(
                 scrimBottom = scrimBottom,
                 innerRadius = FanInnerRadius,
                 outerRadius = fanRadius,
+                gap = FanGap,
+                corner = FanTileCorner,
                 hazeState = hazeState,
                 modifier = Modifier.matchParentSize(),
             )
@@ -526,25 +548,25 @@ fun TalexFloatingDock(
                                 geometry.dockCoordinates = it
                                 geometry.dock = it.boundsInRoot()
                             }
-                            .pointerInput(destinations, overflow.size, fanSectors.size, fanRadius) {
+                            .pointerInput(destinations, overflow.size, fanSectors.size, fanRadius, entryFocused) {
                                 if (calculatorOpen) return@pointerInput
                                 val innerPx = FanInnerRadius.toPx()
                                 val outerPx = fanRadius.toPx()
                                 val slotExpand = 14.dp.toPx()
                                 val menuExpand = 12.dp.toPx()
+                                val gapPx = FanGap.toPx()
                                 val config = DockGestureConfig(
                                     slopPx = viewConfiguration.touchSlop,
                                     openThresholdPx = 18.dp.toPx(),
                                     fanOpenGapPx = 2.dp.toPx(),
                                     fanCloseGapPx = 10.dp.toPx(),
-                                    sectorCount = fanSectors.size,
                                 )
                                 val machine = DockGestureMachine()
 
                                 fun fanCentrePx(): Offset? {
                                     val p = geometry.plus ?: return null
                                     val top = geometry.dock?.top ?: p.top
-                                    return Offset(p.center.x, top)
+                                    return Offset(p.center.x, top - gapPx / 2f)
                                 }
 
                                 // Resolves the measured dock geometry into the
@@ -581,7 +603,6 @@ fun TalexFloatingDock(
                                     effects.forEach { effect ->
                                         when (effect) {
                                             is DockEffect.Haptic -> haptics?.perform(effect.feel)
-                                            is DockEffect.Cascade -> haptics?.cascade(effect.count)
                                             DockEffect.ArmHold -> {
                                                 holdJob?.cancel()
                                                 holdJob = gestureScope.launch {
@@ -624,11 +645,40 @@ fun TalexFloatingDock(
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false)
                                     val startRoot = geometry.dockToRoot(down.position)
+                                    // The lifted button is pulled by the finger:
+                                    // its progress is the finger's height between
+                                    // the dock's button and the ring centre.
+                                    fun updateLift(root: Offset) {
+                                        if (entryFocused) {
+                                            liftTarget.value = 0f
+                                            return
+                                        }
+                                        val plusCentre = geometry.plus?.center
+                                        if (plusCentre == null) {
+                                            liftTarget.value = 0f
+                                            return
+                                        }
+                                        val dockTop = geometry.dock?.top ?: plusCentre.y
+                                        val fanY = dockTop - gapPx / 2f
+                                        val vertical = abs(root.y - startRoot.y) >
+                                            abs(root.x - startRoot.x)
+                                        val tracking = machine.fanOpen ||
+                                            (machine.moved && !machine.startedOnFab &&
+                                                vertical && root.y < plusCentre.y)
+                                        liftTarget.value = if (tracking) {
+                                            ((plusCentre.y - root.y) /
+                                                (plusCentre.y - fanY).coerceAtLeast(1f))
+                                                .coerceIn(0f, 1f)
+                                        } else {
+                                            0f
+                                        }
+                                    }
                                     apply(
                                         machine.onDown(
                                             point = pointAt(startRoot, startRoot),
                                             menuOpen = menuState.isOpen,
                                             saveReady = currentSaveReady,
+                                            locked = entryFocused,
                                         ),
                                     )
                                     while (true) {
@@ -638,6 +688,7 @@ fun TalexFloatingDock(
                                         val root = geometry.dockToRoot(change.position)
                                         if (change.pressed) {
                                             apply(machine.onMove(pointAt(root, startRoot), config))
+                                            updateLift(root)
                                             if (machine.moved || machine.fanOpen) change.consume()
                                         } else {
                                             apply(
@@ -650,9 +701,11 @@ fun TalexFloatingDock(
                                                         .longPressTimeoutMillis,
                                                 ),
                                             )
+                                            liftTarget.value = 0f
                                             break
                                         }
                                     }
+                                    liftTarget.value = 0f
                                     // A lost or cancelled touch must not leave a
                                     // surface open behind the finger.
                                     if (machine.mode != DockMode.None) apply(machine.onCancel())
@@ -758,10 +811,11 @@ fun TalexFloatingDock(
             val from = geometry.plus
             val dockTop = geometry.dock?.top
             if (from != null && dockTop != null) {
+                val gapPx = with(density) { FanGap.toPx() }
                 LiftedQuickAddButton(
-                    progress = fanProgress,
+                    progress = liftProgress,
                     from = from.center,
-                    to = Offset(from.center.x, dockTop),
+                    to = Offset(from.center.x, dockTop - gapPx / 2f),
                     modifier = Modifier.matchParentSize(),
                 )
             }

@@ -27,6 +27,7 @@ enum class Feel {
     Reject,
     Rise,
     Fall,
+    Detach,
 }
 
 /** The platform boundary; a fake implementation makes [TalexHaptics] testable. */
@@ -157,6 +158,11 @@ class AndroidHapticSink(context: Context) : HapticSink {
             VibrationEffect.Composition.PRIMITIVE_QUICK_FALL,
             VibrationEffect.Composition.PRIMITIVE_CLICK,
         )
+
+        Feel.Detach -> intArrayOf(
+            VibrationEffect.Composition.PRIMITIVE_QUICK_RISE,
+            VibrationEffect.Composition.PRIMITIVE_THUD,
+        )
     }
 
     private fun oneShot(feel: Feel): VibrationEffect =
@@ -236,6 +242,11 @@ class AndroidHapticSink(context: Context) : HapticSink {
                 composition.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f, 30)
                 composition.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f, 60)
             }
+
+            Feel.Detach -> {
+                composition.addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.5f)
+                composition.addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 0.65f, 18)
+            }
         }
         return composition.compose()
     }
@@ -266,6 +277,7 @@ class AndroidHapticSink(context: Context) : HapticSink {
         Feel.Fall -> 24L
         Feel.Confirm -> 40L
         Feel.Reject -> 50L
+        Feel.Detach -> 30L
     }
 
     private companion object {

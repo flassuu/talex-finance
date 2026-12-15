@@ -12,6 +12,9 @@ All notable changes to Talex are documented here. The format follows
 
 ### Changed
 
+- The quick-add fan tiles use a constant 6 dp gap between neighbours and from the dock, with clean rounded corners for 2–5 sectors; labels measure their width at the label's own radius so five sectors and long translations stay inside the slice (ADR-0055).
+- The plus follows the finger with a spring while the fan opens and closes, detaching with a dedicated haptic, instead of playing a fixed animation (ADR-0055).
+- Dragging the dock and opening the fan are disabled on the transaction form, so a swipe cannot navigate away from an unsaved entry (ADR-0055).
 - The quick-add fan is redrawn as rounded glass tiles with a type-coloured rim, an icon badge and a bold label; the ring spans the standard content width and adapts to the screen and the sector count (ADR-0054).
 - The plus lifts out of the dock to the fan's centre while the ring is open and returns with the same M3 spatial spring; the dock itself stays in place.
 - On the transaction form the dock highlights no section and focuses the plus instead (ADR-0054).

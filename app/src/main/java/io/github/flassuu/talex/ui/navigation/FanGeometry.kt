@@ -1,7 +1,15 @@
 package io.github.flassuu.talex.ui.navigation
 
+import androidx.compose.ui.geometry.Offset
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.asin
 import kotlin.math.atan2
+import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.sin
 
 /** The part of the quick-add fan under a finger (ADR-0046). */
 sealed interface FanHit {
@@ -59,5 +67,172 @@ object FanGeometry {
         val angle = Math.toDegrees(atan2(-dy.toDouble(), dx.toDouble())).toFloat()
         val index = indexForAngle(angle, count) ?: return FanHit.Outside
         return FanHit.Sector(index)
+    }
+
+    /**
+     * The rounded outline of one fan tile, in root pixels, using screen angles
+     * (0° right, 90° down; the fan spans 180°..360°). Kept here so the shape can
+     * be unit-tested without Android.
+     *
+     * The tile is bounded by the inner and outer arcs and by two straight edges
+     * parallel to the slice's radial edges, each inset by half of [gap]. That
+     * gives a constant perpendicular [gap] between neighbouring tiles instead of
+     * an angular gap that is narrow near the centre and wide at the rim. The four
+     * corners are exact fillets of radius [corner] (clamped when the slice is too
+     * small for it), sampled into points so the whole outline is a plain polygon
+     * that can be drawn or tested.
+     */
+    fun tileOutline(
+        centre: Offset,
+        inner: Float,
+        outer: Float,
+        startDegrees: Float,
+        sweepDegrees: Float,
+        gap: Float,
+        corner: Float,
+        arcStepDegrees: Float = 2.5f,
+    ): List<Offset> {
+        val r = inner.coerceAtLeast(1f)
+        val bigR = outer.coerceAtLeast(r + 1f)
+        val halfSweep = Math.toRadians(sweepDegrees.toDouble()) / 2.0
+        val g = (gap.toDouble() / 2.0).coerceIn(0.0, r * sin(halfSweep) * 0.35)
+
+        // Shrink the fillet radius until both corners of the thin end fit.
+        var c = corner.toDouble().coerceAtMost((bigR - r) * 0.45)
+        while (c > 0.5) {
+            val di = asin(((g + c) / (r + c)).coerceIn(0.0, 1.0))
+            val dO = asin(((g + c) / (bigR - c).coerceAtLeast(1.0)).coerceIn(0.0, 1.0))
+            if (max(di, dO) <= halfSweep * 0.82) break
+            c -= 0.5
+        }
+        if (c < 0.5) c = 0.0
+
+        val a0 = Math.toRadians(startDegrees.toDouble())
+        val a1 = Math.toRadians((startDegrees + sweepDegrees).toDouble())
+        val d0 = startDegrees.toDouble()
+        val d1 = (startDegrees + sweepDegrees).toDouble()
+        val outerStart = fillet(centre, a0, side = 1, onOuter = true, r = r, bigR = bigR, g = g, c = c)
+        val outerEnd = fillet(centre, a1, side = -1, onOuter = true, r = r, bigR = bigR, g = g, c = c)
+        val innerStart = fillet(centre, a0, side = 1, onOuter = false, r = r, bigR = bigR, g = g, c = c)
+        val innerEnd = fillet(centre, a1, side = -1, onOuter = false, r = r, bigR = bigR, g = g, c = c)
+
+        val outerStep = Math.toDegrees(asin(((g + c) / (bigR - c).coerceAtLeast(1.0)).coerceIn(0.0, 1.0)))
+        val innerStep = Math.toDegrees(asin(((g + c) / (r + c)).coerceIn(0.0, 1.0)))
+
+        val points = mutableListOf<Offset>()
+        fun append(list: List<Offset>) {
+            list.forEach { p ->
+                if (points.isEmpty() || points.last().x != p.x || points.last().y != p.y) {
+                    points += p
+                }
+            }
+        }
+
+        // Outer arc, left to right, then the outer-end fillet, the end edge,
+        // and the inner-end fillet.
+        append(arc(centre, bigR, d0 + outerStep, d1 - outerStep, arcStepDegrees))
+        append(filletArc(outerEnd, c, arcStepDegrees, fromFoot = false))
+        points += innerEnd.foot
+        append(filletArc(innerEnd, c, arcStepDegrees, fromFoot = true))
+        // Inner arc, right to left, then the inner-start fillet, the start edge,
+        // and the outer-start fillet back to the first point.
+        append(arc(centre, r, d1 - innerStep, d0 + innerStep, arcStepDegrees))
+        append(filletArc(innerStart, c, arcStepDegrees, fromFoot = false))
+        points += outerStart.foot
+        append(filletArc(outerStart, c, arcStepDegrees, fromFoot = true))
+
+        if (points.size > 1 &&
+            abs(points.first().x - points.last().x) < 0.01f &&
+            abs(points.first().y - points.last().y) < 0.01f
+        ) {
+            points.removeAt(points.lastIndex)
+        }
+        return points
+    }
+
+    /** Fillet data at one corner: tangent point on the arc, foot on the edge line. */
+    private class Fillet(val onArc: Offset, val foot: Offset, val centre: Offset)
+
+    private fun fillet(
+        centre: Offset,
+        angleRad: Double,
+        side: Int,
+        onOuter: Boolean,
+        r: Float,
+        bigR: Float,
+        g: Double,
+        c: Double,
+    ): Fillet {
+        val d = Offset(cos(angleRad).toFloat(), sin(angleRad).toFloat())
+        val inward = Offset(
+            (-sin(angleRad) * side).toFloat(),
+            (cos(angleRad) * side).toFloat(),
+        )
+        val filletRadius = if (onOuter) (bigR - c).coerceAtLeast(1.0) else r + c
+        val delta = asin(((g + c) / filletRadius).coerceIn(0.0, 1.0))
+        val theta = angleRad + side * delta
+        val f = Offset(
+            centre.x + (cos(theta) * filletRadius).toFloat(),
+            centre.y + (sin(theta) * filletRadius).toFloat(),
+        )
+        val arcRadius = if (onOuter) bigR else r
+        val onArc = Offset(
+            centre.x + (cos(theta) * arcRadius).toFloat(),
+            centre.y + (sin(theta) * arcRadius).toFloat(),
+        )
+        val along = (f.x - centre.x) * d.x + (f.y - centre.y) * d.y
+        val gF = g.toFloat()
+        val foot = Offset(
+            centre.x + d.x * along + inward.x * gF,
+            centre.y + d.y * along + inward.y * gF,
+        )
+        return Fillet(onArc = onArc, foot = foot, centre = f)
+    }
+
+    private fun arc(
+        centre: Offset,
+        radius: Float,
+        fromDeg: Double,
+        toDeg: Double,
+        stepDeg: Float,
+    ): List<Offset> {
+        val sweep = toDeg - fromDeg
+        val steps = max(2, ceil(abs(sweep) / stepDeg.toDouble()).toInt())
+        return (0..steps).map { i ->
+            val a = Math.toRadians(fromDeg + sweep * i / steps)
+            Offset(
+                centre.x + (cos(a) * radius).toFloat(),
+                centre.y + (sin(a) * radius).toFloat(),
+            )
+        }
+    }
+
+    /**
+     * Samples the short fillet arc around [f], excluding its first point. By
+     * default it starts at the arc tangent point and ends at the edge foot;
+     * [fromFoot] starts at the foot instead.
+     */
+    private fun filletArc(
+        fillet: Fillet,
+        radius: Double,
+        stepDeg: Float,
+        fromFoot: Boolean,
+    ): List<Offset> {
+        if (radius <= 0.0) return emptyList()
+        val a = if (fromFoot) fillet.foot else fillet.onArc
+        val b = if (fromFoot) fillet.onArc else fillet.foot
+        val startAngle = atan2((a.y - fillet.centre.y).toDouble(), (a.x - fillet.centre.x).toDouble())
+        val endAngle = atan2((b.y - fillet.centre.y).toDouble(), (b.x - fillet.centre.x).toDouble())
+        var delta = endAngle - startAngle
+        while (delta > PI) delta -= 2 * PI
+        while (delta < -PI) delta += 2 * PI
+        val steps = max(2, ceil(abs(Math.toDegrees(delta)) / stepDeg).toInt())
+        return (1..steps).map { i ->
+            val angle = startAngle + delta * i / steps
+            Offset(
+                fillet.centre.x + (cos(angle) * radius).toFloat(),
+                fillet.centre.y + (sin(angle) * radius).toFloat(),
+            )
+        }
     }
 }

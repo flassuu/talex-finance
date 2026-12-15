@@ -35,7 +35,6 @@ internal data class DockGestureConfig(
     val fanOpenGapPx: Float,
     /** How far back into the row the finger must drop to close it again. */
     val fanCloseGapPx: Float,
-    val sectorCount: Int,
 )
 
 /**
@@ -44,8 +43,6 @@ internal data class DockGestureConfig(
  */
 internal sealed interface DockEffect {
     data class Haptic(val feel: Feel) : DockEffect
-
-    data class Cascade(val count: Int) : DockEffect
 
     data object ArmHold : DockEffect
 
@@ -130,11 +127,24 @@ internal class DockGestureMachine {
     private var plusEntryY: Float? = null
     private var saveReady = false
     private var holdArmed = false
+    private var gestureLocked = false
 
-    fun onDown(point: DockPoint, menuOpen: Boolean, saveReady: Boolean): List<DockEffect> =
+    /**
+     * Starts a gesture. [locked] is used on the transaction form: taps keep
+     * their meaning (the plus saves, a slot opens its screen) but dragging the
+     * dock and pulling up the fan are disabled, so an unsaved form cannot be
+     * navigated away from by accident.
+     */
+    fun onDown(
+        point: DockPoint,
+        menuOpen: Boolean,
+        saveReady: Boolean,
+        locked: Boolean = false,
+    ): List<DockEffect> =
         buildList {
             reset()
             this@DockGestureMachine.saveReady = saveReady
+            gestureLocked = locked
             startedOnPlus = point.onPlus
             startedOnFab = point.onFab
             plusEntryY = if (point.onPlus) point.rootY else null
@@ -160,6 +170,7 @@ internal class DockGestureMachine {
     fun onMove(point: DockPoint, config: DockGestureConfig): List<DockEffect> = buildList {
         if (!moved && hypot(point.dx, point.dy) > config.slopPx) {
             moved = true
+            if (gestureLocked) return@buildList
             add(DockEffect.DragOn)
             if (hintVisible) {
                 hintVisible = false
@@ -172,6 +183,7 @@ internal class DockGestureMachine {
             }
         }
 
+        if (gestureLocked) return@buildList
         if (mode == DockMode.Fan) {
             moveInFan(point, config, this)
             return@buildList
@@ -252,7 +264,7 @@ internal class DockGestureMachine {
 
     /** Called by the adapter when the platform long-press timeout elapses. */
     fun onHoldTimeout(): List<DockEffect> = buildList {
-        if (moved || fanOpen || hintVisible) return@buildList
+        if (gestureLocked || moved || fanOpen || hintVisible) return@buildList
         when {
             plusHovered -> {
                 hintVisible = true
@@ -275,6 +287,8 @@ internal class DockGestureMachine {
         longPressTimeoutMillis: Long,
     ): List<DockEffect> = buildList {
         when {
+            gestureLocked && moved -> Unit
+
             mode == DockMode.Fan -> {
                 when (val hit = point.fanHit) {
                     is FanHit.Sector -> {
@@ -398,8 +412,8 @@ internal class DockGestureMachine {
         out += DockEffect.Hint(false)
         out += DockEffect.HighlightPlus(false)
         out += DockEffect.DragOff
-        // A rising tick per slice: the ring reveals like the speed-dial does.
-        out += DockEffect.Cascade(config.sectorCount)
+        // The button detaching from the dock is the transition's haptic.
+        out += DockEffect.Haptic(Feel.Detach)
     }
 
     private fun moveInFan(

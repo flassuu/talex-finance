@@ -36,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -72,6 +71,7 @@ import io.github.flassuu.talex.R
 import io.github.flassuu.talex.core.navigation.QuickAddType
 import io.github.flassuu.talex.ui.theme.frostedGlass
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -112,21 +112,28 @@ internal fun QuickAddType.accent(): Color {
     }
 }
 
-/** Inner dead zone around the button. */
+/** Inner dead zone around the lifted button: the tiles start here. */
 internal val FanInnerRadius: Dp = 34.dp
+
+/** The constant gap between the tiles, and between the ring and the dock. */
+internal val FanGap: Dp = 6.dp
+
+/** Corner radius of each glass tile. */
+internal val FanTileCorner: Dp = 16.dp
 
 /** The button's own size; the lifted copy keeps the same footprint. */
 internal val QuickAddButtonSize: Dp = 48.dp
 
 /**
- * The quick-add fan (ADR-0046, ADR-0054): a half-ring of rounded glass tiles
+ * The quick-add fan (ADR-0046, ADR-0055): a half-ring of rounded glass tiles
  * above the dock. The centre button itself lifts out of the dock to the ring's
- * centre, so the slices radiate from the button and the dock below never moves.
+ * centre, pulled by the finger, so the slices radiate from the button and the
+ * dock below never moves.
  *
- * The animation is owned by the dock ([progress]) so the ring reveal and the
- * button lift are one motion; this layer only draws. [centre] is the lifted
- * button centre in root coordinates and [scrimBottom] is the dock's top edge,
- * so the dimming never touches the dock.
+ * [progress] drives the ring reveal and the scrim; [liftProgress] drives the
+ * button, so the two can stay independent. [centre] is the lifted button centre
+ * in root coordinates and [scrimBottom] is the dock's top edge, so the dimming
+ * never touches the dock.
  */
 @Composable
 internal fun QuickAddFan(
@@ -137,6 +144,8 @@ internal fun QuickAddFan(
     scrimBottom: Float,
     innerRadius: Dp,
     outerRadius: Dp,
+    gap: Dp,
+    corner: Dp,
     hazeState: HazeState,
     modifier: Modifier = Modifier,
 ) {
@@ -146,16 +155,13 @@ internal fun QuickAddFan(
     val count = sectors.size.coerceAtLeast(1)
     val innerPx = with(density) { innerRadius.toPx() }
     val outerPx = with(density) { outerRadius.toPx() }
+    val gapPx = with(density) { gap.toPx() }
+    val cornerPx = with(density) { corner.toPx() }
     val sweep = FanGeometry.sectorSweep(count)
-    // A small angular gap keeps rounded tiles from touching each other.
-    val gapDeg = (sweep * 0.045f).coerceAtMost(1.8f)
-    val shapeSweep = (sweep - gapDeg * 2).coerceAtLeast(1f)
-    val cornerPx = with(density) { 16.dp.toPx() }
 
     val scheme = MaterialTheme.colorScheme
     val isDark = scheme.background.luminance() < 0.5f
     val surface = scheme.surfaceContainerHigh
-    val scrim = Color.Black
     val labelColor = scheme.onSurface
 
     val accents = sectors.map { it.accent() }
@@ -170,28 +176,43 @@ internal fun QuickAddFan(
         ).value
     }
 
-    val mid = innerPx + (outerPx - innerPx) * 0.56f
-    val badgeDiameter = min(with(density) { 42.dp.toPx() }, (outerPx - innerPx) * 0.4f)
-    val badgeGap = with(density) { 6.dp.toPx() }
-    // The widest a label can be inside its slice without touching the neighbours.
-    val labelArc = 2f * sin(Math.toRadians(sweep / 2.0)).toFloat() * mid * 0.84f
+    // The rounded tile outlines, one per slice, in root pixels.
+    val outlines = remember(centre, innerPx, outerPx, count, gapPx, cornerPx) {
+        List(count) { index ->
+            FanGeometry.tileOutline(
+                centre = centre,
+                inner = innerPx,
+                outer = outerPx,
+                startDegrees = 180f + index * sweep,
+                sweepDegrees = sweep,
+                gap = gapPx,
+                corner = cornerPx,
+            )
+        }
+    }
 
-    fun measureLabel(text: String): TextLayoutResult {
+    val blockMid = innerPx + (outerPx - innerPx) * 0.62f
+    val badgeDiameter = min(
+        with(density) {
+            when {
+                count >= 5 -> 34.dp.toPx()
+                count == 4 -> 38.dp.toPx()
+                else -> 42.dp.toPx()
+            }
+        },
+        (outerPx - innerPx) * 0.4f,
+    )
+    val badgeGap = with(density) { 5.dp.toPx() }
+    val slicePadding = with(density) { 4.dp.toPx() }
+
+    fun widthAt(radius: Float): Float =
+        (2f * sin(Math.toRadians(sweep / 2.0)).toFloat() * radius * 0.9f - slicePadding)
+            .coerceAtLeast(1f)
+
+    fun fitLabel(text: String, maxWidthPx: Float): TextLayoutResult {
         var sizeSp = if (count <= 4) 15 else 13
-        var layout = measurer.measure(
-            AnnotatedString(text),
-            TextStyle(
-                color = labelColor,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = sizeSp.sp,
-            ),
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-            constraints = Constraints(maxWidth = labelArc.toInt().coerceAtLeast(1)),
-        )
-        while (layout.hasVisualOverflow && sizeSp > 10) {
-            sizeSp -= 1
+        var layout: TextLayoutResult
+        while (true) {
             layout = measurer.measure(
                 AnnotatedString(text),
                 TextStyle(
@@ -202,26 +223,50 @@ internal fun QuickAddFan(
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
-                constraints = Constraints(maxWidth = labelArc.toInt().coerceAtLeast(1)),
+                constraints = Constraints(maxWidth = maxWidthPx.toInt().coerceAtLeast(1)),
             )
+            if (!layout.hasVisualOverflow || sizeSp <= 9) break
+            sizeSp -= 1
         }
         return layout
     }
 
-    val layouts = remember(labels, labelArc, labelColor, count) { labels.map(::measureLabel) }
+    val layoutData = remember(labels, centre, blockMid, sweep, badgeDiameter, badgeGap) {
+        labels.mapIndexed { index, text ->
+            val angle = Math.toRadians(FanGeometry.bisectorDegrees(index, count).toDouble())
+            val px = centre.x + cos(angle).toFloat() * blockMid
+            val py = centre.y - sin(angle).toFloat() * blockMid
+            // The label sits below the badge, closer to the centre where the
+            // slice is narrower; measure the width at the label's own radius.
+            var width = widthAt(blockMid)
+            var layout = fitLabel(text, width)
+            repeat(2) {
+                val totalHeight = badgeDiameter + badgeGap + layout.size.height
+                val top = py - totalHeight / 2f
+                val labelY = top + badgeDiameter + badgeGap + layout.size.height / 2f
+                val radius = hypot(px - centre.x, labelY - centre.y)
+                val next = widthAt(radius)
+                if (next < width - 1f) {
+                    width = next
+                    layout = fitLabel(text, width)
+                }
+            }
+            Triple(Offset(px, py), layout, index)
+        }
+    }
 
     Box(modifier = modifier) {
         // A modal scrim that stops at the dock top: the form behind is calmed,
         // the dock and the button stay bright and tappable.
         Canvas(Modifier.matchParentSize()) {
             drawRect(
-                color = scrim.copy(alpha = 0.30f * value),
+                color = Color.Black.copy(alpha = 0.30f * value),
                 topLeft = Offset.Zero,
                 size = Size(size.width, scrimBottom.coerceIn(0f, size.height)),
             )
         }
 
-        // Each slice is frosted glass tinted with its type colour, exactly like
+        // Each tile is frosted glass tinted with its type colour, exactly like
         // the dock, with an accent rim so the shape reads over any content.
         sectors.forEachIndexed { index, _ ->
             val local = (value * count - index).coerceIn(0f, 1f)
@@ -235,14 +280,7 @@ internal fun QuickAddFan(
                     .graphicsLayer { alpha = local }
                     .frostedGlass(
                         hazeState = hazeState,
-                        shape = FanSectorShape(
-                            centre = centre,
-                            start = 180f + index * sweep + gapDeg,
-                            sweep = shapeSweep,
-                            inner = innerPx,
-                            outer = outerPx,
-                            corner = cornerPx,
-                        ),
+                        shape = FanSectorShape(outlines[index]),
                         tint = tint.copy(alpha = 0.68f),
                         rimColor = accent.copy(alpha = 0.8f),
                         fallbackColor = lerp(surface, accent, 0.42f + 0.18f * highlighted),
@@ -256,18 +294,9 @@ internal fun QuickAddFan(
                 if (local <= 0.01f) return@forEachIndexed
                 val accent = accents[index]
                 val highlighted = hover[index]
-                val start = 180f + index * sweep + gapDeg
-                val outline = roundedFanPath(
-                    centre = centre,
-                    inner = innerPx,
-                    outer = outerPx,
-                    start = start,
-                    sweep = shapeSweep,
-                    corner = cornerPx,
-                )
-                // Accent rim; the hovered slice lights up white.
+                // Accent rim; the hovered tile lights up white.
                 drawPath(
-                    path = outline,
+                    path = outlines[index].toPath(),
                     color = if (highlighted > 0.35f) {
                         Color.White.copy(alpha = 0.95f * highlighted * local)
                     } else {
@@ -276,13 +305,10 @@ internal fun QuickAddFan(
                     style = Stroke(width = (1.4f + 1.6f * highlighted) * density.density),
                 )
 
-                val angle = Math.toRadians(FanGeometry.bisectorDegrees(index, count).toDouble())
-                val px = centre.x + cos(angle).toFloat() * mid
-                val py = centre.y - sin(angle).toFloat() * mid
-                val layout = layouts[index]
+                val (anchor, layout, _) = layoutData[index]
                 val blockHeight = badgeDiameter + badgeGap + layout.size.height
-                val top = py - blockHeight / 2f
-                val badgeCentre = Offset(px, top + badgeDiameter / 2f)
+                val top = anchor.y - blockHeight / 2f
+                val badgeCentre = Offset(anchor.x, top + badgeDiameter / 2f)
                 val badgeScale = 1f + 0.08f * highlighted
                 val badgeColor = if (isDark) {
                     lerp(scheme.surface, accent, 0.72f)
@@ -316,7 +342,7 @@ internal fun QuickAddFan(
                     textLayoutResult = layout,
                     color = labelColor,
                     topLeft = Offset(
-                        x = px - layout.size.width / 2f,
+                        x = anchor.x - layout.size.width / 2f,
                         y = top + badgeDiameter + badgeGap,
                     ),
                     alpha = local,
@@ -326,11 +352,21 @@ internal fun QuickAddFan(
     }
 }
 
+private fun List<Offset>.toPath(): Path {
+    val path = Path()
+    if (isEmpty()) return path
+    path.moveTo(first().x, first().y)
+    for (i in 1 until size) path.lineTo(get(i).x, get(i).y)
+    path.close()
+    return path
+}
+
 /**
- * The plus button lifted out of the dock while the fan is open. It follows the
- * shared [progress] from [from] (the dock's own button centre) to [to] (the ring
- * centre), so opening and closing are one continuous motion with the ring; the
- * dock's static button is hidden for exactly this span.
+ * The plus button lifted out of the dock while the fan is open. It follows
+ * [progress] from [from] (the dock's own button centre) to [to] (the ring
+ * centre); the caller drives that progress from the finger, so the button is
+ * pulled rather than played. The dock's static button is hidden for exactly this
+ * span.
  */
 @Composable
 internal fun LiftedQuickAddButton(
@@ -339,8 +375,6 @@ internal fun LiftedQuickAddButton(
     to: Offset,
     modifier: Modifier = Modifier,
 ) {
-    // The caller composes this only while the button is lifted; at t = 0 it sits
-    // exactly over the dock's own button, so the hand-over is seamless.
     val t = progress.value
     val density = LocalDensity.current
     val sizePx = with(density) { QuickAddButtonSize.toPx() }
@@ -374,87 +408,13 @@ internal fun LiftedQuickAddButton(
     }
 }
 
-/**
- * The rounded annular sector used by one fan slice: a wedge with four quadratic
- * corners so it reads as a soft glass tile instead of a sharp pie slice. Angles
- * use the screen convention (0° right, 90° down), matching `drawArc`.
- */
-internal fun roundedFanPath(
-    centre: Offset,
-    inner: Float,
-    outer: Float,
-    start: Float,
-    sweep: Float,
-    corner: Float,
-): Path {
-    val sweepRad = Math.toRadians(sweep.toDouble())
-    val band = (outer - inner).coerceAtLeast(1f)
-    val c = corner
-        .coerceAtMost(band * 0.42f)
-        .coerceAtMost((inner * kotlin.math.sin(sweepRad / 2.0)).toFloat() * 0.8f)
-        .coerceAtLeast(0f)
-    fun pt(radius: Float, angleDeg: Float): Offset {
-        val a = Math.toRadians(angleDeg.toDouble())
-        return Offset(
-            centre.x + (radius * cos(a)).toFloat(),
-            centre.y + (radius * sin(a)).toFloat(),
-        )
-    }
-    val dOuter = Math.toDegrees((c / outer).toDouble()).toFloat()
-    val dInner = Math.toDegrees((c / inner.coerceAtLeast(1f)).toDouble()).toFloat()
-    val a0 = start
-    val a1 = start + sweep
-    val path = Path()
-    val p0 = pt(outer, a0 + dOuter)
-    path.moveTo(p0.x, p0.y)
-    path.arcTo(
-        rect = Rect(centre.x - outer, centre.y - outer, centre.x + outer, centre.y + outer),
-        startAngleDegrees = a0 + dOuter,
-        sweepAngleDegrees = sweep - 2f * dOuter,
-        forceMoveTo = false,
-    )
-    val outerEnd = pt(outer, a1)
-    val outerEndIn = pt(outer - c, a1)
-    path.quadraticBezierTo(outerEnd.x, outerEnd.y, outerEndIn.x, outerEndIn.y)
-    val innerEndIn = pt(inner + c, a1)
-    path.lineTo(innerEndIn.x, innerEndIn.y)
-    val innerEnd = pt(inner, a1)
-    val innerEndBack = pt(inner, a1 - dInner)
-    path.quadraticBezierTo(innerEnd.x, innerEnd.y, innerEndBack.x, innerEndBack.y)
-    path.arcTo(
-        rect = Rect(centre.x - inner, centre.y - inner, centre.x + inner, centre.y + inner),
-        startAngleDegrees = a1 - dInner,
-        sweepAngleDegrees = -(sweep - 2f * dInner),
-        forceMoveTo = false,
-    )
-    val innerStart = pt(inner, a0)
-    val innerStartOut = pt(inner + c, a0)
-    path.quadraticBezierTo(innerStart.x, innerStart.y, innerStartOut.x, innerStartOut.y)
-    val outerStartIn = pt(outer - c, a0)
-    path.lineTo(outerStartIn.x, outerStartIn.y)
-    val outerStart = pt(outer, a0)
-    val outerStartNext = pt(outer, a0 + dOuter)
-    path.quadraticBezierTo(outerStart.x, outerStart.y, outerStartNext.x, outerStartNext.y)
-    path.close()
-    return path
-}
-
-/** The rounded annular wedge of one fan slice, used as its Haze clip. */
-private class FanSectorShape(
-    private val centre: Offset,
-    private val start: Float,
-    private val sweep: Float,
-    private val inner: Float,
-    private val outer: Float,
-    private val corner: Float,
-) : Shape {
+/** The rounded outline of one fan tile, used as its Haze clip. */
+private class FanSectorShape(private val outline: List<Offset>) : Shape {
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
         density: Density,
-    ): Outline = Outline.Generic(
-        roundedFanPath(centre, inner, outer, start, sweep, corner),
-    )
+    ): Outline = Outline.Generic(outline.toPath())
 }
 
 /** The small hint above the button after a hold: "swipe up for types". */

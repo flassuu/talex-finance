@@ -237,7 +237,8 @@ continuously. Controlled by **Settings ▸ Appearance ▸ Haptic feedback**.
 | `ToggleOff` | `PRIMITIVE_TICK` (`0.65f`) | `TOGGLE_OFF` / `CLOCK_TICK` | Disabling a switch, collapsing an expanded section. |
 | `Rise` | `QUICK_RISE (0.55f)` + `10ms` + `CLICK (0.7f)` | `GESTURE_START` | Opening the `=FABs` speed-dial menu, expanding `CalculatorSheet` to large mode. |
 | `Fall` | `PRIMITIVE_QUICK_FALL` (`0.5f`) | `GESTURE_END` | Closing the `=FABs` speed-dial menu, collapsing or dismissing `CalculatorSheet`. |
-| `Cascade(n)` | `n` staggered `PRIMITIVE_TICK`s (`28ms` gap, rising `0.35f..0.75f`) | `CLOCK_TICK` | The `=FABs` speed-dial items fanning upward on tap, and the quick-add fan opening its slices. |
+| `Detach` | `QUICK_RISE (0.5f)` + `18ms` + `THUD (0.65f)` | `GESTURE_START` | The centre button detaching from the dock as the quick-add fan opens. |
+| `Cascade(n)` | `n` staggered `PRIMITIVE_TICK`s (`28ms` gap, rising `0.35f..0.75f`) | `CLOCK_TICK` | The `=FABs` speed-dial items fanning upward on tap. |
 | `Confirm` | `CLICK (0.6f)` + `70ms` + `CLICK (1.0f)` | `CONFIRM` | Saving a transaction/transfer, unlocking the vault, completing backup/restore, releasing on a speed-dial item or a fan sector. |
 | `Reject` | `QUICK_FALL (0.7f)` + `30ms` + `CLICK` + `60ms` + `CLICK` | `REJECT` | Wrong master passphrase, invalid calculator expression, form validation error. |
 
@@ -299,7 +300,9 @@ centre and the pill and FAB share the available width:
   - On the transaction form (creating or editing an entry) the dock highlights
     no section and shows no slot label: the plus is the screen's action and the
     focused, enlarged control, and the FAB island falls back to its neutral icon.
-    Leaving the form restores the previous section highlight (ADR-0054).
+    Dragging the dock and pulling up the fan are disabled there, so a swipe
+    cannot navigate away from an unsaved form; taps keep their meaning. Leaving
+    the form restores the previous section highlight (ADR-0054).
 - **Interactive Drag-to-Select:** long-pressing or dragging horizontally across the
   slots enters pill-drag mode (`Feel.Press`); the active highlight follows the
   finger (`LiquidStretch`), fires `Feel.Tick` when the hovered slot changes, and
@@ -402,27 +405,35 @@ type, so a refund, a transfer or a split is one release away instead of two taps
     slot under it, and dropping onto the plus keeps the tap action. The gap
     between the two values is the hysteresis band that stops a finger resting on
     the edge from flickering between the surfaces.
-- **Shape.** A half-ring of equal tiles anchored on the lifted `+` at the dock's
-  top edge and spanning `180°` from left to right. The outer radius is the
-  standard content half-width (the screen minus its `16 dp` side margins), capped
-  by the free space above the dock, so the ring always fits the tile width and
-  adapts to the screen; the inner radius is the dead zone around the lifted
-  button. Each tile is a rounded annular sector (quadratic corners, a small
-  angular gap between neighbours) drawn as frosted glass tinted with its type
-  accent, with an accent rim that turns white and thicker on hover. The fill and
-  rim carry the colour; the geometry adapts to the sector count.
-- **Lifted button.** Opening the fan lifts the centre button out of the dock to
-  the ring's centre, over the dock, while the dock itself stays exactly in place
-  and its own copy of the button is hidden for that span. Closing the fan
-  returns the button to its dock position with the same M3 spatial spring; the
-  ring reveal and the button lift share one animated progress, so the two never
-  drift apart. Reduced motion swaps the spring for a short tween.
+- **Shape.** A half-ring of equal tiles anchored on the lifted `+`, centred half
+  a gap above the dock's top edge, and spanning `180°` from left to right. The
+  outer radius is the standard content half-width (the screen minus its `16 dp`
+  side margins), capped by the free space above the dock, so the ring always fits
+  the tile width and adapts to the screen; the inner radius is the dead zone
+  around the lifted button. Each tile is bounded by the inner and outer arcs and
+  by two straight edges parallel to its slice's radial edges, each inset by half
+  of the `6 dp` gap, so the gap between neighbours is the same at the centre and
+  at the rim; the tiles end the same `6 dp` above the dock. The four corners are
+  exact fillets (clamped for narrow slices) and the fill is frosted glass tinted
+  with the type accent, with an accent rim that turns white and thicker on
+  hover. The fill and rim carry the colour; the geometry adapts to the sector
+  count.
+- **Lifted button.** The centre button is pulled out of the dock by the finger:
+  while the gesture rises above the plus on a vertical pull, its lift follows the
+  finger between the dock and the ring centre through a spring (it trails the
+  finger rather than being played), the dock itself stays exactly in place and
+  its own copy of the button is hidden for that span. The moment the fan crosses
+  the dock edge the button detaches with the `Detach` haptic and the ring reveals
+  around it. Closing the fan returns the button with the finger and settles it
+  on the dock with the spatial spring; reduced motion swaps the spring for a
+  short tween.
 - **Tiles.** Each tile shows its type icon inside a round badge tinted from the
   accent (pale with a saturated icon in light, pastel with a dark icon in dark),
-  with the bold localized label centred below it and kept horizontal. The label
-  shrinks step by step when a slice is too narrow for it, so five sectors and
-  long translations still fit. The dock covers the ring's bottom edge, so the
-  diameter line never cuts across the pill.
+  with the bold localized label centred below it and kept horizontal. The badge
+  and the block sit outward in the slice, and the label's width is measured at
+  the label's own radius (the slice is narrower nearer the centre); the font
+  steps down until it fits, so five sectors and long translations stay inside
+  their tile.
 - **Scrim.** The fan is drawn in one full-screen layer above the content and
   below the dock, with a modal scrim that stops at the dock's top edge, so the
   form behind calms down while the dock and the plus stay bright and tappable.

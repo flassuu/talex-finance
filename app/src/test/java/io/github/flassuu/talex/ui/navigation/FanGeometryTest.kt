@@ -1,7 +1,10 @@
 package io.github.flassuu.talex.ui.navigation
 
+import androidx.compose.ui.geometry.Offset
+import kotlin.math.hypot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FanGeometryTest {
@@ -88,5 +91,69 @@ class FanGeometryTest {
                 )
             }
         }
+    }
+
+    // --- Tile outlines ---------------------------------------------------------
+
+    private val tileCentre = Offset(0f, 0f)
+    private val tileInner = 34f
+    private val tileOuter = 164f
+    private val gap = 6f
+    private val corner = 16f
+
+    private fun tiles(count: Int): List<List<Offset>> {
+        val sweep = FanGeometry.sectorSweep(count)
+        return List(count) { index ->
+            FanGeometry.tileOutline(
+                centre = tileCentre,
+                inner = tileInner,
+                outer = tileOuter,
+                startDegrees = 180f + index * sweep,
+                sweepDegrees = sweep,
+                gap = gap,
+                corner = corner,
+            )
+        }
+    }
+
+    @Test
+    fun everyTileStaysInsideItsBandAndIsSymmetric() {
+        listOf(2, 3, 4, 5).forEach { count ->
+            tiles(count).forEachIndexed { index, tile ->
+                assertTrue("count=$count index=$index", tile.size > 20)
+                tile.forEach { p ->
+                    val radius = hypot(p.x.toFloat(), p.y.toFloat())
+                    assertTrue("radius $radius", radius >= tileInner - 0.6f && radius <= tileOuter + 0.6f)
+                    assertTrue("finite", p.x.isFinite() && p.y.isFinite())
+                }
+                // Every tile sits above the centre (screen function angles 180..360).
+                tile.forEach { p -> assertTrue("above centre", p.y <= 0.6f) }
+            }
+        }
+    }
+
+    @Test
+    fun neighbouringTilesKeepAConstantGap() {
+        listOf(2, 3, 4, 5).forEach { count ->
+            val list = tiles(count)
+            for (i in 0 until list.size - 1) {
+                var min = Float.MAX_VALUE
+                list[i].forEach { a ->
+                    list[i + 1].forEach { b ->
+                        val d = hypot((a.x - b.x).toDouble(), (a.y - b.y).toDouble()).toFloat()
+                        if (d < min) min = d
+                    }
+                }
+                assertTrue("count=$count gap=$min", min >= gap * 0.9f)
+                assertTrue("count=$count gap=$min", min <= gap * 1.4f)
+            }
+        }
+    }
+
+    @Test
+    fun theTileCornersAreRoundedNotSharp() {
+        // A rounded outline has many more points than the four sharp corners.
+        val tile = tiles(4).first()
+        assertTrue(tile.size >= 40)
     }
 }

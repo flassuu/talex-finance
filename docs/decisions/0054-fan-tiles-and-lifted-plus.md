@@ -1,6 +1,6 @@
 # ADR-0054 – Fan tiles anchor on a lifted plus
 
-- **Status:** Accepted
+- **Status:** Accepted; tile geometry and lift motion superseded by [ADR-0055](0055-fan-tiles-and-finger-lift.md)
 - **Date:** 2026-12-15
 - **Deciders:** project owner
 - **Related questions:** none open

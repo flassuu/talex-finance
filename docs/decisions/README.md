@@ -128,7 +128,8 @@ These are established by the project brief and are binding until superseded.
 | [ADR-0051](0051-fan-dock-boundary.md) | The fan boundary is the dock row's top edge | Accepted; supersedes the fan entry and exit rules of ADR-0050 |
 | [ADR-0052](0052-merged-settings-export.md) | One settings-and-preferences CSV export | Accepted |
 | [ADR-0053](0053-slide-to-confirm-wipe.md) | Slide-to-confirm wipe guard | Accepted; supersedes the guard mechanics of ADR-0045 |
-| [ADR-0054](0054-fan-tiles-and-lifted-plus.md) | Fan tiles anchor on a lifted plus | Accepted |
+| [ADR-0054](0054-fan-tiles-and-lifted-plus.md) | Fan tiles anchor on a lifted plus | Accepted; tile geometry and lift motion superseded by ADR-0055 |
+| [ADR-0055](0055-fan-tiles-and-finger-lift.md) | Fan tiles follow the finger with a constant gap | Accepted; supersedes the tile geometry and lift motion of ADR-0054 |
 
 ## Open decisions
 
