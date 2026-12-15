@@ -23,6 +23,7 @@ All notable changes to Talex are documented here. The format follows
 
 ### Fixed
 
+- A glide that starts on the FAB, slides onto the dock and then back onto the FAB re-enters the speed-dial (and keeps it when rising over the FAB) instead of pulling the fan.
 - A glide started on the FAB that slides onto the dock slots and then rises out of the dock opens the fan instead of re-entering the speed-dial; the plus glyph now gives the same spring bounce as the dock slot icons when pressed or glided over.
 - Every snackbar host now shares the same bottom offset (navigation bar inset plus the dock gap, following the dock when it hides), so plain messages no longer slide under the dock.
 - Income and Expense icons are swapped everywhere: Income now shows the down-left arrow (SouthWest) and Expense the up-right arrow (NorthEast).

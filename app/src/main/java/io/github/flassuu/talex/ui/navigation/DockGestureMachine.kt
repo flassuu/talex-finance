@@ -196,8 +196,14 @@ internal class DockGestureMachine {
         // finger enters the pill (or the plus column): from there on, rising out
         // of the dock opens the fan instead of re-entering the menu.
         if (startedOnFab && (point.onPill || point.onPlus)) leftFabZone = true
-        val fabOwned = startedOnFab && !leftFabZone && !point.onPlusColumn &&
-            mode != DockMode.Slots
+        // The speed-dial owns the gesture while the finger is on the FAB or in
+        // its open menu (unless it is over the plus column), and for a
+        // FAB-started gesture that has not yet entered the pill. Dragging back
+        // onto the FAB therefore re-enters the menu instead of pulling the fan.
+        val menuZone = point.onFab ||
+            (mode == DockMode.Menu && !point.onPlusColumn)
+        val fabOwned = menuZone ||
+            (startedOnFab && !leftFabZone && !point.onPlusColumn)
         val crossedUp = !fabOwned &&
             point.rootY <= point.dockTopY - config.fanOpenGapPx
         val flickUp = plusHovered && vertical && rise >= config.openThresholdPx

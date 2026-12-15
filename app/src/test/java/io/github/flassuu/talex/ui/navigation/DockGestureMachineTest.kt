@@ -439,4 +439,24 @@ class DockGestureMachineTest {
         assertTrue(effects.opensFan())
         assertFalse(effects.any { it == DockEffect.OpenMenu })
     }
+
+    @Test
+    fun draggingBackOntoTheFabReopensTheSpeedDialInsteadOfTheFan() {
+        val machine = DockGestureMachine()
+        down(machine, point(onFab = true))
+        machine.onMove(point(dy = 20f, onFab = true), config)
+        // Onto the pill: the speed-dial closes and the row takes over.
+        machine.onMove(point(dx = -80f, dy = 20f, onPill = true, slot = 2), config)
+        assertFalse(machine.mode == DockMode.Menu)
+
+        // Back onto the FAB: the speed-dial opens again.
+        val back = machine.onMove(point(dx = 0f, dy = 20f, onFab = true), config)
+        assertTrue(back.any { it == DockEffect.OpenMenu })
+        assertTrue(machine.mode == DockMode.Menu)
+
+        // Rising above the FAB keeps the speed-dial, not the fan.
+        val up = machine.onMove(point(dx = 0f, dy = -80f, rootY = 920f), config)
+        assertFalse(up.opensFan())
+        assertTrue(machine.mode == DockMode.Menu)
+    }
 }
