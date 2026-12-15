@@ -341,7 +341,10 @@ fun TalexFloatingDock(
     val plusScale by animateFloatAsState(
         targetValue = when {
             fan.isOpen -> 1.28f
-            plusHovered || entryFocused -> 1.16f
+            plusHovered -> 1.16f
+            // On the entry form the plus is the focused action, but the moment a
+            // glide starts it steps back to its normal size.
+            entryFocused && !dragActive -> 1.16f
             else -> 1f
         },
         animationSpec = TalexMotion.SpatialFast,
