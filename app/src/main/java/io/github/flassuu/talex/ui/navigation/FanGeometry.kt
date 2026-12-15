@@ -97,27 +97,36 @@ object FanGeometry {
         val halfSweep = Math.toRadians(sweepDegrees.toDouble()) / 2.0
         val g = (gap.toDouble() / 2.0).coerceIn(0.0, r * sin(halfSweep) * 0.35)
 
-        // Shrink the fillet radius until both corners of the thin end fit.
-        var c = corner.toDouble().coerceAtMost((bigR - r) * 0.45)
-        while (c > 0.5) {
-            val di = asin(((g + c) / (r + c)).coerceIn(0.0, 1.0))
-            val dO = asin(((g + c) / (bigR - c).coerceAtLeast(1.0)).coerceIn(0.0, 1.0))
-            if (max(di, dO) <= halfSweep * 0.82) break
-            c -= 0.5
+        // Outer corners can be generous, but the inner corners sit on a much
+        // smaller circle: a smaller fillet there keeps the tip a clean arc instead
+        // of pinching the tile into a neck. Each radius shrinks until its fillet
+        // fits inside the slice.
+        var cOuter = corner.toDouble().coerceAtMost((bigR - r) * 0.45)
+        while (cOuter > 0.5) {
+            val dO = asin(((g + cOuter) / (bigR - cOuter).coerceAtLeast(1.0)).coerceIn(0.0, 1.0))
+            if (dO <= halfSweep * 0.82) break
+            cOuter -= 0.5
         }
-        if (c < 0.5) c = 0.0
+        if (cOuter < 0.5) cOuter = 0.0
+        var cInner = (corner * 0.35).coerceAtMost((bigR - r) * 0.4)
+        while (cInner > 0.5) {
+            val di = asin(((g + cInner) / (r + cInner)).coerceIn(0.0, 1.0))
+            if (di <= halfSweep * 0.7) break
+            cInner -= 0.5
+        }
+        if (cInner < 0.5) cInner = 0.0
 
         val a0 = Math.toRadians(startDegrees.toDouble())
         val a1 = Math.toRadians((startDegrees + sweepDegrees).toDouble())
         val d0 = startDegrees.toDouble()
         val d1 = (startDegrees + sweepDegrees).toDouble()
-        val outerStart = fillet(centre, a0, side = 1, onOuter = true, r = r, bigR = bigR, g = g, c = c)
-        val outerEnd = fillet(centre, a1, side = -1, onOuter = true, r = r, bigR = bigR, g = g, c = c)
-        val innerStart = fillet(centre, a0, side = 1, onOuter = false, r = r, bigR = bigR, g = g, c = c)
-        val innerEnd = fillet(centre, a1, side = -1, onOuter = false, r = r, bigR = bigR, g = g, c = c)
+        val outerStart = fillet(centre, a0, side = 1, onOuter = true, r = r, bigR = bigR, g = g, c = cOuter)
+        val outerEnd = fillet(centre, a1, side = -1, onOuter = true, r = r, bigR = bigR, g = g, c = cOuter)
+        val innerStart = fillet(centre, a0, side = 1, onOuter = false, r = r, bigR = bigR, g = g, c = cInner)
+        val innerEnd = fillet(centre, a1, side = -1, onOuter = false, r = r, bigR = bigR, g = g, c = cInner)
 
-        val outerStep = Math.toDegrees(asin(((g + c) / (bigR - c).coerceAtLeast(1.0)).coerceIn(0.0, 1.0)))
-        val innerStep = Math.toDegrees(asin(((g + c) / (r + c)).coerceIn(0.0, 1.0)))
+        val outerStep = Math.toDegrees(asin(((g + cOuter) / (bigR - cOuter).coerceAtLeast(1.0)).coerceIn(0.0, 1.0)))
+        val innerStep = Math.toDegrees(asin(((g + cInner) / (r + cInner)).coerceIn(0.0, 1.0)))
 
         val points = mutableListOf<Offset>()
         fun append(list: List<Offset>) {
@@ -131,15 +140,15 @@ object FanGeometry {
         // Outer arc, left to right, then the outer-end fillet, the end edge,
         // and the inner-end fillet.
         append(arc(centre, bigR, d0 + outerStep, d1 - outerStep, arcStepDegrees))
-        append(filletArc(outerEnd, c, arcStepDegrees, fromFoot = false))
+        append(filletArc(outerEnd, cOuter, arcStepDegrees, fromFoot = false))
         points += innerEnd.foot
-        append(filletArc(innerEnd, c, arcStepDegrees, fromFoot = true))
+        append(filletArc(innerEnd, cInner, arcStepDegrees, fromFoot = true))
         // Inner arc, right to left, then the inner-start fillet, the start edge,
         // and the outer-start fillet back to the first point.
         append(arc(centre, r, d1 - innerStep, d0 + innerStep, arcStepDegrees))
-        append(filletArc(innerStart, c, arcStepDegrees, fromFoot = false))
+        append(filletArc(innerStart, cInner, arcStepDegrees, fromFoot = false))
         points += outerStart.foot
-        append(filletArc(outerStart, c, arcStepDegrees, fromFoot = true))
+        append(filletArc(outerStart, cOuter, arcStepDegrees, fromFoot = true))
 
         if (points.size > 1 &&
             abs(points.first().x - points.last().x) < 0.01f &&

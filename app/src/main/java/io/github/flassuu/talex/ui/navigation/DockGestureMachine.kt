@@ -3,6 +3,7 @@ package io.github.flassuu.talex.ui.navigation
 import io.github.flassuu.talex.ui.haptics.Feel
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.sin
 
 /** The logical surface the current dock gesture is driving. */
 internal enum class DockMode { None, Slots, Menu, Plus, Fan }
@@ -466,4 +467,23 @@ internal class DockGestureMachine {
         plusEntryY = null
         holdArmed = false
     }
+}
+
+/**
+ * Finger height → button lift for the quick-add fan. Outside the ridge the
+ * button follows the finger 1:1. Between [hillStart] and the ring centre the
+ * curve dips under the finger and catches up past the crest, so the button
+ * first resists (trails the finger) and then pops over the dock's rim as the
+ * fan detaches - a small physical hill rather than a free slide.
+ *
+ * [u] is the finger's progress from the dock button (0) to the ring centre (1).
+ */
+internal fun plusLiftCurve(u: Float): Float {
+    val x = u.coerceIn(0f, 1f)
+    val hillStart = 0.58f
+    if (x <= hillStart) return x
+    val v = (x - hillStart) / (1f - hillStart)
+    val s = sin(Math.PI * v).toFloat()
+    val bump = s * s
+    return (x - 0.12f * bump).coerceIn(0f, 1f)
 }

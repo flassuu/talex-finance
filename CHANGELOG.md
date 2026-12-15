@@ -23,6 +23,10 @@ All notable changes to Talex are documented here. The format follows
 
 ### Fixed
 
+- The plus follows the finger 1:1 with a small physical hill near the dock rim and turns into a dot icon as the fan opens.
+- The FAB speed-dial items enter and leave one by one with M3 springs instead of as one block.
+- Fan tiles have separate outer and inner corner radii so narrow slices end in a clean arc, and hovering brightens the icon badge disc instead of the glyph.
+- The dock swipe preview shows on the transaction form again, and the plus no longer rises when the finger moves up the FAB menu.
 - The open FAB is a true circle instead of a rounded square.
 - Switching the active dock slot makes the icons bounce in size on an M3 spring and settle back to normal instead of keeping the selected icon enlarged, and an active fan tile lights its rim and icon in a brighter shade of its type colour.
 - The plus keeps one spring-driven size across hover, the entry form, the lift and the fan instead of shrinking when the fan opens.

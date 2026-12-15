@@ -336,6 +336,10 @@ centre and the pill and FAB share the available width:
     closes the menu on an outside tap.
   - **Each item:** frosted pill (`18.dp` corners, `26.dp` when hovered), icon +
     label (`titleSmall`), minimum height `48.dp`.
+  - **Entrance and exit:** the items arrive one by one from the FAB upward on
+    the M3 spatial spring (fade, half-height slide and `0.86f` scale) with a
+    `36 ms` stagger, and leave in the reverse order with the same stagger, so
+    the menu opens and closes as a sequence rather than a single block.
   - **Dual interaction:** tap toggles/selects; hold-and-slide enters drag-picker
     mode with root-coordinate hit-testing of the measured item bands, magnetic
     hover (`1.06f`), `Feel.TickSoft` on hover and `Feel.Tap` on release. A plain
@@ -416,23 +420,27 @@ type, so a refund, a transfer or a split is one release away instead of two taps
   by two straight edges parallel to its slice's radial edges, each inset by half
   of the `6 dp` gap, so the gap between neighbours is the same at the centre and
   at the rim; the tiles end the same `6 dp` above the dock. The four corners are
-  exact fillets (clamped for narrow slices) and the fill is frosted glass tinted
-  with the type accent, with an accent rim that turns white and thicker on
-  hover. In the active tile the rim and the icon glow in a brighter shade of the
-  same type colour; the inactive colours stay as they are. The fill and rim
-  carry the colour; the geometry adapts to the sector count.
+  exact fillets (a generous outer radius and a smaller inner one so narrow
+  slices end in a clean arc) and the fill is frosted glass tinted with the type
+  accent. On hover the rim glows in a brighter shade of the same type colour and
+  the badge disc behind the icon brightens with it, while the glyph keeps its
+  colour; the inactive colours stay as they are. The fill and rim carry the
+  colour; the geometry adapts to the sector count.
 - **Lifted button.** The centre button keeps its enlarged focused size while the
   ring is open (one spring owns the size across hover, the entry form, the lift
   and the fan, so it never jumps between states). It is pulled out of the dock
-  by the finger:
-  while the gesture rises above the plus on a vertical pull, its lift follows the
-  finger between the dock and the ring centre through a spring (it trails the
-  finger rather than being played), the dock itself stays exactly in place and
-  its own copy of the button is hidden for that span. The moment the fan crosses
-  the dock edge the button detaches with the `Detach` haptic and the ring reveals
-  around it. Closing the fan returns the button with the finger and settles it
-  on the dock with the spatial spring; reduced motion swaps the spring for a
-  short tween.
+  by the finger: while the gesture rises above the plus on a vertical pull, its
+  lift follows the finger between the dock and the ring centre 1:1 through a
+  tight spring, with a small physical hill near the dock's rim (the button first
+  trails the finger, then catches up past the crest and pops out) rather than
+  being played; the dock itself stays exactly in place and its own copy of the
+  button is hidden for that span. As the fan opens, a circular aperture closes on
+  the plus from the sides until only a tiny round centre is left, which becomes
+  a dot that grows to a third of the button; the reverse plays on close. The
+  moment the fan crosses the dock edge the button detaches with the `Detach`
+  haptic and the ring reveals around it. Closing the fan returns the button with
+  the finger and settles it on the dock with the spatial spring; reduced motion
+  swaps the spring for a short tween.
 - **Tiles.** Each tile shows its type icon inside a round badge tinted from the
   accent (pale with a saturated icon in light, pastel with a dark icon in dark),
   with the bold localized label centred below it and kept horizontal. The badge

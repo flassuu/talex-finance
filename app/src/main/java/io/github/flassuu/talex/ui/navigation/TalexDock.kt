@@ -322,7 +322,7 @@ fun TalexFloatingDock(
             } else {
                 liftProgress.animateTo(
                     targetValue = target,
-                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 1100f),
                 )
             }
             if (target <= 0f) plusLifted = false
@@ -356,8 +356,9 @@ fun TalexFloatingDock(
     // add button, the FAB or the fan). The open fan takes the whole dock's focus:
     // no section is highlighted and the plus itself expands.
     val visualIndex = when {
-        fan.isOpen || entryFocused -> -1
+        fan.isOpen -> -1
         dragActive -> dragTarget ?: -1
+        entryFocused -> -1
         else -> activeIndex
     }
 
@@ -500,56 +501,72 @@ fun TalexFloatingDock(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.End,
                 ) {
-                    AnimatedVisibility(visible = menuState.isOpen) {
-                        Column(
-                            modifier = Modifier
-                                .heightIn(max = menuMaxHeight)
-                                .verticalScroll(rememberScrollState())
-                                .padding(bottom = 8.dp),
-                            horizontalAlignment = Alignment.End,
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            overflow.forEachIndexed { overflowIndex, destination ->
-                                AnimatedVisibility(
-                                    visible = menuState.isOpen,
-                                    enter = fadeIn(
-                                        animationSpec = tween(
-                                            durationMillis = 140,
-                                            delayMillis = (overflow.lastIndex - overflowIndex) * 40,
-                                        ),
-                                    ) + slideInVertically(
-                                        initialOffsetY = { it / 2 },
-                                        animationSpec = spring(
-                                            dampingRatio = 0.62f,
-                                            stiffness = 680f,
-                                        ),
-                                    ) + scaleIn(
-                                        initialScale = 0.85f,
-                                        animationSpec = spring(
-                                            dampingRatio = 0.62f,
-                                            stiffness = 680f,
-                                        ),
-                                    ),
-                                    exit = fadeOut(animationSpec = tween(80)) + scaleOut(
-                                        targetScale = 0.85f,
-                                    ),
-                                ) {
-                                    DockMenuItem(
-                                        destination = destination,
-                                        hovered = menuState.hoveredIndex == overflowIndex,
-                                        hazeState = hazeState,
-                                        onPlaced = { band ->
-                                            geometry.bands[overflowIndex] = band
-                                        },
-                                        onClick = {
-                                            menuState.closeMenu()
-                                            haptics?.perform(Feel.Tap)
-                                            onNavigate(destination.route)
-                                        },
-                                    )
+                    // The speed-dial items arrive one by one from the FAB upward
+                    // on an M3 spring and leave in the reverse order; the column
+                    // stays mounted so the exit stagger can finish.
+                    Column(
+                        modifier = Modifier
+                            .heightIn(max = menuMaxHeight)
+                            .verticalScroll(rememberScrollState())
+                            .padding(bottom = 8.dp),
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        overflow.forEachIndexed { overflowIndex, destination ->
+                            var shown by remember(overflowIndex, overflow.size) {
+                                mutableStateOf(false)
+                            }
+                            LaunchedEffect(menuState.isOpen, overflow.size) {
+                                if (menuState.isOpen) {
+                                    delay(((overflow.lastIndex - overflowIndex) * 36).toLong())
+                                    shown = true
+                                } else {
+                                    delay((overflowIndex * 24).toLong())
+                                    shown = false
                                 }
                             }
-                            Spacer(Modifier.height(8.dp))
+                            AnimatedVisibility(
+                                visible = shown,
+                                enter = fadeIn(tween(140)) +
+                                    slideInVertically(
+                                        animationSpec = spring(
+                                            dampingRatio = 0.62f,
+                                            stiffness = 620f,
+                                        ),
+                                        initialOffsetY = { it / 2 },
+                                    ) + scaleIn(
+                                        initialScale = 0.86f,
+                                        animationSpec = spring(
+                                            dampingRatio = 0.62f,
+                                            stiffness = 620f,
+                                        ),
+                                    ),
+                                exit = fadeOut(tween(90)) +
+                                    scaleOut(
+                                        targetScale = 0.86f,
+                                        animationSpec = spring(
+                                            dampingRatio = 0.85f,
+                                            stiffness = 620f,
+                                        ),
+                                    ) + slideOutVertically(
+                                        targetOffsetY = { it / 3 },
+                                        animationSpec = tween(110),
+                                    ),
+                            ) {
+                                DockMenuItem(
+                                    destination = destination,
+                                    hovered = menuState.hoveredIndex == overflowIndex,
+                                    hazeState = hazeState,
+                                    onPlaced = { band ->
+                                        geometry.bands[overflowIndex] = band
+                                    },
+                                    onClick = {
+                                        menuState.closeMenu()
+                                        haptics?.perform(Feel.Tap)
+                                        onNavigate(destination.route)
+                                    },
+                                )
+                            }
                         }
                     }
                     Row(
@@ -669,13 +686,17 @@ fun TalexFloatingDock(
                                         val fanY = dockTop - gapPx / 2f
                                         val vertical = abs(root.y - startRoot.y) >
                                             abs(root.x - startRoot.x)
+                                        // The speed-dial owns the finger once it is
+                                        // over the FAB or its menu; the plus stays put.
+                                        val overFab = geometry.fab?.contains(root) == true
                                         val tracking = machine.fanOpen ||
                                             (machine.moved && !machine.startedOnFab &&
+                                                machine.mode != DockMode.Menu && !overFab &&
                                                 vertical && root.y < plusCentre.y)
+                                        val u = (plusCentre.y - root.y) /
+                                            (plusCentre.y - fanY).coerceAtLeast(1f)
                                         liftTarget.value = if (tracking) {
-                                            ((plusCentre.y - root.y) /
-                                                (plusCentre.y - fanY).coerceAtLeast(1f))
-                                                .coerceIn(0f, 1f)
+                                            plusLiftCurve(u)
                                         } else {
                                             0f
                                         }
@@ -821,6 +842,7 @@ fun TalexFloatingDock(
                     from = from.center,
                     to = Offset(from.center.x, dockTop - gapPx / 2f),
                     scale = plusScale,
+                    morph = fanProgress,
                     modifier = Modifier.matchParentSize(),
                 )
             }

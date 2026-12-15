@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -43,6 +44,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -295,7 +297,7 @@ internal fun QuickAddFan(
                 val accent = accents[index]
                 val highlighted = hover[index]
                 // Accent rim; the hovered tile glows in a brighter shade of the
-                // same type colour, and its icon lights up with it.
+                // same type colour, and its badge disc brightens with it.
                 val glow = lerp(accent, Color.White, if (isDark) 0.35f else 0.25f)
                 drawPath(
                     path = outlines[index].toPath(),
@@ -312,17 +314,18 @@ internal fun QuickAddFan(
                 val top = anchor.y - blockHeight / 2f
                 val badgeCentre = Offset(anchor.x, top + badgeDiameter / 2f)
                 val badgeScale = 1f + 0.08f * highlighted
-                val badgeColor = if (isDark) {
+                val badgeBase = if (isDark) {
                     lerp(scheme.surface, accent, 0.72f)
                 } else {
                     lerp(scheme.surface, accent, 0.34f)
                 }
+                // Hover brightens the badge disc; the glyph keeps its colour.
+                val badgeColor = lerp(badgeBase, glow, highlighted)
                 val badgeIcon = if (isDark) {
                     lerp(accent, Color.Black, 0.6f)
                 } else {
                     accent
                 }
-                val iconColor = lerp(badgeIcon, glow, highlighted)
                 drawCircle(
                     color = badgeColor.copy(alpha = 0.92f * local),
                     radius = badgeDiameter / 2f * badgeScale,
@@ -337,7 +340,7 @@ internal fun QuickAddFan(
                         draw(
                             size = Size(iconPx, iconPx),
                             alpha = local,
-                            colorFilter = ColorFilter.tint(iconColor),
+                            colorFilter = ColorFilter.tint(badgeIcon),
                         )
                     }
                 }
@@ -377,6 +380,7 @@ internal fun LiftedQuickAddButton(
     from: Offset,
     to: Offset,
     scale: Float,
+    morph: Animatable<Float, AnimationVector1D>,
     modifier: Modifier = Modifier,
 ) {
     // The caller composes this only while the button is lifted; at t = 0 it sits
@@ -405,11 +409,66 @@ internal fun LiftedQuickAddButton(
                 .background(MaterialTheme.colorScheme.primary),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = Icons.Outlined.Add,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
+            PlusToDotMorph(
+                morph = morph.value,
+                color = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(QuickAddButtonSize),
             )
+        }
+    }
+}
+
+/**
+ * The icon inside the lifted button. As the fan opens, a circular aperture
+ * closes on the plus from the sides until only a tiny round centre is left;
+ * that centre becomes a filled dot which grows to a third of the button. The
+ * reverse plays as the fan closes, so the symbol never cuts abruptly.
+ */
+@Composable
+private fun PlusToDotMorph(
+    morph: Float,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    val plus = rememberVectorPainter(Icons.Outlined.Add)
+    val density = LocalDensity.current
+    val buttonPx = with(density) { QuickAddButtonSize.toPx() }
+    val iconPx = with(density) { 24.dp.toPx() }
+    val dotMinPx = with(density) { 2.2.dp.toPx() }
+    val dotMaxPx = buttonPx * 0.33f / 2f
+    val clipPhase = (morph / 0.55f).coerceIn(0f, 1f)
+    val dotPhase = ((morph - 0.55f) / 0.45f).coerceIn(0f, 1f)
+    val clipEase = clipPhase * clipPhase * (3f - 2f * clipPhase)
+    val dotEase = 1f - (1f - dotPhase) * (1f - dotPhase) * (1f - dotPhase)
+
+    Canvas(modifier) {
+        val centre = Offset(size.width / 2f, size.height / 2f)
+        val clipRadius = (buttonPx / 2f) + (dotMinPx - buttonPx / 2f) * clipEase
+        if (clipPhase < 1f || dotPhase <= 0f) {
+            val aperture = Path().apply {
+                addOval(
+                    Rect(
+                        centre.x - clipRadius,
+                        centre.y - clipRadius,
+                        centre.x + clipRadius,
+                        centre.y + clipRadius,
+                    ),
+                )
+            }
+            clipPath(aperture) {
+                translate(left = centre.x - iconPx / 2f, top = centre.y - iconPx / 2f) {
+                    with(plus) {
+                        draw(
+                            size = Size(iconPx, iconPx),
+                            colorFilter = ColorFilter.tint(color),
+                        )
+                    }
+                }
+            }
+        }
+        if (dotPhase > 0f || clipPhase >= 1f) {
+            val radius = dotMinPx + (dotMaxPx - dotMinPx) * dotEase
+            drawCircle(color = color, radius = radius, center = centre)
         }
     }
 }
