@@ -302,18 +302,18 @@ fun TalexFloatingDock(
             fanProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = if (reducedMotion) {
-                    tween(110)
+                    tween(120)
                 } else {
-                    spring(dampingRatio = 0.7f, stiffness = 950f)
+                    spring(dampingRatio = 0.72f, stiffness = 620f)
                 },
             )
         } else {
             fanProgress.animateTo(
                 targetValue = 0f,
                 animationSpec = if (reducedMotion) {
-                    tween(90)
+                    tween(100)
                 } else {
-                    spring(dampingRatio = 0.9f, stiffness = 900f)
+                    spring(dampingRatio = 0.9f, stiffness = 680f)
                 },
             )
         }
@@ -526,43 +526,43 @@ fun TalexFloatingDock(
                                 overflow.size,
                             ) {
                                 if (!menuState.isOpen) {
-                                    delay((overflowIndex * 12).toLong())
+                                    delay((overflowIndex * 8).toLong())
                                     shown = false
                                 } else if (menuState.hoveredIndex == overflowIndex) {
                                     // Hovering an item that is still waiting for
                                     // its turn shows it at once.
                                     shown = true
                                 } else {
-                                    delay(((overflow.lastIndex - overflowIndex) * 20).toLong())
+                                    delay(((overflow.lastIndex - overflowIndex) * 12).toLong())
                                     shown = true
                                 }
                             }
                             AnimatedVisibility(
                                 visible = shown,
-                                enter = fadeIn(tween(100)) +
+                                enter = fadeIn(tween(80)) +
                                     slideInVertically(
                                         animationSpec = spring(
                                             dampingRatio = 0.62f,
-                                            stiffness = 950f,
+                                            stiffness = 1500f,
                                         ),
                                         initialOffsetY = { it / 2 },
                                     ) + scaleIn(
                                         initialScale = 0.86f,
                                         animationSpec = spring(
                                             dampingRatio = 0.62f,
-                                            stiffness = 950f,
+                                            stiffness = 1500f,
                                         ),
                                     ),
-                                exit = fadeOut(tween(70)) +
+                                exit = fadeOut(tween(55)) +
                                     scaleOut(
                                         targetScale = 0.86f,
                                         animationSpec = spring(
                                             dampingRatio = 0.85f,
-                                            stiffness = 950f,
+                                            stiffness = 1500f,
                                         ),
                                     ) + slideOutVertically(
                                         targetOffsetY = { it / 3 },
-                                        animationSpec = tween(80),
+                                        animationSpec = tween(60),
                                     ),
                             ) {
                                 DockMenuItem(
@@ -880,20 +880,22 @@ private fun DockSlot(
     modifier: Modifier = Modifier,
     highlighted: Boolean = selected,
 ) {
-    // The icon never rests enlarged: switching the active tab gives it a short
-    // spring bounce (the new one pops up, the old one dips) and it settles back
-    // to its normal size.
+    // The icon never rests enlarged: whenever the slot becomes highlighted -
+    // by a tab change or as soon as the finger swipes onto it - it gives a
+    // short spring bounce (the entered one pops up, the left one dips) and
+    // settles back to its normal size.
     val iconScale = remember { Animatable(1f) }
     val reducedMotion = rememberReducedMotion()
-    var wasSelected by remember { mutableStateOf(selected) }
-    LaunchedEffect(selected) {
-        if (wasSelected == selected) return@LaunchedEffect
-        wasSelected = selected
+    var wasHighlighted by remember { mutableStateOf(highlighted) }
+    LaunchedEffect(highlighted) {
+        if (wasHighlighted == highlighted) return@LaunchedEffect
+        wasHighlighted = highlighted
+        val entered = highlighted
         if (reducedMotion) {
             iconScale.snapTo(1f)
             return@LaunchedEffect
         }
-        if (selected) {
+        if (entered) {
             iconScale.animateTo(1.24f, spring(dampingRatio = 0.5f, stiffness = 700f))
             iconScale.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 520f))
         } else {
