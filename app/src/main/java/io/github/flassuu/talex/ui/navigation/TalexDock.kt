@@ -642,6 +642,9 @@ fun TalexFloatingDock(
                                             .indexAt(root.x, slotExpand),
                                         menuIndex = geometry.bandIndexAt(root.y, menuExpand),
                                         fanHit = hit,
+                                        onPlusColumn = geometry.plus?.let { plus ->
+                                            root.x >= plus.left && root.x <= plus.right
+                                        } == true,
                                     )
                                 }
 
@@ -840,7 +843,9 @@ fun TalexFloatingDock(
                             overflow = overflow,
                             menuState = menuState,
                             hazeState = hazeState,
-                            dragging = dragActive,
+                            // The speed-dial label collapses while the fan is open too,
+                            // so the active destination's full name never shows there.
+                            dragging = dragActive || fan.isOpen,
                             modifier = Modifier
                                 .widthIn(min = 64.dp, max = maxFabWidth)
                                 .onGloballyPositioned { geometry.fab = it.boundsInRoot() },

@@ -26,6 +26,8 @@ internal data class DockPoint(
     val slotIndex: Int?,
     val menuIndex: Int?,
     val fanHit: FanHit?,
+    /** Within the add button's horizontal column, including the air above it. */
+    val onPlusColumn: Boolean = false,
 )
 
 /** Thresholds for one gesture, in pixels. */
@@ -189,10 +191,15 @@ internal class DockGestureMachine {
         // lifting the finger. A fast upward flick from the plus opens it a
         // little sooner, and both directions have a small hysteresis band so a
         // finger resting on the boundary cannot flicker between the surfaces.
-        val crossedUp = !startedOnFab &&
+        // The plus column belongs to the plus even when the gesture started on
+        // the FAB: sliding from the FAB onto the plus and up pulls the fan, and
+        // takes over from the speed-dial.
+        val crossedUp = (point.onPlusColumn || !startedOnFab) &&
             point.rootY <= point.dockTopY - config.fanOpenGapPx
         val flickUp = plusHovered && vertical && rise >= config.openThresholdPx
-        if (!saveReady && mode != DockMode.Menu && (crossedUp || flickUp)) {
+        if (!saveReady && (mode != DockMode.Menu || point.onPlusColumn) &&
+            (crossedUp || flickUp)
+        ) {
             openFan(config, this)
             moveInFan(point, config, this)
             return@buildList
@@ -252,7 +259,8 @@ internal class DockGestureMachine {
                 }
             }
 
-            point.aboveDock && (startedOnFab || mode == DockMode.Menu) -> {
+            point.aboveDock && !point.onPlusColumn &&
+                (startedOnFab || mode == DockMode.Menu) -> {
                 leavePlus(this)
                 enterMenu(point, this)
             }
