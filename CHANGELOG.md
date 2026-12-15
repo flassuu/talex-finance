@@ -6,75 +6,46 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
-### Added
-
-- A slide-to-confirm danger zone: three rows the user drags, an arrow that becomes a check, and a `Delete all data` button that unlocks only when all three are complete (ADR-0053).
-
-### Changed
-
-- The quick-add fan tiles use a constant 6 dp gap between neighbours and from the dock, with clean rounded corners for 2–5 sectors; labels measure their width at the label's own radius so five sectors and long translations stay inside the slice (ADR-0055).
-- The plus follows the finger with a spring while the fan opens and closes, detaching with a dedicated haptic, instead of playing a fixed animation (ADR-0055).
-- The transaction form no longer locks the dock: slots, the fan and the FAB stay active there like on every other screen, and only the section highlight makes room for the focused plus (ADR-0056).
-- The quick-add fan is redrawn as rounded glass tiles with a type-coloured rim, an icon badge and a bold label; the ring spans the standard content width and adapts to the screen and the sector count (ADR-0054).
-- The plus lifts out of the dock to the fan's centre while the ring is open and returns with the same M3 spatial spring; the dock itself stays in place.
-- On the transaction form the dock highlights no section and focuses the plus instead (ADR-0054).
-- Backup and restore is rebuilt as tonal cards: a lock badge and two wide actions for the snapshot, dataset icons and tonal action buttons for the CSV list, and an error-tinted danger card.
-- The CSV list merges Settings and Preferences into one `Settings and preferences` item and one `scope,key,type,value` file (ADR-0052).
-
-### Fixed
-
-- A glide that starts on the FAB, slides onto the dock and then back onto the FAB re-enters the speed-dial (and keeps it when rising over the FAB) instead of pulling the fan.
-- A glide started on the FAB that slides onto the dock slots and then rises out of the dock opens the fan instead of re-entering the speed-dial; the plus glyph now gives the same spring bounce as the dock slot icons when pressed or glided over.
-- Every snackbar host now shares the same bottom offset (navigation bar inset plus the dock gap, following the dock when it hides), so plain messages no longer slide under the dock.
-- Income and Expense icons are swapped everywhere: Income now shows the down-left arrow (SouthWest) and Expense the up-right arrow (NorthEast).
-- A glide that starts on the FAB can now slide onto the plus and up to open the fan (the plus column takes over from the speed-dial), and the FAB speed-dial label no longer shows the active destination's name while the fan is open.
-- A gesture that starts on the plus never opens the FAB speed-dial any more, even on a screen opened from the FAB where the labeled FAB is wider; the fan opens as usual and closes any open speed-dial.
-- Fan tile borders are drawn as one uniform round-joined stroke without near-duplicate path points, so the rim no longer thickens at the corners.
-- The plus icon now simply shrinks away and a constant-thickness ring (a little over two fifths of the button, stroke width matching the other icons) grows in its place; fan tiles fade in at a fixed speed with a stagger, and a hovered tile still shows at once.
-- The FAB speed-dial appears faster while the fan reveal is a touch calmer; dock slot icons bounce as soon as the finger swipes onto a slot (and on a tab change) instead of waiting for the selection; a hovered fan tile or menu item shows at once if its staggered reveal has not reached it yet, and the plus-icon morph ends in a ring (a circle with a button-coloured hole) about two fifths of the button across.
-- The plus follows the finger 1:1 with a small physical hill near the dock rim and turns into a dot icon as the fan opens.
-- The FAB speed-dial items enter and leave one by one with M3 springs instead of as one block.
-- Fan tiles have separate outer and inner corner radii so narrow slices end in a clean arc, and hovering brightens the icon badge disc instead of the glyph.
-- The dock swipe preview shows on the transaction form again, and the plus no longer rises when the finger moves up the FAB menu.
-- The open FAB is a true circle instead of a rounded square.
-- Switching the active dock slot makes the icons bounce in size on an M3 spring and settle back to normal instead of keeping the selected icon enlarged, and an active fan tile lights its rim and icon in a brighter shade of its type colour.
-- The plus keeps one spring-driven size across hover, the entry form, the lift and the fan instead of shrinking when the fan opens.
-- The dock's tap, hold, slot, fan and speed-dial decisions move into one pure `DockGestureMachine` (ADR-0050); the composer layer only resolves geometry and applies its effects.
-- A horizontal tab swipe that stays inside the dock row no longer opens the quick-add fan: the finger has to leave the row upward, and dropping it back into the row closes the fan and selects the slot under it.
-- Releasing a fan slice plays `Confirm`, the inner dead zone keeps the tap default and releasing outside the ring cancels with `Fall`; opening the fan plays the rising cascade.
-- Pulling the finger back down out of the fan resumes the slot swipe with the highlight following the finger instead of doing nothing.
-- The plus stays enlarged and focused while the fan is open, the dock highlights no other section, and dropping the fan back onto the plus keeps the sideways tab swipe alive.
-- The FAB no longer runs a second tap detector beside the dock gesture, so a plain long-press peeks the speed-dial and closes on release without the parent handler fighting it.
-- `+` exposes one TalkBack custom action per configured fan sector.
-
-## [0.9.1] - 2026-12-11
+## [0.9.1] - 2026-12-12
 
 ### Added
 
 - A shared icon set with nine groups, assignable to categories, accounts and labels when creating and editing them.
-- A filter row on Transactions with time, type, category and account sheets, and sort choices open as bottom sheets on every list.
-- CSV export and import for labels, app settings and plaintext preferences.
-- The quick-add fan size is adjustable in Settings, Navigation, Quick-add fan.
+- Transaction filters for time, type, category and account, and sort choices, all in one bottom sheet on every list.
+- CSV export and import for labels, plus one Settings and preferences file that carries both the database settings and the plaintext preferences (ADR-0052).
+- A slide-to-confirm danger zone: three rows the user drags, an arrow that becomes a check, and a `Delete all data` button that unlocks only when all three are complete (ADR-0053).
+- The plus exposes one TalkBack action per fan sector, so every transaction type stays reachable without the gesture.
 
 ### Changed
 
 - Tags are renamed to labels across the interface, the code and the database (schema v7), and the CSV column follows.
 - Transfers are edited in the shared entry form; the separate transfer screen and the quick-add sheet are gone.
-- The plus button joins the dock's unified gesture: tap opens a new entry, hold arms the dock drag and the swipe-up hint, a horizontal drag switches tabs, and an upward swipe opens the fan; releasing back at the plus closes it.
+- The Backup and restore screen is rebuilt as tonal cards: a lock badge and two wide actions for the snapshot, dataset icons with tonal actions for the CSV list, and an error-tinted danger card.
+- The quick-add fan is redrawn as rounded frosted tiles with a constant 6 dp gap, a type-coloured rim, an icon badge and a bold label whose font shrinks to fit any sector count; the ring spans the standard content width.
+- The centre button is pulled out of the dock by the finger with a small physical hill at the dock rim, detaches with its own haptic, and morphs into a constant-thickness ring while the fan is open (ADR-0051, ADR-0055).
+- A horizontal tab swipe that passes over the plus no longer opens the fan: the fan starts when the finger leaves the dock row upward, and dropping back into the row closes it and selects the slot under it.
+- The dock's tap, hold, slot, fan and speed-dial gestures run through one state machine, so gestures flow between the slots, the plus, the fan and the FAB without lifting the finger (ADR-0050, ADR-0056).
+- Dock slot icons bounce on an M3 spring when the finger swipes onto a slot or the tab changes, the plus glyph does the same on press, and the open FAB is a true circle.
+- The FAB speed-dial items appear and leave one by one at the same speed as the fan tiles.
+- On the transaction form the dock highlights no section and focuses the plus instead.
+- Overview blocks share one card style, and the dock keeps its section highlighted on child screens.
 - The demo profile covers a full year and its opening balances are dated a year back, so the net-worth charts no longer spike.
-- The dock keeps the section highlighted on its child screens, and Overview blocks share one card style.
-- The delete-all-data confirmation moved to the bottom of Backup and restore as three large tonal rows.
+- Income and Expense icons are swapped: Income shows the down-left arrow and Expense the up-right arrow.
 
 ### Fixed
 
-- Overview blocks can be reordered again: the editor sheet no longer steals the drag, the list has a bounded height, and the order persists on every move.
-- Horizontal dock swipes and the FAB hold-and-slide work again; the plus no longer swallows the dock gesture.
-- The quick-add fan sits fully above the dock instead of half behind the pill, is drawn as frosted slices in the dock's material, and only its icons and outer rim carry the type colour.
-- A hold that slides from a dock slot onto the plus arms the same swipe-up hint, so the fan opens from either entry point; pulling the finger back down closes it and returns to the slot slide or the plus.
-- The fan size setting now changes the ring; the radius was not passed to the overlay before.
-- The delete-all-data section is always visible at the bottom of Backup and restore.
-- One sort button now opens a single sheet with sorting and every filter; the separate filter row is gone.
+- Overview blocks can be reordered again: the editor no longer steals the drag, the list has a bounded height, and the order persists on every move.
+- Horizontal dock swipes and the FAB hold-and-slide work again, the plus no longer swallows the dock gesture, and a long-press on the FAB peeks the menu and closes it on release.
+- The quick-add fan sits fully above the dock and returns to the slot swipe with its highlight when the finger drops back into the dock.
+- A gesture that starts on the plus never opens the FAB speed-dial even on screens opened from the FAB, while dragging from the FAB onto the dock and back keeps the menu and the fan in their own zones.
+- The FAB label no longer shows the active destination's name while the fan is open.
+- The plus follows the finger and keeps one spring-driven size across hover, the entry form and the fan, returning to normal while gliding on the form.
+- The dock swipe preview is visible again on the transaction form.
+- Fan tiles have a uniform border without thickened corners, and hovering brightens the icon badge disc.
+- Every snackbar uses the same offset above the dock, so plain messages no longer slide under the dock.
+- One sort button opens a single sheet with sorting and every filter; the separate filter row is gone.
 - Screen transitions and dock label changes are shorter and no longer bounce.
+- The delete-all-data section is always visible at the bottom of Backup and restore.
 
 ## [0.9.0] - 2026-12-11
 
