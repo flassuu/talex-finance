@@ -300,9 +300,10 @@ centre and the pill and FAB share the available width:
   - On the transaction form (creating or editing an entry) the dock highlights
     no section and shows no slot label: the plus is the screen's action and the
     focused, enlarged control, and the FAB island falls back to its neutral icon.
-    Dragging the dock and pulling up the fan are disabled there, so a swipe
-    cannot navigate away from an unsaved form; taps keep their meaning. Leaving
-    the form restores the previous section highlight (ADR-0054).
+    The dock is inert there except for the plus: dragging, the fan, the slots and
+    the FAB are disabled and dimmed, so neither a swipe nor a tap can leave an
+    unsaved form; the plus keeps its save and calculator action. Leaving the form
+    restores the previous section highlight (ADR-0054).
 - **Interactive Drag-to-Select:** long-pressing or dragging horizontally across the
   slots enters pill-drag mode (`Feel.Press`); the active highlight follows the
   finger (`LiquidStretch`), fires `Feel.Tick` when the hovered slot changes, and
@@ -311,7 +312,8 @@ centre and the pill and FAB share the available width:
 ### 7.2 Right Island: Detached Overflow FAB & Speed-Dial `[ = ]`
 
 - **Container:** `64.dp` tall — the same height as the pill — and at least `64.dp`
-  wide, shape `RoundedCornerShape(20.dp)` morphing to `CircleShape` when open,
+  wide, shape `RoundedCornerShape(20.dp)` morphing to a true circle (`32 dp`
+  corners on the `64 dp` box) when open,
   `Modifier.frostedGlass(...)` tinted with `secondaryContainer` /
   `primaryContainer`.
 - **Width is shared with the pill.** The FAB wraps its content; the pill takes the
@@ -416,9 +418,13 @@ type, so a refund, a transfer or a split is one release away instead of two taps
   at the rim; the tiles end the same `6 dp` above the dock. The four corners are
   exact fillets (clamped for narrow slices) and the fill is frosted glass tinted
   with the type accent, with an accent rim that turns white and thicker on
-  hover. The fill and rim carry the colour; the geometry adapts to the sector
-  count.
-- **Lifted button.** The centre button is pulled out of the dock by the finger:
+  hover. In the active tile the rim and the icon glow in a brighter shade of the
+  same type colour; the inactive colours stay as they are. The fill and rim
+  carry the colour; the geometry adapts to the sector count.
+- **Lifted button.** The centre button keeps its enlarged focused size while the
+  ring is open (one spring owns the size across hover, the entry form, the lift
+  and the fan, so it never jumps between states). It is pulled out of the dock
+  by the finger:
   while the gesture rises above the plus on a vertical pull, its lift follows the
   finger between the dock and the ring centre through a spring (it trails the
   finger rather than being played), the dock itself stays exactly in place and

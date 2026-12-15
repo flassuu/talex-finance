@@ -331,6 +331,17 @@ fun TalexFloatingDock(
     var dragActive by remember { mutableStateOf(false) }
     var dragTarget by remember { mutableStateOf<Int?>(null) }
     var plusHovered by remember { mutableStateOf(false) }
+    // One physical spring owns the plus size in every scenario, so the hand-over
+    // between the dock button and the lifted copy never changes its size.
+    val plusScale by animateFloatAsState(
+        targetValue = when {
+            fan.isOpen -> 1.28f
+            plusHovered || entryFocused -> 1.16f
+            else -> 1f
+        },
+        animationSpec = TalexMotion.SpatialFast,
+        label = "plusScale",
+    )
     val dockAlpha by animateFloatAsState(
         targetValue = if (calculatorOpen) 0f else 1f,
         animationSpec = tween(durationMillis = 160),
@@ -726,12 +737,15 @@ fun TalexFloatingDock(
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             Row(
-                                modifier = Modifier.width(leftWidth),
+                                modifier = Modifier
+                                    .width(leftWidth)
+                                    .graphicsLayer { alpha = if (entryFocused) 0.4f else 1f },
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
                                 DockSlot(
                                     destination = destinations[0],
+                                    enabled = !entryFocused,
                                     selected = activeIndex == 0,
                                     highlighted = visualIndex == 0,
                                     onActivate = {
@@ -745,6 +759,7 @@ fun TalexFloatingDock(
                                 )
                                 DockSlot(
                                     destination = destinations[1],
+                                    enabled = !entryFocused,
                                     selected = activeIndex == 1,
                                     highlighted = visualIndex == 1,
                                     onActivate = {
@@ -761,9 +776,7 @@ fun TalexFloatingDock(
                                 onClick = onQuickAdd,
                                 calculatorOpen = calculatorOpen,
                                 saveReady = saveReady,
-                                highlighted = plusHovered,
-                                fanOpen = fan.isOpen,
-                                focused = entryFocused,
+                                scale = plusScale,
                                 lifted = plusLifted,
                                 fanSectors = fanSectors,
                                 onFanSelect = currentOnFanSelect,
@@ -772,11 +785,14 @@ fun TalexFloatingDock(
                                 },
                             )
                             Row(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .graphicsLayer { alpha = if (entryFocused) 0.4f else 1f },
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 DockSlot(
                                     destination = destinations[2],
+                                    enabled = !entryFocused,
                                     selected = activeIndex == 2,
                                     highlighted = visualIndex == 2,
                                     onActivate = {
@@ -797,8 +813,10 @@ fun TalexFloatingDock(
                             menuState = menuState,
                             hazeState = hazeState,
                             dragging = dragActive,
+                            enabled = !entryFocused,
                             modifier = Modifier
                                 .widthIn(min = 64.dp, max = maxFabWidth)
+                                .graphicsLayer { alpha = if (entryFocused) 0.4f else 1f }
                                 .onGloballyPositioned { geometry.fab = it.boundsInRoot() },
                         )
                     }
@@ -816,6 +834,7 @@ fun TalexFloatingDock(
                     progress = liftProgress,
                     from = from.center,
                     to = Offset(from.center.x, dockTop - gapPx / 2f),
+                    scale = plusScale,
                     modifier = Modifier.matchParentSize(),
                 )
             }
@@ -840,7 +859,13 @@ private fun DockSlot(
     onActivate: () -> Unit,
     modifier: Modifier = Modifier,
     highlighted: Boolean = selected,
+    enabled: Boolean = true,
 ) {
+    val iconScale by animateFloatAsState(
+        targetValue = if (highlighted) 1.18f else 1f,
+        animationSpec = spring(dampingRatio = 0.42f, stiffness = 650f),
+        label = "slotIconScale",
+    )
     val containerColor by animateColorAsState(
         targetValue = if (highlighted) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
@@ -887,9 +912,11 @@ private fun DockSlot(
                 role = Role.Tab
                 this.selected = selected
                 contentDescription = label
-                onClick {
-                    onActivate()
-                    true
+                if (enabled) {
+                    onClick {
+                        onActivate()
+                        true
+                    }
                 }
             }
             .padding(horizontal = 4.dp),
@@ -900,7 +927,12 @@ private fun DockSlot(
             imageVector = destination.icon,
             contentDescription = null,
             tint = contentColor,
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier
+                .size(22.dp)
+                .graphicsLayer {
+                    scaleX = iconScale
+                    scaleY = iconScale
+                },
         )
         AnimatedVisibility(
             visible = highlighted,
@@ -931,26 +963,12 @@ private fun QuickAddButton(
     onClick: () -> Unit,
     calculatorOpen: Boolean,
     saveReady: Boolean,
-    highlighted: Boolean,
-    fanOpen: Boolean,
-    focused: Boolean,
+    scale: Float,
     lifted: Boolean,
     fanSectors: List<QuickAddType>,
     onFanSelect: (QuickAddType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scale by animateFloatAsState(
-        targetValue = when {
-            // While the fan is open the button has lifted into the ring; the dock
-            // copy is hidden. On the entry form and under a hover the plus is the
-            // focused control and grows instead of a dock section lighting up.
-            fanOpen -> 1.2f
-            highlighted || focused -> 1.16f
-            else -> 1f
-        },
-        animationSpec = TalexMotion.SpatialFast,
-        label = "plusScale",
-    )
     // The dock's unified gesture owns the touch handling; the button itself is
     // visual plus the accessibility action.
     val currentOnClick by rememberUpdatedState(onClick)
@@ -1022,13 +1040,15 @@ private fun FabIsland(
     menuState: FabMenuState,
     hazeState: HazeState,
     dragging: Boolean,
+    enabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val activeOverflow = overflow.firstOrNull { it.route == currentRoute }
     val baseIcon = activeOverflow?.icon ?: Icons.Rounded.Menu
     val showLabel = !menuState.isOpen && !dragging && activeOverflow != null
+    // A 64 dp box needs a 32 dp corner to read as a true circle when open.
     val corner by animateDpAsState(
-        targetValue = if (menuState.isOpen) 28.dp else 20.dp,
+        targetValue = if (menuState.isOpen) 32.dp else 20.dp,
         animationSpec = spring(dampingRatio = 0.62f, stiffness = 680f),
         label = "fabCorner",
     )
@@ -1064,13 +1084,15 @@ private fun FabIsland(
             )
             .semantics(mergeDescendants = true) {
                 role = Role.Button
-                onClick {
-                    if (menuState.isOpen) {
-                        menuState.closeMenu()
-                    } else {
-                        menuState.openMenu()
+                if (enabled) {
+                    onClick {
+                        if (menuState.isOpen) {
+                            menuState.closeMenu()
+                        } else {
+                            menuState.openMenu()
+                        }
+                        true
                     }
-                    true
                 }
             }
             .padding(horizontal = if (showLabel) 14.dp else 12.dp),

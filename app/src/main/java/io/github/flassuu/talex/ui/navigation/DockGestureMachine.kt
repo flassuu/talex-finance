@@ -287,7 +287,15 @@ internal class DockGestureMachine {
         longPressTimeoutMillis: Long,
     ): List<DockEffect> = buildList {
         when {
-            gestureLocked && moved -> Unit
+            // On the transaction form only the plus keeps its tap action; the
+            // slots and the speed-dial are inert so the form cannot be left by
+            // the dock.
+            gestureLocked -> {
+                if (!moved && plusHovered) {
+                    add(DockEffect.Haptic(Feel.Tap))
+                    add(DockEffect.QuickAdd)
+                }
+            }
 
             mode == DockMode.Fan -> {
                 when (val hit = point.fanHit) {

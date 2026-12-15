@@ -23,6 +23,11 @@ All notable changes to Talex are documented here. The format follows
 
 ### Fixed
 
+- The open FAB is a true circle instead of a rounded square.
+- The selected dock slot icon pops with an M3 spring, and an active fan tile lights its rim and icon in a brighter shade of its type colour.
+- The plus keeps one spring-driven size across hover, the entry form, the lift and the fan instead of shrinking when the fan opens.
+- On the transaction form the dock slots and the FAB are inert and dimmed; only the plus keeps its action.
+
 - The dock's tap, hold, slot, fan and speed-dial decisions move into one pure `DockGestureMachine` (ADR-0050); the composer layer only resolves geometry and applies its effects.
 - A horizontal tab swipe that stays inside the dock row no longer opens the quick-add fan: the finger has to leave the row upward, and dropping it back into the row closes the fan and selects the slot under it.
 - Releasing a fan slice plays `Confirm`, the inner dead zone keeps the tap default and releasing outside the ring cancels with `Fall`; opening the fan plays the rising cascade.

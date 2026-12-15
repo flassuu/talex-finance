@@ -113,7 +113,7 @@ internal fun QuickAddType.accent(): Color {
 }
 
 /** Inner dead zone around the lifted button: the tiles start here. */
-internal val FanInnerRadius: Dp = 34.dp
+internal val FanInnerRadius: Dp = 37.dp
 
 /** The constant gap between the tiles, and between the ring and the dock. */
 internal val FanGap: Dp = 6.dp
@@ -294,15 +294,17 @@ internal fun QuickAddFan(
                 if (local <= 0.01f) return@forEachIndexed
                 val accent = accents[index]
                 val highlighted = hover[index]
-                // Accent rim; the hovered tile lights up white.
+                // Accent rim; the hovered tile glows in a brighter shade of the
+                // same type colour, and its icon lights up with it.
+                val glow = lerp(accent, Color.White, if (isDark) 0.35f else 0.25f)
                 drawPath(
                     path = outlines[index].toPath(),
-                    color = if (highlighted > 0.35f) {
-                        Color.White.copy(alpha = 0.95f * highlighted * local)
-                    } else {
-                        accent.copy(alpha = 0.55f * local)
-                    },
-                    style = Stroke(width = (1.4f + 1.6f * highlighted) * density.density),
+                    color = lerp(
+                        accent.copy(alpha = 0.55f * local),
+                        glow.copy(alpha = 0.98f * local),
+                        highlighted,
+                    ),
+                    style = Stroke(width = (1.4f + 1.8f * highlighted) * density.density),
                 )
 
                 val (anchor, layout, _) = layoutData[index]
@@ -320,6 +322,7 @@ internal fun QuickAddFan(
                 } else {
                     accent
                 }
+                val iconColor = lerp(badgeIcon, glow, highlighted)
                 drawCircle(
                     color = badgeColor.copy(alpha = 0.92f * local),
                     radius = badgeDiameter / 2f * badgeScale,
@@ -334,7 +337,7 @@ internal fun QuickAddFan(
                         draw(
                             size = Size(iconPx, iconPx),
                             alpha = local,
-                            colorFilter = ColorFilter.tint(badgeIcon),
+                            colorFilter = ColorFilter.tint(iconColor),
                         )
                     }
                 }
@@ -373,14 +376,17 @@ internal fun LiftedQuickAddButton(
     progress: Animatable<Float, AnimationVector1D>,
     from: Offset,
     to: Offset,
+    scale: Float,
     modifier: Modifier = Modifier,
 ) {
+    // The caller composes this only while the button is lifted; at t = 0 it sits
+    // exactly over the dock's own button, so the hand-over is seamless. Its size
+    // comes from the dock's shared spring, so it never jumps between states.
     val t = progress.value
     val density = LocalDensity.current
     val sizePx = with(density) { QuickAddButtonSize.toPx() }
     val x = from.x + (to.x - from.x) * t
     val y = from.y + (to.y - from.y) * t
-    val scale = 1f + 0.14f * t
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
