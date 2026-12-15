@@ -282,8 +282,8 @@ centre and the pill and FAB share the available width:
   - **Inactive slots (`#`):** icon only (`22.dp`, `onSurfaceVariant`).
   - **Switching animation:** the active label expands horizontally
     (`expandHorizontally(SpatialDefault) + fadeIn(EffectsDefault)`) while the
-    previous label collapses; the active icon plays a subtle spring pop
-    (`SpatialFast`).
+    previous label collapses; the icon of the newly active slot (and the old one) does a short
+    spring bounce in size and settles back to its normal size.
 - **Center Quick-Add button `(+)`:**
   - Pinned to the **screen centre** (block 3 of five), not a tab. The left slot
     group has a fixed width and the right group absorbs the overflow button's
@@ -300,10 +300,10 @@ centre and the pill and FAB share the available width:
   - On the transaction form (creating or editing an entry) the dock highlights
     no section and shows no slot label: the plus is the screen's action and the
     focused, enlarged control, and the FAB island falls back to its neutral icon.
-    The dock is inert there except for the plus: dragging, the fan, the slots and
-    the FAB are disabled and dimmed, so neither a swipe nor a tap can leave an
-    unsaved form; the plus keeps its save and calculator action. Leaving the form
-    restores the previous section highlight (ADR-0054).
+    The dock otherwise behaves exactly as on every other screen: swiping slots,
+    the fan and the FAB menu all work there, so the navigation model is the same
+    everywhere. Leaving the form restores the previous section highlight
+    (ADR-0054, ADR-0056).
 - **Interactive Drag-to-Select:** long-pressing or dragging horizontally across the
   slots enters pill-drag mode (`Feel.Press`); the active highlight follows the
   finger (`LiquidStretch`), fires `Feel.Tick` when the hovered slot changes, and

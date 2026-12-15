@@ -127,24 +127,15 @@ internal class DockGestureMachine {
     private var plusEntryY: Float? = null
     private var saveReady = false
     private var holdArmed = false
-    private var gestureLocked = false
 
-    /**
-     * Starts a gesture. [locked] is used on the transaction form: taps keep
-     * their meaning (the plus saves, a slot opens its screen) but dragging the
-     * dock and pulling up the fan are disabled, so an unsaved form cannot be
-     * navigated away from by accident.
-     */
     fun onDown(
         point: DockPoint,
         menuOpen: Boolean,
         saveReady: Boolean,
-        locked: Boolean = false,
     ): List<DockEffect> =
         buildList {
             reset()
             this@DockGestureMachine.saveReady = saveReady
-            gestureLocked = locked
             startedOnPlus = point.onPlus
             startedOnFab = point.onFab
             plusEntryY = if (point.onPlus) point.rootY else null
@@ -170,7 +161,6 @@ internal class DockGestureMachine {
     fun onMove(point: DockPoint, config: DockGestureConfig): List<DockEffect> = buildList {
         if (!moved && hypot(point.dx, point.dy) > config.slopPx) {
             moved = true
-            if (gestureLocked) return@buildList
             add(DockEffect.DragOn)
             if (hintVisible) {
                 hintVisible = false
@@ -183,7 +173,6 @@ internal class DockGestureMachine {
             }
         }
 
-        if (gestureLocked) return@buildList
         if (mode == DockMode.Fan) {
             moveInFan(point, config, this)
             return@buildList
@@ -264,7 +253,7 @@ internal class DockGestureMachine {
 
     /** Called by the adapter when the platform long-press timeout elapses. */
     fun onHoldTimeout(): List<DockEffect> = buildList {
-        if (gestureLocked || moved || fanOpen || hintVisible) return@buildList
+        if (moved || fanOpen || hintVisible) return@buildList
         when {
             plusHovered -> {
                 hintVisible = true
@@ -287,16 +276,6 @@ internal class DockGestureMachine {
         longPressTimeoutMillis: Long,
     ): List<DockEffect> = buildList {
         when {
-            // On the transaction form only the plus keeps its tap action; the
-            // slots and the speed-dial are inert so the form cannot be left by
-            // the dock.
-            gestureLocked -> {
-                if (!moved && plusHovered) {
-                    add(DockEffect.Haptic(Feel.Tap))
-                    add(DockEffect.QuickAdd)
-                }
-            }
-
             mode == DockMode.Fan -> {
                 when (val hit = point.fanHit) {
                     is FanHit.Sector -> {

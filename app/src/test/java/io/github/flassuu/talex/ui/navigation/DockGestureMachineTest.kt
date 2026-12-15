@@ -49,8 +49,7 @@ class DockGestureMachineTest {
         at: DockPoint,
         menuOpen: Boolean = false,
         saveReady: Boolean = false,
-        locked: Boolean = false,
-    ) = machine.onDown(at, menuOpen, saveReady, locked)
+    ) = machine.onDown(at, menuOpen, saveReady)
 
     private fun release(
         machine: DockGestureMachine,
@@ -414,53 +413,5 @@ class DockGestureMachineTest {
         assertEquals(DockMode.None, machine.mode)
         assertFalse(machine.fanOpen)
         assertFalse(machine.hintVisible)
-    }
-
-    // --- The transaction form locks the dock drag -----------------------------
-
-    @Test
-    fun aDragOnTheEntryFormChangesNothing() {
-        val machine = DockGestureMachine()
-        down(machine, point(slot = 0, onPill = true), locked = true)
-
-        val move = machine.onMove(
-            point(dx = 60f, dy = -4f, onPill = true, slot = 1),
-            config,
-        )
-        assertFalse(move.any { it == DockEffect.DragOn })
-        assertFalse(move.any { it is DockEffect.HighlightSlot })
-        assertFalse(move.any { it is DockEffect.Haptic })
-
-        val effects = release(machine, point(onPill = true, slot = 1), held = 300)
-        assertTrue(effects.filterIsInstance<DockEffect.GoSlot>().isEmpty())
-    }
-
-    @Test
-    fun anUpwardPullOnTheEntryFormNeverOpensTheFan() {
-        val machine = DockGestureMachine()
-        down(machine, point(onPlus = true), locked = true)
-
-        val effects = machine.onMove(point(dy = -70f, onPlus = true), config)
-
-        assertFalse(effects.opensFan())
-        assertFalse(effects.any { it is DockEffect.Haptic })
-    }
-
-    @Test
-    fun aTapOnThePlusStillAddsOnTheEntryForm() {
-        val machine = DockGestureMachine()
-        down(machine, point(onPlus = true), locked = true)
-
-        val effects = release(machine, point(onPlus = true))
-
-        assertTrue(effects.showsQuickAdd())
-    }
-
-    @Test
-    fun aHoldOnTheEntryFormNeverShowsTheFanHint() {
-        val machine = DockGestureMachine()
-        down(machine, point(onPlus = true), locked = true)
-
-        assertTrue(machine.onHoldTimeout().isEmpty())
     }
 }

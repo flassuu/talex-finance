@@ -1,6 +1,6 @@
 # ADR-0055 – Fan tiles follow the finger with a constant gap
 
-- **Status:** Accepted
+- **Status:** Accepted; form lock superseded by [ADR-0056](0056-dock-enabled-on-form.md)
 - **Date:** 2026-12-15
 - **Deciders:** project owner
 - **Related questions:** none open

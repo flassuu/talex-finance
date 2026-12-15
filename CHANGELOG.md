@@ -14,7 +14,7 @@ All notable changes to Talex are documented here. The format follows
 
 - The quick-add fan tiles use a constant 6 dp gap between neighbours and from the dock, with clean rounded corners for 2–5 sectors; labels measure their width at the label's own radius so five sectors and long translations stay inside the slice (ADR-0055).
 - The plus follows the finger with a spring while the fan opens and closes, detaching with a dedicated haptic, instead of playing a fixed animation (ADR-0055).
-- Dragging the dock and opening the fan are disabled on the transaction form, so a swipe cannot navigate away from an unsaved entry (ADR-0055).
+- The transaction form no longer locks the dock: slots, the fan and the FAB stay active there like on every other screen, and only the section highlight makes room for the focused plus (ADR-0056).
 - The quick-add fan is redrawn as rounded glass tiles with a type-coloured rim, an icon badge and a bold label; the ring spans the standard content width and adapts to the screen and the sector count (ADR-0054).
 - The plus lifts out of the dock to the fan's centre while the ring is open and returns with the same M3 spatial spring; the dock itself stays in place.
 - On the transaction form the dock highlights no section and focuses the plus instead (ADR-0054).
@@ -24,10 +24,8 @@ All notable changes to Talex are documented here. The format follows
 ### Fixed
 
 - The open FAB is a true circle instead of a rounded square.
-- The selected dock slot icon pops with an M3 spring, and an active fan tile lights its rim and icon in a brighter shade of its type colour.
+- Switching the active dock slot makes the icons bounce in size on an M3 spring and settle back to normal instead of keeping the selected icon enlarged, and an active fan tile lights its rim and icon in a brighter shade of its type colour.
 - The plus keeps one spring-driven size across hover, the entry form, the lift and the fan instead of shrinking when the fan opens.
-- On the transaction form the dock slots and the FAB are inert and dimmed; only the plus keeps its action.
-
 - The dock's tap, hold, slot, fan and speed-dial decisions move into one pure `DockGestureMachine` (ADR-0050); the composer layer only resolves geometry and applies its effects.
 - A horizontal tab swipe that stays inside the dock row no longer opens the quick-add fan: the finger has to leave the row upward, and dropping it back into the row closes the fan and selects the slot under it.
 - Releasing a fan slice plays `Confirm`, the inner dead zone keeps the tap default and releasing outside the ring cancels with `Fall`; opening the fan plays the rising cascade.

@@ -130,6 +130,7 @@ These are established by the project brief and are binding until superseded.
 | [ADR-0053](0053-slide-to-confirm-wipe.md) | Slide-to-confirm wipe guard | Accepted; supersedes the guard mechanics of ADR-0045 |
 | [ADR-0054](0054-fan-tiles-and-lifted-plus.md) | Fan tiles anchor on a lifted plus | Accepted; tile geometry and lift motion superseded by ADR-0055 |
 | [ADR-0055](0055-fan-tiles-and-finger-lift.md) | Fan tiles follow the finger with a constant gap | Accepted; supersedes the tile geometry and lift motion of ADR-0054 |
+| [ADR-0056](0056-dock-enabled-on-form.md) | The dock stays enabled on the transaction form | Accepted; supersedes the form lock of ADR-0055 |
 
 ## Open decisions
 

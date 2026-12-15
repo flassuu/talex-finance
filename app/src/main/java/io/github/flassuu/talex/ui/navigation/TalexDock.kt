@@ -660,10 +660,6 @@ fun TalexFloatingDock(
                                     // its progress is the finger's height between
                                     // the dock's button and the ring centre.
                                     fun updateLift(root: Offset) {
-                                        if (entryFocused) {
-                                            liftTarget.value = 0f
-                                            return
-                                        }
                                         val plusCentre = geometry.plus?.center
                                         if (plusCentre == null) {
                                             liftTarget.value = 0f
@@ -689,7 +685,6 @@ fun TalexFloatingDock(
                                             point = pointAt(startRoot, startRoot),
                                             menuOpen = menuState.isOpen,
                                             saveReady = currentSaveReady,
-                                            locked = entryFocused,
                                         ),
                                     )
                                     while (true) {
@@ -737,15 +732,12 @@ fun TalexFloatingDock(
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             Row(
-                                modifier = Modifier
-                                    .width(leftWidth)
-                                    .graphicsLayer { alpha = if (entryFocused) 0.4f else 1f },
+                                modifier = Modifier.width(leftWidth),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
                                 DockSlot(
                                     destination = destinations[0],
-                                    enabled = !entryFocused,
                                     selected = activeIndex == 0,
                                     highlighted = visualIndex == 0,
                                     onActivate = {
@@ -759,7 +751,6 @@ fun TalexFloatingDock(
                                 )
                                 DockSlot(
                                     destination = destinations[1],
-                                    enabled = !entryFocused,
                                     selected = activeIndex == 1,
                                     highlighted = visualIndex == 1,
                                     onActivate = {
@@ -785,14 +776,11 @@ fun TalexFloatingDock(
                                 },
                             )
                             Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .graphicsLayer { alpha = if (entryFocused) 0.4f else 1f },
+                                modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 DockSlot(
                                     destination = destinations[2],
-                                    enabled = !entryFocused,
                                     selected = activeIndex == 2,
                                     highlighted = visualIndex == 2,
                                     onActivate = {
@@ -813,10 +801,8 @@ fun TalexFloatingDock(
                             menuState = menuState,
                             hazeState = hazeState,
                             dragging = dragActive,
-                            enabled = !entryFocused,
                             modifier = Modifier
                                 .widthIn(min = 64.dp, max = maxFabWidth)
-                                .graphicsLayer { alpha = if (entryFocused) 0.4f else 1f }
                                 .onGloballyPositioned { geometry.fab = it.boundsInRoot() },
                         )
                     }
@@ -859,13 +845,28 @@ private fun DockSlot(
     onActivate: () -> Unit,
     modifier: Modifier = Modifier,
     highlighted: Boolean = selected,
-    enabled: Boolean = true,
 ) {
-    val iconScale by animateFloatAsState(
-        targetValue = if (highlighted) 1.18f else 1f,
-        animationSpec = spring(dampingRatio = 0.42f, stiffness = 650f),
-        label = "slotIconScale",
-    )
+    // The icon never rests enlarged: switching the active tab gives it a short
+    // spring bounce (the new one pops up, the old one dips) and it settles back
+    // to its normal size.
+    val iconScale = remember { Animatable(1f) }
+    val reducedMotion = rememberReducedMotion()
+    var wasSelected by remember { mutableStateOf(selected) }
+    LaunchedEffect(selected) {
+        if (wasSelected == selected) return@LaunchedEffect
+        wasSelected = selected
+        if (reducedMotion) {
+            iconScale.snapTo(1f)
+            return@LaunchedEffect
+        }
+        if (selected) {
+            iconScale.animateTo(1.24f, spring(dampingRatio = 0.5f, stiffness = 700f))
+            iconScale.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 520f))
+        } else {
+            iconScale.animateTo(0.88f, spring(dampingRatio = 0.6f, stiffness = 700f))
+            iconScale.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 520f))
+        }
+    }
     val containerColor by animateColorAsState(
         targetValue = if (highlighted) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
@@ -912,11 +913,9 @@ private fun DockSlot(
                 role = Role.Tab
                 this.selected = selected
                 contentDescription = label
-                if (enabled) {
-                    onClick {
-                        onActivate()
-                        true
-                    }
+                onClick {
+                    onActivate()
+                    true
                 }
             }
             .padding(horizontal = 4.dp),
@@ -930,8 +929,8 @@ private fun DockSlot(
             modifier = Modifier
                 .size(22.dp)
                 .graphicsLayer {
-                    scaleX = iconScale
-                    scaleY = iconScale
+                    scaleX = iconScale.value
+                    scaleY = iconScale.value
                 },
         )
         AnimatedVisibility(
@@ -1040,7 +1039,6 @@ private fun FabIsland(
     menuState: FabMenuState,
     hazeState: HazeState,
     dragging: Boolean,
-    enabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val activeOverflow = overflow.firstOrNull { it.route == currentRoute }
@@ -1084,15 +1082,13 @@ private fun FabIsland(
             )
             .semantics(mergeDescendants = true) {
                 role = Role.Button
-                if (enabled) {
-                    onClick {
-                        if (menuState.isOpen) {
-                            menuState.closeMenu()
-                        } else {
-                            menuState.openMenu()
-                        }
-                        true
+                onClick {
+                    if (menuState.isOpen) {
+                        menuState.closeMenu()
+                    } else {
+                        menuState.openMenu()
                     }
+                    true
                 }
             }
             .padding(horizontal = if (showLabel) 14.dp else 12.dp),
