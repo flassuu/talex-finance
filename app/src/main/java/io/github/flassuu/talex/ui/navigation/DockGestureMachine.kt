@@ -223,7 +223,14 @@ internal class DockGestureMachine {
 
             point.onFab -> {
                 leavePlus(this)
-                enterMenu(point, this)
+                // A gesture that started on the plus belongs to the plus/fan: even
+                // if the finger drifts over the FAB (which is wider when it shows
+                // the active destination's label), it must not open the speed-dial.
+                if (!startedOnPlus) {
+                    enterMenu(point, this)
+                } else {
+                    mode = DockMode.Slots
+                }
             }
 
             point.onPill -> {
@@ -395,6 +402,7 @@ internal class DockGestureMachine {
             holdArmed = false
             out += DockEffect.CancelHold
         }
+        out += DockEffect.CloseMenu
         out += DockEffect.Fan(true)
         out += DockEffect.HighlightSector(null)
         out += DockEffect.Hint(false)
