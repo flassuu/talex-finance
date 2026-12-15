@@ -506,18 +506,9 @@ private fun MainShell(
             modifier = Modifier.fillMaxSize(),
         )
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            // Rises above the dock while it is visible and settles near the
-            // bottom edge when the dock hides on scroll, following it down and
-            // back up instead of floating in place.
-            val navBottom = WindowInsets.navigationBars
-                .asPaddingValues()
-                .calculateBottomPadding()
-            val snackbarBottom by animateDpAsState(
-                targetValue = if (dockScroll.visible) navBottom + 88.dp else navBottom + 20.dp,
-                animationSpec = spring(dampingRatio = 0.78f, stiffness = 220f),
-                label = "snackbarBottom",
-            )
-            TalexSnackbarHost(snackbarHostState, bottomPadding = snackbarBottom)
+            // Every host uses the same adaptive bottom padding, so this one lines
+            // up with the per-screen snackbars above the dock.
+            TalexSnackbarHost(snackbarHostState)
         }
         if (calculator.request != null) {
             if (dialogCount > 0) {

@@ -2,7 +2,12 @@ package io.github.flassuu.talex.ui.component
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -36,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.flassuu.talex.ui.navigation.LocalDockScrollState
 
 /**
  * Shows a message immediately, replacing the current one instead of queueing a
@@ -60,15 +67,30 @@ suspend fun SnackbarHostState.showTalexSnackbar(
  * The app snackbar: a tonal card the width of the dialogs, sitting just above
  * the floating dock, swipe-dismissible and with a thin timer bar on its bottom
  * edge that drains before it disappears.
+ *
+ * Every host shares the same bottom offset: the navigation bar inset plus a
+ * fixed gap above the dock, following the dock down when it hides on scroll.
+ * Passing [bottomPadding] overrides it for the rare special case.
  */
 @Composable
 fun TalexSnackbarHost(
     hostState: SnackbarHostState,
-    bottomPadding: Dp = 96.dp,
+    bottomPadding: Dp? = null,
 ) {
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val dockVisible = LocalDockScrollState.current?.visible ?: true
+    val adaptiveBottom by animateDpAsState(
+        targetValue = if (dockVisible) navBottom + 88.dp else navBottom + 20.dp,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 220f),
+        label = "snackbarBottom",
+    )
     SnackbarHost(
         hostState = hostState,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = bottomPadding),
+        modifier = Modifier.padding(
+            start = 16.dp,
+            end = 16.dp,
+            bottom = bottomPadding ?: adaptiveBottom,
+        ),
     ) { data ->
         key(data) {
             val dismissState = rememberSwipeToDismissBoxState(

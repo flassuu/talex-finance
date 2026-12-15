@@ -23,6 +23,7 @@ All notable changes to Talex are documented here. The format follows
 
 ### Fixed
 
+- Every snackbar host now shares the same bottom offset (navigation bar inset plus the dock gap, following the dock when it hides), so plain messages no longer slide under the dock.
 - Income and Expense icons are swapped everywhere: Income now shows the down-left arrow (SouthWest) and Expense the up-right arrow (NorthEast).
 - A glide that starts on the FAB can now slide onto the plus and up to open the fan (the plus column takes over from the speed-dial), and the FAB speed-dial label no longer shows the active destination's name while the fan is open.
 - A gesture that starts on the plus never opens the FAB speed-dial any more, even on a screen opened from the FAB where the labeled FAB is wider; the fan opens as usual and closes any open speed-dial.
