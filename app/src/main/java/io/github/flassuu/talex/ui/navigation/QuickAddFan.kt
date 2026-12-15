@@ -271,7 +271,13 @@ internal fun QuickAddFan(
         // Each tile is frosted glass tinted with its type colour, exactly like
         // the dock, with an accent rim so the shape reads over any content.
         sectors.forEachIndexed { index, _ ->
-            val local = (value * count - index).coerceIn(0f, 1f)
+            // A tile the finger already hovers is drawn at once, even if its
+            // staggered reveal has not reached it yet.
+            val local = if (hoveredIndex == index) {
+                1f
+            } else {
+                (value * count - index).coerceIn(0f, 1f)
+            }
             if (local <= 0f) return@forEachIndexed
             val accent = accents[index]
             val highlighted = hover[index]
@@ -292,7 +298,11 @@ internal fun QuickAddFan(
 
         Canvas(Modifier.matchParentSize()) {
             sectors.forEachIndexed { index, _ ->
-                val local = (value * count - index).coerceIn(0f, 1f)
+                val local = if (hoveredIndex == index) {
+                    1f
+                } else {
+                    (value * count - index).coerceIn(0f, 1f)
+                }
                 if (local <= 0.01f) return@forEachIndexed
                 val accent = accents[index]
                 val highlighted = hover[index]
@@ -409,9 +419,10 @@ internal fun LiftedQuickAddButton(
                 .background(MaterialTheme.colorScheme.primary),
             contentAlignment = Alignment.Center,
         ) {
-            PlusToDotMorph(
+            PlusToRingMorph(
                 morph = morph.value,
                 color = MaterialTheme.colorScheme.onPrimary,
+                holeColor = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(QuickAddButtonSize),
             )
         }
@@ -421,13 +432,16 @@ internal fun LiftedQuickAddButton(
 /**
  * The icon inside the lifted button. As the fan opens, a circular aperture
  * closes on the plus from the sides until only a tiny round centre is left;
- * that centre becomes a filled dot which grows to a third of the button. The
- * reverse plays as the fan closes, so the symbol never cuts abruptly.
+ * that centre becomes a filled circle which grows into a ring: its middle is
+ * cut out with the button colour so the final icon is a ring about two fifths
+ * of the button across. The reverse plays as the fan closes, so the symbol
+ * never cuts abruptly.
  */
 @Composable
-private fun PlusToDotMorph(
+private fun PlusToRingMorph(
     morph: Float,
     color: Color,
+    holeColor: Color,
     modifier: Modifier = Modifier,
 ) {
     val plus = rememberVectorPainter(Icons.Outlined.Add)
@@ -435,7 +449,8 @@ private fun PlusToDotMorph(
     val buttonPx = with(density) { QuickAddButtonSize.toPx() }
     val iconPx = with(density) { 24.dp.toPx() }
     val dotMinPx = with(density) { 2.2.dp.toPx() }
-    val dotMaxPx = buttonPx * 0.33f / 2f
+    val ringOuterPx = buttonPx * 0.42f / 2f
+    val ringHolePx = buttonPx * 0.42f * 0.44f / 2f
     val clipPhase = (morph / 0.55f).coerceIn(0f, 1f)
     val dotPhase = ((morph - 0.55f) / 0.45f).coerceIn(0f, 1f)
     val clipEase = clipPhase * clipPhase * (3f - 2f * clipPhase)
@@ -467,8 +482,12 @@ private fun PlusToDotMorph(
             }
         }
         if (dotPhase > 0f || clipPhase >= 1f) {
-            val radius = dotMinPx + (dotMaxPx - dotMinPx) * dotEase
+            val radius = dotMinPx + (ringOuterPx - dotMinPx) * dotEase
             drawCircle(color = color, radius = radius, center = centre)
+            val hole = ringHolePx * dotEase * dotEase
+            if (hole > 0.01f) {
+                drawCircle(color = holeColor, radius = hole, center = centre)
+            }
         }
     }
 }

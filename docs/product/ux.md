@@ -436,7 +436,10 @@ type, so a refund, a transfer or a split is one release away instead of two taps
   being played; the dock itself stays exactly in place and its own copy of the
   button is hidden for that span. As the fan opens, a circular aperture closes on
   the plus from the sides until only a tiny round centre is left, which becomes
-  a dot that grows to a third of the button; the reverse plays on close. The
+  a filled circle that grows and has its middle cut out with the button colour,
+  ending as a ring about two fifths of the button across; the reverse plays on
+  close. A tile the finger already hovers is drawn at once, without waiting for
+  its staggered reveal. The
   moment the fan crosses the dock edge the button detaches with the `Detach`
   haptic and the ring reveals around it. Closing the fan returns the button with
   the finger and settles it on the dock with the spatial spring; reduced motion

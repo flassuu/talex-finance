@@ -301,15 +301,19 @@ fun TalexFloatingDock(
         if (fan.isOpen) {
             fanProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = if (reducedMotion) tween(120) else TalexMotion.SpatialDefault,
+                animationSpec = if (reducedMotion) {
+                    tween(110)
+                } else {
+                    spring(dampingRatio = 0.7f, stiffness = 950f)
+                },
             )
         } else {
             fanProgress.animateTo(
                 targetValue = 0f,
                 animationSpec = if (reducedMotion) {
-                    tween(100)
+                    tween(90)
                 } else {
-                    spring(dampingRatio = 0.86f, stiffness = 480f)
+                    spring(dampingRatio = 0.9f, stiffness = 900f)
                 },
             )
         }
@@ -516,41 +520,49 @@ fun TalexFloatingDock(
                             var shown by remember(overflowIndex, overflow.size) {
                                 mutableStateOf(false)
                             }
-                            LaunchedEffect(menuState.isOpen, overflow.size) {
-                                if (menuState.isOpen) {
-                                    delay(((overflow.lastIndex - overflowIndex) * 36).toLong())
+                            LaunchedEffect(
+                                menuState.isOpen,
+                                menuState.hoveredIndex,
+                                overflow.size,
+                            ) {
+                                if (!menuState.isOpen) {
+                                    delay((overflowIndex * 12).toLong())
+                                    shown = false
+                                } else if (menuState.hoveredIndex == overflowIndex) {
+                                    // Hovering an item that is still waiting for
+                                    // its turn shows it at once.
                                     shown = true
                                 } else {
-                                    delay((overflowIndex * 24).toLong())
-                                    shown = false
+                                    delay(((overflow.lastIndex - overflowIndex) * 20).toLong())
+                                    shown = true
                                 }
                             }
                             AnimatedVisibility(
                                 visible = shown,
-                                enter = fadeIn(tween(140)) +
+                                enter = fadeIn(tween(100)) +
                                     slideInVertically(
                                         animationSpec = spring(
                                             dampingRatio = 0.62f,
-                                            stiffness = 620f,
+                                            stiffness = 950f,
                                         ),
                                         initialOffsetY = { it / 2 },
                                     ) + scaleIn(
                                         initialScale = 0.86f,
                                         animationSpec = spring(
                                             dampingRatio = 0.62f,
-                                            stiffness = 620f,
+                                            stiffness = 950f,
                                         ),
                                     ),
-                                exit = fadeOut(tween(90)) +
+                                exit = fadeOut(tween(70)) +
                                     scaleOut(
                                         targetScale = 0.86f,
                                         animationSpec = spring(
                                             dampingRatio = 0.85f,
-                                            stiffness = 620f,
+                                            stiffness = 950f,
                                         ),
                                     ) + slideOutVertically(
                                         targetOffsetY = { it / 3 },
-                                        animationSpec = tween(110),
+                                        animationSpec = tween(80),
                                     ),
                             ) {
                                 DockMenuItem(

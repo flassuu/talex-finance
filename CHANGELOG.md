@@ -23,6 +23,7 @@ All notable changes to Talex are documented here. The format follows
 
 ### Fixed
 
+- The fan ring and the FAB speed-dial appear faster; a hovered fan tile or menu item shows at once if its staggered reveal has not reached it yet, and the plus-icon morph ends in a ring (a circle with a button-coloured hole) about two fifths of the button across.
 - The plus follows the finger 1:1 with a small physical hill near the dock rim and turns into a dot icon as the fan opens.
 - The FAB speed-dial items enter and leave one by one with M3 springs instead of as one block.
 - Fan tiles have separate outer and inner corner radii so narrow slices end in a clean arc, and hovering brightens the icon badge disc instead of the glyph.
