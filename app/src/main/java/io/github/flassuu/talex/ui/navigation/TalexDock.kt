@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -527,44 +528,49 @@ fun TalexFloatingDock(
                                 overflow.size,
                             ) {
                                 if (!menuState.isOpen) {
-                                    delay((overflowIndex * 8).toLong())
                                     shown = false
                                 } else if (menuState.hoveredIndex == overflowIndex) {
                                     // Hovering an item that is still waiting for
                                     // its turn shows it at once.
                                     shown = true
                                 } else {
-                                    delay(((overflow.lastIndex - overflowIndex) * 12).toLong())
+                                    // Same fixed speed and stagger as the fan tiles.
+                                    delay(((overflow.lastIndex - overflowIndex) * 22).toLong())
                                     shown = true
                                 }
                             }
                             AnimatedVisibility(
                                 visible = shown,
-                                enter = fadeIn(tween(80)) +
-                                    slideInVertically(
-                                        animationSpec = spring(
-                                            dampingRatio = 0.62f,
-                                            stiffness = 1500f,
-                                        ),
-                                        initialOffsetY = { it / 2 },
-                                    ) + scaleIn(
-                                        initialScale = 0.86f,
-                                        animationSpec = spring(
-                                            dampingRatio = 0.62f,
-                                            stiffness = 1500f,
-                                        ),
+                                enter = fadeIn(
+                                    tween(durationMillis = 140, easing = FastOutSlowInEasing),
+                                ) + slideInVertically(
+                                    animationSpec = tween(
+                                        durationMillis = 140,
+                                        easing = FastOutSlowInEasing,
                                     ),
-                                exit = fadeOut(tween(55)) +
-                                    scaleOut(
-                                        targetScale = 0.86f,
-                                        animationSpec = spring(
-                                            dampingRatio = 0.85f,
-                                            stiffness = 1500f,
-                                        ),
-                                    ) + slideOutVertically(
-                                        targetOffsetY = { it / 3 },
-                                        animationSpec = tween(60),
+                                    initialOffsetY = { it / 2 },
+                                ) + scaleIn(
+                                    initialScale = 0.86f,
+                                    animationSpec = tween(
+                                        durationMillis = 140,
+                                        easing = FastOutSlowInEasing,
                                     ),
+                                ),
+                                exit = fadeOut(
+                                    tween(durationMillis = 90, easing = FastOutSlowInEasing),
+                                ) + scaleOut(
+                                    targetScale = 0.86f,
+                                    animationSpec = tween(
+                                        durationMillis = 90,
+                                        easing = FastOutSlowInEasing,
+                                    ),
+                                ) + slideOutVertically(
+                                    targetOffsetY = { it / 3 },
+                                    animationSpec = tween(
+                                        durationMillis = 90,
+                                        easing = FastOutSlowInEasing,
+                                    ),
+                                ),
                             ) {
                                 DockMenuItem(
                                     destination = destination,
