@@ -315,7 +315,7 @@ internal fun QuickAddFan(
                         hazeState = hazeState,
                         shape = FanSectorShape(outlines[index]),
                         tint = tint.copy(alpha = 0.68f),
-                        rimColor = accent.copy(alpha = 0.8f),
+                        rimColor = Color.Transparent,
                         fallbackColor = lerp(surface, accent, 0.42f + 0.18f * highlighted),
                     ),
             )
@@ -337,7 +337,10 @@ internal fun QuickAddFan(
                         glow.copy(alpha = 0.98f * local),
                         highlighted,
                     ),
-                    style = Stroke(width = (1.4f + 1.8f * highlighted) * density.density),
+                    style = Stroke(
+                        width = (1.4f + 1.8f * highlighted) * density.density,
+                        join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                    ),
                 )
 
                 val (anchor, layout, _) = layoutData[index]

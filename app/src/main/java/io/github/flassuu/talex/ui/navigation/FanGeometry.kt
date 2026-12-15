@@ -150,13 +150,23 @@ object FanGeometry {
         points += outerStart.foot
         append(filletArc(outerStart, cOuter, arcStepDegrees, fromFoot = true))
 
-        if (points.size > 1 &&
-            abs(points.first().x - points.last().x) < 0.01f &&
-            abs(points.first().y - points.last().y) < 0.01f
-        ) {
-            points.removeAt(points.lastIndex)
+        // Near-duplicate points (an arc starting at the same place a fillet ended)
+        // become zero-length segments; a stroked path joins those with a miter
+        // spike, which read as a thicker blob at the corners.
+        val minStep = 0.05f
+        val cleaned = mutableListOf<Offset>()
+        points.forEach { p ->
+            val last = cleaned.lastOrNull()
+            if (last == null || hypot(p.x - last.x, p.y - last.y) >= minStep) {
+                cleaned += p
+            }
         }
-        return points
+        if (cleaned.size > 1) {
+            val first = cleaned.first()
+            val last = cleaned.last()
+            if (hypot(first.x - last.x, first.y - last.y) < minStep) cleaned.removeAt(cleaned.lastIndex)
+        }
+        return cleaned
     }
 
     /** Fillet data at one corner: tangent point on the arc, foot on the edge line. */
