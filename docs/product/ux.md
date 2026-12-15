@@ -296,6 +296,10 @@ centre and the pill and FAB share the available width:
     (D-041). Holding still shows the swipe-up hint and arms the drag; releasing
     without moving keeps the tap action. Holding and swiping up opens the
     quick-add fan (7.5, ADR-0046, ADR-0050).
+  - On the transaction form (creating or editing an entry) the dock highlights
+    no section and shows no slot label: the plus is the screen's action and the
+    focused, enlarged control, and the FAB island falls back to its neutral icon.
+    Leaving the form restores the previous section highlight (ADR-0054).
 - **Interactive Drag-to-Select:** long-pressing or dragging horizontally across the
   slots enters pill-drag mode (`Feel.Press`); the active highlight follows the
   finger (`LiquidStretch`), fires `Feel.Tick` when the hovered slot changes, and
@@ -398,13 +402,27 @@ type, so a refund, a transfer or a split is one release away instead of two taps
     slot under it, and dropping onto the plus keeps the tap action. The gap
     between the two values is the hysteresis band that stops a finger resting on
     the edge from flickering between the surfaces.
-- **Shape.** A half-ring of equal sectors above the button, spanning `180°`
-  between an inner dead zone (the button and its immediate ring) and a
-  `176 dp` outer radius, capped by the free space above the dock. Sectors are
-  ordered left to right; the outer arc and the dividers use `outlineVariant`,
-  and each sector fill blends its type accent with the surface so the ring stays
-  readable over any content instead of showing the form through it. The dock
-  covers the ring's bottom edge, so the diameter line never cuts across the pill.
+- **Shape.** A half-ring of equal tiles anchored on the lifted `+` at the dock's
+  top edge and spanning `180°` from left to right. The outer radius is the
+  standard content half-width (the screen minus its `16 dp` side margins), capped
+  by the free space above the dock, so the ring always fits the tile width and
+  adapts to the screen; the inner radius is the dead zone around the lifted
+  button. Each tile is a rounded annular sector (quadratic corners, a small
+  angular gap between neighbours) drawn as frosted glass tinted with its type
+  accent, with an accent rim that turns white and thicker on hover. The fill and
+  rim carry the colour; the geometry adapts to the sector count.
+- **Lifted button.** Opening the fan lifts the centre button out of the dock to
+  the ring's centre, over the dock, while the dock itself stays exactly in place
+  and its own copy of the button is hidden for that span. Closing the fan
+  returns the button to its dock position with the same M3 spatial spring; the
+  ring reveal and the button lift share one animated progress, so the two never
+  drift apart. Reduced motion swaps the spring for a short tween.
+- **Tiles.** Each tile shows its type icon inside a round badge tinted from the
+  accent (pale with a saturated icon in light, pastel with a dark icon in dark),
+  with the bold localized label centred below it and kept horizontal. The label
+  shrinks step by step when a slice is too narrow for it, so five sectors and
+  long translations still fit. The dock covers the ring's bottom edge, so the
+  diameter line never cuts across the pill.
 - **Scrim.** The fan is drawn in one full-screen layer above the content and
   below the dock, with a modal scrim that stops at the dock's top edge, so the
   form behind calms down while the dock and the plus stay bright and tappable.

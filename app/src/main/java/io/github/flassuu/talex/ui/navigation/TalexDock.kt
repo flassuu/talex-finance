@@ -100,6 +100,7 @@ import io.github.flassuu.talex.ui.component.NavDestination
 import io.github.flassuu.talex.ui.haptics.Feel
 import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
 import io.github.flassuu.talex.ui.motion.TalexMotion
+import io.github.flassuu.talex.ui.motion.rememberReducedMotion
 import io.github.flassuu.talex.ui.theme.LocalFrostedTintAlpha
 import io.github.flassuu.talex.ui.theme.frostedGlass
 import kotlinx.coroutines.Job
@@ -282,6 +283,33 @@ fun TalexFloatingDock(
     val gestureScope = rememberCoroutineScope()
     val activeIndex = destinations.indexOfFirst { isSelected(it, selectedRoute) }
     val dockVisible = dockScroll.visible || menuState.isOpen
+    // The entry form makes the add button the screen's action, so the dock shows
+    // no section and the plus carries the focus just like when the fan is open.
+    val entryFocused = currentRoute == Routes.ENTRY_NEW || currentRoute == Routes.ENTRY_EDIT
+    val reducedMotion = rememberReducedMotion()
+    // One animation drives the ring reveal and the lifted button, so the two
+    // never drift apart.
+    val fanProgress = remember { Animatable(0f) }
+    var plusLifted by remember { mutableStateOf(false) }
+    LaunchedEffect(fan.isOpen) {
+        if (fan.isOpen) {
+            plusLifted = true
+            fanProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = if (reducedMotion) tween(120) else TalexMotion.SpatialDefault,
+            )
+        } else {
+            fanProgress.animateTo(
+                targetValue = 0f,
+                animationSpec = if (reducedMotion) {
+                    tween(100)
+                } else {
+                    spring(dampingRatio = 0.86f, stiffness = 480f)
+                },
+            )
+            plusLifted = false
+        }
+    }
     var dragActive by remember { mutableStateOf(false) }
     var dragTarget by remember { mutableStateOf<Int?>(null) }
     var plusHovered by remember { mutableStateOf(false) }
@@ -299,7 +327,7 @@ fun TalexFloatingDock(
     // add button, the FAB or the fan). The open fan takes the whole dock's focus:
     // no section is highlighted and the plus itself expands.
     val visualIndex = when {
-        fan.isOpen -> -1
+        fan.isOpen || entryFocused -> -1
         dragActive -> dragTarget ?: -1
         else -> activeIndex
     }
@@ -333,7 +361,14 @@ fun TalexFloatingDock(
         if (fan.isOpen || fan.hintVisible) fan.close()
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        // The ring spans the standard content width (the 16 dp screen margins)
+        // and never rises past the top of the shell; it adapts to the screen and
+        // to the number of sectors.
+        val fanRadius = minOf(
+            (maxWidth - 32.dp) / 2,
+            (maxHeight - 160.dp).coerceAtLeast(120.dp),
+        )
         if (menuState.isOpen) {
             val closeLabel = stringResource(R.string.cd_close_menu)
             Box(
@@ -360,18 +395,18 @@ fun TalexFloatingDock(
             // The dock layer fills the shell, so measured root coordinates are
             // already the canvas coordinates.
             val dockTop = geometry.dock?.top ?: plus.top
-            val centre = Offset(
-                x = plus.center.x,
-                y = dockTop - with(density) { 4.dp.toPx() },
-            )
+            // The ring is anchored on the lifted plus, which sits at the dock's
+            // top edge: the slices radiate from the button and end at the dock.
+            val centre = Offset(x = plus.center.x, y = dockTop)
             val scrimBottom = dockTop.coerceAtLeast(0f)
             QuickAddFan(
-                visible = fan.isOpen,
+                progress = fanProgress,
                 sectors = fanSectors,
                 hoveredIndex = fan.hovered,
                 centre = centre,
                 scrimBottom = scrimBottom,
-                outerRadius = QuickAddFanRadius,
+                innerRadius = FanInnerRadius,
+                outerRadius = fanRadius,
                 hazeState = hazeState,
                 modifier = Modifier.matchParentSize(),
             )
@@ -491,13 +526,12 @@ fun TalexFloatingDock(
                                 geometry.dockCoordinates = it
                                 geometry.dock = it.boundsInRoot()
                             }
-                            .pointerInput(destinations, overflow.size, fanSectors.size) {
+                            .pointerInput(destinations, overflow.size, fanSectors.size, fanRadius) {
                                 if (calculatorOpen) return@pointerInput
                                 val innerPx = FanInnerRadius.toPx()
-                                val outerPx = QuickAddFanRadius.toPx()
+                                val outerPx = fanRadius.toPx()
                                 val slotExpand = 14.dp.toPx()
                                 val menuExpand = 12.dp.toPx()
-                                val fanGapPx = 4.dp.toPx()
                                 val config = DockGestureConfig(
                                     slopPx = viewConfiguration.touchSlop,
                                     openThresholdPx = 18.dp.toPx(),
@@ -510,7 +544,7 @@ fun TalexFloatingDock(
                                 fun fanCentrePx(): Offset? {
                                     val p = geometry.plus ?: return null
                                     val top = geometry.dock?.top ?: p.top
-                                    return Offset(p.center.x, top - fanGapPx)
+                                    return Offset(p.center.x, top)
                                 }
 
                                 // Resolves the measured dock geometry into the
@@ -676,6 +710,8 @@ fun TalexFloatingDock(
                                 saveReady = saveReady,
                                 highlighted = plusHovered,
                                 fanOpen = fan.isOpen,
+                                focused = entryFocused,
+                                lifted = plusLifted,
                                 fanSectors = fanSectors,
                                 onFanSelect = currentOnFanSelect,
                                 modifier = Modifier.onGloballyPositioned {
@@ -703,7 +739,7 @@ fun TalexFloatingDock(
                         }
                         Spacer(Modifier.width(4.dp))
                         FabIsland(
-                            currentRoute = selectedRoute,
+                            currentRoute = if (entryFocused) null else selectedRoute,
                             overflow = overflow,
                             menuState = menuState,
                             hazeState = hazeState,
@@ -716,7 +752,20 @@ fun TalexFloatingDock(
                 }
             }
         }
-
+        // The lifted button rides above the dock while the fan is open: the dock
+        // itself stays in place and its static button is hidden for that span.
+        if (plusLifted) {
+            val from = geometry.plus
+            val dockTop = geometry.dock?.top
+            if (from != null && dockTop != null) {
+                LiftedQuickAddButton(
+                    progress = fanProgress,
+                    from = from.center,
+                    to = Offset(from.center.x, dockTop),
+                    modifier = Modifier.matchParentSize(),
+                )
+            }
+        }
     }
 }
 
@@ -830,16 +879,19 @@ private fun QuickAddButton(
     saveReady: Boolean,
     highlighted: Boolean,
     fanOpen: Boolean,
+    focused: Boolean,
+    lifted: Boolean,
     fanSectors: List<QuickAddType>,
     onFanSelect: (QuickAddType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scale by animateFloatAsState(
         targetValue = when {
-            // The fan grows out of the button, so the plus itself is the focus:
-            // the only element that expands while the ring is open.
+            // While the fan is open the button has lifted into the ring; the dock
+            // copy is hidden. On the entry form and under a hover the plus is the
+            // focused control and grows instead of a dock section lighting up.
             fanOpen -> 1.2f
-            highlighted -> 1.16f
+            highlighted || focused -> 1.16f
             else -> 1f
         },
         animationSpec = TalexMotion.SpatialFast,
@@ -864,26 +916,30 @@ private fun QuickAddButton(
         }
     }
 
-    Box(modifier = modifier.size(48.dp), contentAlignment = Alignment.Center) {
-        if (!calculatorOpen) {
+    Box(
+        modifier = modifier
+            .size(QuickAddButtonSize)
+            .semantics {
+                role = Role.Button
+                contentDescription = actionLabel
+                customActions = fanActions
+                onClick(label = actionLabel) {
+                    currentOnClick()
+                    true
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (!calculatorOpen && !lifted) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(QuickAddButtonSize)
                     .graphicsLayer {
                         scaleX = scale
                         scaleY = scale
                     }
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary)
-                    .semantics {
-                        role = Role.Button
-                        contentDescription = actionLabel
-                        customActions = fanActions
-                        onClick(label = actionLabel) {
-                            currentOnClick()
-                            true
-                        }
-                    },
+                    .background(MaterialTheme.colorScheme.primary),
                 contentAlignment = Alignment.Center,
             ) {
                 AnimatedContent(

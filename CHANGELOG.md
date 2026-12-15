@@ -12,6 +12,9 @@ All notable changes to Talex are documented here. The format follows
 
 ### Changed
 
+- The quick-add fan is redrawn as rounded glass tiles with a type-coloured rim, an icon badge and a bold label; the ring spans the standard content width and adapts to the screen and the sector count (ADR-0054).
+- The plus lifts out of the dock to the fan's centre while the ring is open and returns with the same M3 spatial spring; the dock itself stays in place.
+- On the transaction form the dock highlights no section and focuses the plus instead (ADR-0054).
 - Backup and restore is rebuilt as tonal cards: a lock badge and two wide actions for the snapshot, dataset icons and tonal action buttons for the CSV list, and an error-tinted danger card.
 - The CSV list merges Settings and Preferences into one `Settings and preferences` item and one `scope,key,type,value` file (ADR-0052).
 
