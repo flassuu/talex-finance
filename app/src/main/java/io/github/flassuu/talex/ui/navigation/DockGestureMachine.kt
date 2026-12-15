@@ -130,6 +130,7 @@ internal class DockGestureMachine {
     private var plusEntryY: Float? = null
     private var saveReady = false
     private var holdArmed = false
+    private var leftFabZone = false
 
     fun onDown(
         point: DockPoint,
@@ -191,13 +192,16 @@ internal class DockGestureMachine {
         // lifting the finger. A fast upward flick from the plus opens it a
         // little sooner, and both directions have a small hysteresis band so a
         // finger resting on the boundary cannot flicker between the surfaces.
-        // The plus column belongs to the plus even when the gesture started on
-        // the FAB: sliding from the FAB onto the plus and up pulls the fan, and
-        // takes over from the speed-dial.
-        val crossedUp = (point.onPlusColumn || !startedOnFab) &&
+        // A gesture that started on the FAB owns the speed-dial only until the
+        // finger enters the pill (or the plus column): from there on, rising out
+        // of the dock opens the fan instead of re-entering the menu.
+        if (startedOnFab && (point.onPill || point.onPlus)) leftFabZone = true
+        val fabOwned = startedOnFab && !leftFabZone && !point.onPlusColumn &&
+            mode != DockMode.Slots
+        val crossedUp = !fabOwned &&
             point.rootY <= point.dockTopY - config.fanOpenGapPx
         val flickUp = plusHovered && vertical && rise >= config.openThresholdPx
-        if (!saveReady && (mode != DockMode.Menu || point.onPlusColumn) &&
+        if (!saveReady && (mode != DockMode.Menu || leftFabZone || point.onPlusColumn) &&
             (crossedUp || flickUp)
         ) {
             openFan(config, this)
@@ -259,8 +263,7 @@ internal class DockGestureMachine {
                 }
             }
 
-            point.aboveDock && !point.onPlusColumn &&
-                (startedOnFab || mode == DockMode.Menu) -> {
+            point.aboveDock && !point.onPlusColumn && mode == DockMode.Menu -> {
                 leavePlus(this)
                 enterMenu(point, this)
             }
@@ -482,6 +485,7 @@ internal class DockGestureMachine {
         startedOnFab = false
         plusEntryY = null
         holdArmed = false
+        leftFabZone = false
     }
 }
 

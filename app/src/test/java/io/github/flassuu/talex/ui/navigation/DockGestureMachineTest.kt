@@ -414,4 +414,29 @@ class DockGestureMachineTest {
         assertFalse(machine.fanOpen)
         assertFalse(machine.hintVisible)
     }
+
+    @Test
+    fun aFabGlideOntoThePillThenUpOpensTheFanNotTheMenu() {
+        val machine = DockGestureMachine()
+        down(machine, point(onFab = true))
+        // First move while still on the FAB opens the speed-dial.
+        machine.onMove(point(dy = 20f, onFab = true), config)
+        assertTrue(machine.mode == DockMode.Menu)
+
+        // Slide onto the pill: the speed-dial closes and the row takes over.
+        val onPill = machine.onMove(
+            point(dx = -80f, dy = 20f, onPill = true, slot = 2),
+            config,
+        )
+        assertTrue(onPill.any { it == DockEffect.CloseMenu })
+        assertFalse(machine.mode == DockMode.Menu)
+
+        // Rising out of the dock now opens the fan, not the menu.
+        val effects = machine.onMove(
+            point(dx = -80f, dy = -80f, rootY = 920f, slot = 2),
+            config,
+        )
+        assertTrue(effects.opensFan())
+        assertFalse(effects.any { it == DockEffect.OpenMenu })
+    }
 }

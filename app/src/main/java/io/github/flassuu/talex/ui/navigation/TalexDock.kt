@@ -814,6 +814,7 @@ fun TalexFloatingDock(
                                 calculatorOpen = calculatorOpen,
                                 saveReady = saveReady,
                                 scale = plusScale,
+                                highlighted = plusHovered,
                                 lifted = plusLifted,
                                 fanSectors = fanSectors,
                                 onFanSelect = currentOnFanSelect,
@@ -1016,11 +1017,32 @@ private fun QuickAddButton(
     calculatorOpen: Boolean,
     saveReady: Boolean,
     scale: Float,
+    highlighted: Boolean,
     lifted: Boolean,
     fanSectors: List<QuickAddType>,
     onFanSelect: (QuickAddType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // The plus glyph gives the same spring bounce as the dock slot icons when
+    // the finger presses or glides onto it.
+    val glyphScale = remember { Animatable(1f) }
+    val reducedMotion = rememberReducedMotion()
+    var wasHighlighted by remember { mutableStateOf(highlighted) }
+    LaunchedEffect(highlighted) {
+        if (wasHighlighted == highlighted) return@LaunchedEffect
+        wasHighlighted = highlighted
+        if (reducedMotion) {
+            glyphScale.snapTo(1f)
+            return@LaunchedEffect
+        }
+        if (highlighted) {
+            glyphScale.animateTo(1.24f, spring(dampingRatio = 0.5f, stiffness = 2800f))
+            glyphScale.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 520f))
+        } else {
+            glyphScale.animateTo(0.88f, spring(dampingRatio = 0.6f, stiffness = 700f))
+            glyphScale.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 520f))
+        }
+    }
     // The dock's unified gesture owns the touch handling; the button itself is
     // visual plus the accessibility action.
     val currentOnClick by rememberUpdatedState(onClick)
@@ -1078,6 +1100,10 @@ private fun QuickAddButton(
                         imageVector = if (ready) Icons.Outlined.Check else Icons.Outlined.Add,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = glyphScale.value
+                            scaleY = glyphScale.value
+                        },
                     )
                 }
             }
