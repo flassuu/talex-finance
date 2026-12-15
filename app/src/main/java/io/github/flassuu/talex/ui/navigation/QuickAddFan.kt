@@ -91,8 +91,8 @@ internal val QuickAddType.labelRes: Int
 
 internal val QuickAddType.icon: ImageVector
     get() = when (this) {
-        QuickAddType.EXPENSE -> Icons.Outlined.SouthWest
-        QuickAddType.INCOME -> Icons.Outlined.NorthEast
+        QuickAddType.EXPENSE -> Icons.Outlined.NorthEast
+        QuickAddType.INCOME -> Icons.Outlined.SouthWest
         QuickAddType.SPLIT -> Icons.Outlined.CallSplit
         QuickAddType.TRANSFER -> Icons.Outlined.SwapHoriz
         QuickAddType.REFUND -> Icons.Rounded.Undo

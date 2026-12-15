@@ -66,8 +66,8 @@ fun TalexTransactionRow(
     val scheme = MaterialTheme.colorScheme
     val categoryGlyph = talexIconVector(category?.icon)
     val icon = categoryGlyph ?: when (entry.type) {
-        EntryType.INCOME -> Icons.Rounded.NorthEast
-        EntryType.EXPENSE -> Icons.Rounded.SouthWest
+        EntryType.INCOME -> Icons.Rounded.SouthWest
+        EntryType.EXPENSE -> Icons.Rounded.NorthEast
         EntryType.TRANSFER -> Icons.Rounded.SwapHoriz
         EntryType.REFUND -> Icons.Rounded.Undo
         EntryType.OPENING -> Icons.Rounded.Flag
