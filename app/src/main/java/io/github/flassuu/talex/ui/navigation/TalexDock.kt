@@ -437,6 +437,7 @@ fun TalexFloatingDock(
             val scrimBottom = dockTop.coerceAtLeast(0f)
             QuickAddFan(
                 progress = fanProgress,
+                open = fan.isOpen,
                 sectors = fanSectors,
                 hoveredIndex = fan.hovered,
                 centre = centre,

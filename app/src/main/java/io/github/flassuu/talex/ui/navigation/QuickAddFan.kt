@@ -30,13 +30,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -44,7 +44,6 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -76,6 +75,8 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.sin
 
 @get:StringRes
@@ -140,6 +141,7 @@ internal val QuickAddButtonSize: Dp = 48.dp
 @Composable
 internal fun QuickAddFan(
     progress: Animatable<Float, AnimationVector1D>,
+    open: Boolean,
     sectors: List<QuickAddType>,
     hoveredIndex: Int?,
     centre: Offset,
@@ -152,9 +154,36 @@ internal fun QuickAddFan(
     modifier: Modifier = Modifier,
 ) {
     val value = progress.value
-    if (value <= 0.001f) return
     val density = LocalDensity.current
     val count = sectors.size.coerceAtLeast(1)
+    // Every tile fades in at its own fixed speed, staggered from the left, and
+    // fades out together on close. A hovered tile shows at once.
+    val reveals = remember(count) { List(count) { Animatable(0f) } }
+    LaunchedEffect(open, count) {
+        if (open) {
+            repeat(count) { index ->
+                launch {
+                    delay((index * 22).toLong())
+                    reveals[index].animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+                    )
+                }
+            }
+        } else {
+            repeat(count) { index ->
+                launch {
+                    reveals[index].animateTo(
+                        targetValue = 0f,
+                        animationSpec = tween(durationMillis = 90, easing = FastOutSlowInEasing),
+                    )
+                }
+            }
+        }
+    }
+    val revealValues = reveals.map { it.value }
+    val anyVisible = value > 0.001f || revealValues.any { it > 0.001f }
+    if (!anyVisible) return
     val innerPx = with(density) { innerRadius.toPx() }
     val outerPx = with(density) { outerRadius.toPx() }
     val gapPx = with(density) { gap.toPx() }
@@ -271,13 +300,9 @@ internal fun QuickAddFan(
         // Each tile is frosted glass tinted with its type colour, exactly like
         // the dock, with an accent rim so the shape reads over any content.
         sectors.forEachIndexed { index, _ ->
-            // A tile the finger already hovers is drawn at once, even if its
-            // staggered reveal has not reached it yet.
-            val local = if (hoveredIndex == index) {
-                1f
-            } else {
-                (value * count - index).coerceIn(0f, 1f)
-            }
+            // A tile the finger already hovers is drawn at once, even while its
+            // own fade is still starting.
+            val local = if (hoveredIndex == index) 1f else revealValues[index]
             if (local <= 0f) return@forEachIndexed
             val accent = accents[index]
             val highlighted = hover[index]
@@ -298,11 +323,7 @@ internal fun QuickAddFan(
 
         Canvas(Modifier.matchParentSize()) {
             sectors.forEachIndexed { index, _ ->
-                val local = if (hoveredIndex == index) {
-                    1f
-                } else {
-                    (value * count - index).coerceIn(0f, 1f)
-                }
+                val local = if (hoveredIndex == index) 1f else revealValues[index]
                 if (local <= 0.01f) return@forEachIndexed
                 val accent = accents[index]
                 val highlighted = hover[index]
@@ -430,12 +451,11 @@ internal fun LiftedQuickAddButton(
 }
 
 /**
- * The icon inside the lifted button. As the fan opens, a circular aperture
- * closes on the plus from the sides until only a tiny round centre is left;
- * that centre becomes a filled circle which grows into a ring: its middle is
- * cut out with the button colour so the final icon is a ring about two fifths
- * of the button across. The reverse plays as the fan closes, so the symbol
- * never cuts abruptly.
+ * The icon inside the lifted button. As the fan opens, the plus simply shrinks
+ * away; then a ring grows from its centre to a little over two fifths of the
+ * button while keeping the same stroke thickness as the other icons at every
+ * radius, with the button colour cut out of its middle. The reverse plays as
+ * the fan closes.
  */
 @Composable
 private fun PlusToRingMorph(
@@ -444,49 +464,38 @@ private fun PlusToRingMorph(
     holeColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    val plus = rememberVectorPainter(Icons.Outlined.Add)
     val density = LocalDensity.current
     val buttonPx = with(density) { QuickAddButtonSize.toPx() }
-    val iconPx = with(density) { 24.dp.toPx() }
-    val dotMinPx = with(density) { 2.2.dp.toPx() }
+    val thicknessPx = with(density) { 2.dp.toPx() }
     val ringOuterPx = buttonPx * 0.42f / 2f
-    val ringHolePx = buttonPx * 0.42f * 0.44f / 2f
-    val clipPhase = (morph / 0.55f).coerceIn(0f, 1f)
-    val dotPhase = ((morph - 0.55f) / 0.45f).coerceIn(0f, 1f)
-    val clipEase = clipPhase * clipPhase * (3f - 2f * clipPhase)
-    val dotEase = 1f - (1f - dotPhase) * (1f - dotPhase) * (1f - dotPhase)
+    val plusScale = (1f - morph / 0.45f).coerceIn(0f, 1f)
+    val ringPhase = ((morph - 0.4f) / 0.6f).coerceIn(0f, 1f)
+    val ringEase = 1f - (1f - ringPhase) * (1f - ringPhase) * (1f - ringPhase)
+    val ringRadius = ringOuterPx * ringEase
 
-    Canvas(modifier) {
-        val centre = Offset(size.width / 2f, size.height / 2f)
-        val clipRadius = (buttonPx / 2f) + (dotMinPx - buttonPx / 2f) * clipEase
-        if (clipPhase < 1f || dotPhase <= 0f) {
-            val aperture = Path().apply {
-                addOval(
-                    Rect(
-                        centre.x - clipRadius,
-                        centre.y - clipRadius,
-                        centre.x + clipRadius,
-                        centre.y + clipRadius,
-                    ),
-                )
-            }
-            clipPath(aperture) {
-                translate(left = centre.x - iconPx / 2f, top = centre.y - iconPx / 2f) {
-                    with(plus) {
-                        draw(
-                            size = Size(iconPx, iconPx),
-                            colorFilter = ColorFilter.tint(color),
-                        )
-                    }
-                }
-            }
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        if (plusScale > 0f) {
+            Icon(
+                imageVector = Icons.Outlined.Add,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier
+                    .size(24.dp)
+                    .graphicsLayer {
+                        scaleX = plusScale
+                        scaleY = plusScale
+                        alpha = plusScale
+                    },
+            )
         }
-        if (dotPhase > 0f || clipPhase >= 1f) {
-            val radius = dotMinPx + (ringOuterPx - dotMinPx) * dotEase
-            drawCircle(color = color, radius = radius, center = centre)
-            val hole = ringHolePx * dotEase * dotEase
-            if (hole > 0.01f) {
-                drawCircle(color = holeColor, radius = hole, center = centre)
+        if (ringRadius > 0.01f) {
+            Canvas(Modifier.matchParentSize()) {
+                val centre = Offset(size.width / 2f, size.height / 2f)
+                drawCircle(color = color, radius = ringRadius, center = centre)
+                val hole = (ringRadius - thicknessPx).coerceAtLeast(0f)
+                if (hole > 0.01f) {
+                    drawCircle(color = holeColor, radius = hole, center = centre)
+                }
             }
         }
     }

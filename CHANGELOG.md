@@ -23,6 +23,7 @@ All notable changes to Talex are documented here. The format follows
 
 ### Fixed
 
+- The plus icon now simply shrinks away and a constant-thickness ring (a little over two fifths of the button, stroke width matching the other icons) grows in its place; fan tiles fade in at a fixed speed with a stagger, and a hovered tile still shows at once.
 - The FAB speed-dial appears faster while the fan reveal is a touch calmer; dock slot icons bounce as soon as the finger swipes onto a slot (and on a tab change) instead of waiting for the selection; a hovered fan tile or menu item shows at once if its staggered reveal has not reached it yet, and the plus-icon morph ends in a ring (a circle with a button-coloured hole) about two fifths of the button across.
 - The plus follows the finger 1:1 with a small physical hill near the dock rim and turns into a dot icon as the fan opens.
 - The FAB speed-dial items enter and leave one by one with M3 springs instead of as one block.
