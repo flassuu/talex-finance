@@ -2,6 +2,7 @@ package io.github.flassuu.talex.data.preferences
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.flassuu.talex.core.appearance.AppMotionSpeed
 import io.github.flassuu.talex.core.appearance.AppearanceState
 import io.github.flassuu.talex.core.appearance.Density
 import io.github.flassuu.talex.core.appearance.FontFamilyOption
@@ -27,6 +28,10 @@ class AppearancePreferences @Inject constructor(
     private val _state = MutableStateFlow(load())
     val state: StateFlow<AppearanceState> = _state.asStateFlow()
 
+    init {
+        AppMotionSpeed.value = _state.value.animationSpeed
+    }
+
     fun setThemeMode(value: ThemeMode) = persist(_state.value.withThemeMode(value))
 
     fun setDynamicColor(value: Boolean) = persist(_state.value.withDynamicColor(value))
@@ -47,6 +52,8 @@ class AppearancePreferences @Inject constructor(
 
     fun setDensity(value: Density) = persist(_state.value.withDensity(value))
 
+    fun setAnimationSpeed(value: Float) = persist(_state.value.withAnimationSpeed(value))
+
     private fun load(): AppearanceState = AppearanceState(
         themeMode = ThemeMode.fromName(prefs.getString(KEY_THEME_MODE, null)),
         dynamicColor = prefs.getBoolean(KEY_DYNAMIC_COLOR, true),
@@ -58,6 +65,7 @@ class AppearancePreferences @Inject constructor(
         blurOpacity = prefs.getFloat(KEY_BLUR_OPACITY, 0.72f),
         haptics = prefs.getBoolean(KEY_HAPTICS, true),
         density = Density.fromName(prefs.getString(KEY_DENSITY, null)),
+        animationSpeed = prefs.getFloat(KEY_ANIMATION_SPEED, 1f),
     )
 
     private fun persist(value: AppearanceState) {
@@ -72,8 +80,10 @@ class AppearancePreferences @Inject constructor(
             .putFloat(KEY_BLUR_OPACITY, value.blurOpacity)
             .putBoolean(KEY_HAPTICS, value.haptics)
             .putString(KEY_DENSITY, value.density.name)
+            .putFloat(KEY_ANIMATION_SPEED, value.animationSpeed)
             .apply()
         _state.value = value
+        AppMotionSpeed.value = value.animationSpeed
     }
 
     companion object {
@@ -88,5 +98,6 @@ class AppearancePreferences @Inject constructor(
         private const val KEY_BLUR_OPACITY = "blur_opacity"
         private const val KEY_HAPTICS = "haptics"
         private const val KEY_DENSITY = "density"
+        private const val KEY_ANIMATION_SPEED = "animation_speed"
     }
 }

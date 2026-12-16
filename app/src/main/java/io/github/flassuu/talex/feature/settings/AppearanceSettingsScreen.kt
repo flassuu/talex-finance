@@ -94,6 +94,8 @@ fun AppearanceSettingsScreen(
                 .padding(bottom = DockClearance),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            AppearanceSection(stringResource(R.string.appearance_section_colors))
+
             TalexSettingCard {
                 Text(
                     text = stringResource(R.string.appearance_theme),
@@ -161,6 +163,8 @@ fun AppearanceSettingsScreen(
                 )
             }
 
+            AppearanceSection(stringResource(R.string.appearance_section_effects))
+
             BlurSettings(
                 enabled = state.frostedBlur,
                 radius = state.blurRadius,
@@ -169,6 +173,8 @@ fun AppearanceSettingsScreen(
                 onRadiusChange = viewModel::setBlurRadius,
                 onOpacityChange = viewModel::setBlurOpacity,
             )
+
+            AppearanceSection(stringResource(R.string.appearance_section_interface))
 
             TalexSettingCard {
                 Text(
@@ -201,6 +207,15 @@ fun AppearanceSettingsScreen(
                 )
             }
 
+            AppearanceSection(stringResource(R.string.appearance_section_motion))
+
+            TalexSettingCard {
+                AnimationSpeedRow(
+                    value = state.animationSpeed,
+                    onValueChange = viewModel::setAnimationSpeed,
+                )
+            }
+
             TalexSegmentedGroup {
                 SegmentedSwitchItem(
                     title = stringResource(R.string.appearance_haptics),
@@ -214,6 +229,71 @@ fun AppearanceSettingsScreen(
         }
     }
 }
+
+@Composable
+private fun AppearanceSection(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+    )
+}
+
+private val AnimationSpeeds = listOf(0.75f, 1f, 1.25f, 1.5f, 2f, 2.5f)
+
+/**
+ * The global animation speed: a six-stop slider (0.75x, 1x, 1.25x, 1.5x, 2x,
+ * 2.5x) that scales every animation in the app through the composition's
+ * MotionDurationScale.
+ */
+@Composable
+private fun AnimationSpeedRow(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+) {
+    val index = AnimationSpeeds.indices
+        .minByOrNull { kotlin.math.abs(AnimationSpeeds[it] - value) } ?: 1
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.appearance_animation_speed),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = stringResource(R.string.appearance_animation_speed_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                text = stringResource(
+                    R.string.appearance_animation_speed_value,
+                    formatAnimationSpeed(AnimationSpeeds[index]),
+                ),
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Slider(
+            value = index.toFloat(),
+            onValueChange = { raw ->
+                val next = raw.roundToInt().coerceIn(AnimationSpeeds.indices)
+                if (AnimationSpeeds[next] != value) onValueChange(AnimationSpeeds[next])
+            },
+            valueRange = 0f..AnimationSpeeds.lastIndex.toFloat(),
+            steps = AnimationSpeeds.size - 2,
+        )
+    }
+}
+
+private fun formatAnimationSpeed(value: Float): String =
+    if (value == value.toInt().toFloat()) {
+        value.toInt().toString()
+    } else {
+        value.toString().trimEnd('0').trimEnd('.')
+    }
 
 /**
  * The frosted-blur row: the switch is the main control and, while it is on, the

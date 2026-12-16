@@ -37,4 +37,6 @@ class AppearanceViewModel @Inject constructor(
     fun setHaptics(value: Boolean) = preferences.setHaptics(value)
 
     fun setDensity(value: Density) = preferences.setDensity(value)
+
+    fun setAnimationSpeed(value: Float) = preferences.setAnimationSpeed(value)
 }

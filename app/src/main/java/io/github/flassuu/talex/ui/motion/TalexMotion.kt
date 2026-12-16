@@ -1,5 +1,6 @@
 package io.github.flassuu.talex.ui.motion
 
+import android.content.Context
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
@@ -22,12 +23,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.flassuu.talex.core.appearance.AppMotionSpeed
 import kotlin.math.sin
 
 /**
@@ -129,4 +132,23 @@ fun Modifier.shakeOnError(trigger: Any?, amplitude: Dp = 14.dp): Modifier {
         val wave = sin(progress.value * Math.PI * 6).toFloat()
         translationX = wave * amplitudePx * (1f - progress.value)
     }
+}
+
+/**
+ * Scales every Compose animation by the user's appearance animation speed while
+ * keeping the system animator duration scale (including its zero for "remove
+ * animations") intact. Installed into the window recomposer by
+ * [io.github.flassuu.talex.TalexApplication].
+ */
+class TalexMotionDurationScale(context: Context) : MotionDurationScale {
+    private val resolver = context.applicationContext.contentResolver
+
+    override val scaleFactor: Float
+        get() {
+            val system = runCatching {
+                Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+            }.getOrDefault(1f)
+            if (system <= 0f) return 0f
+            return system / AppMotionSpeed.value.coerceAtLeast(0.01f)
+        }
 }

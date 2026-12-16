@@ -754,6 +754,13 @@
     <string name="appearance_blur_opacity">Opacity</string>
     <string name="appearance_haptics">Haptic feedback</string>
     <string name="appearance_haptics_hint">Tactile vibration on gestures and keys</string>
+    <string name="appearance_section_colors">Colors</string>
+    <string name="appearance_section_effects">Effects</string>
+    <string name="appearance_section_interface">Interface</string>
+    <string name="appearance_section_motion">Motion</string>
+    <string name="appearance_animation_speed">Animation speed</string>
+    <string name="appearance_animation_speed_hint">Scales every animation in the app</string>
+    <string name="appearance_animation_speed_value">%1$s×</string>
 
     <!-- Accessibility -->
     <string name="cd_add">Add</string>

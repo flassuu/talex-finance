@@ -67,6 +67,8 @@ data class AppearanceState(
     val blurOpacity: Float = 0.72f,
     val haptics: Boolean = true,
     val density: Density = Density.COMFY,
+    /** Global animation speed multiplier; 1 is normal. */
+    val animationSpeed: Float = 1f,
 ) {
     fun withThemeMode(value: ThemeMode): AppearanceState = copy(themeMode = value)
 
@@ -87,4 +89,17 @@ data class AppearanceState(
     fun withHaptics(value: Boolean): AppearanceState = copy(haptics = value)
 
     fun withDensity(value: Density): AppearanceState = copy(density = value)
+
+    fun withAnimationSpeed(value: Float): AppearanceState =
+        copy(animationSpeed = value.coerceIn(0.5f, 3f))
+}
+
+/**
+ * The live animation speed multiplier read by the window recomposer's
+ * [androidx.compose.ui.MotionDurationScale]. Kept as a plain volatile so the
+ * scale can read it from any coroutine context without a composition.
+ */
+object AppMotionSpeed {
+    @Volatile
+    var value: Float = 1f
 }

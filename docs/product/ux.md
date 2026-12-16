@@ -695,16 +695,22 @@ view:
 2. **Appearance Screen (`AppearanceSettingsScreen`):**
    - `LargeFlexibleTopAppBar` with title `Appearance`, subtitle `Settings`, and a
      tonal circular back button (`FilledTonalIconButton`).
-   - Segmented stack containing:
-     - **Theme:** 3-segment connected pill picker (`System`, `Light`, `Dark`).
-     - **Dynamic color:** switch row (*Adapt theme colors from your wallpaper*).
-     - **Color scheme:** horizontal row of seed color swatches (with a `Dynamic`
-       pill first when supported, followed by the 10 curated tonal seeds).
-     - **Black theme (AMOLED):** switch row (*Use a pure black dark theme*).
-     - **Font family:** 4-option connected pill/chip selector (`Expressive`,
-       `Jakarta`, `Manrope`, `System`).
-     - **Frosted blur:** switch row (*Blur content behind floating bars*).
-     - **Haptic feedback:** switch row (*Tactile vibration on gestures and keys*).
+   - Grouped into four labelled sections, in order: **Colors**, **Effects**,
+     **Interface**, **Motion**.
+     - **Colors:** theme mode (3-segment connected pill picker `System`, `Light`,
+       `Dark`), dynamic color switch, the color scheme seed swatches (with a
+       `Dynamic` pill first when supported, followed by the 10 curated tonal
+       seeds), and the black theme (AMOLED) switch.
+     - **Effects:** frosted blur switch with its automatic strength and opacity
+       sliders.
+     - **Interface:** font family (4-option connected pill/chip selector
+       `Expressive`, `Jakarta`, `Manrope`, `System`) and density
+       (`Comfy`, `Cozy`, `Compact`).
+     - **Motion:** an animation speed slider with six stops (`0.75x`, `1x`,
+       `1.25x`, `1.5x`, `2x`, `2.5x`, default `1x`) that scales every Compose
+       animation in the app through the window's `MotionDurationScale`, keeping
+       the system animator duration scale (and its zero) intact; and the haptic
+       feedback switch.
 
 ### 8.6 Backup and export
 

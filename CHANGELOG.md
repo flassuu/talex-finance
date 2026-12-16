@@ -6,6 +6,10 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Appearance is grouped into Colors, Effects, Interface and Motion sections, and a new animation speed slider (0.75× to 2.5×, default 1×) scales every animation in the app.
+
 ## [0.9.1] - 2026-12-12
 
 ### Added

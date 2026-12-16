@@ -753,6 +753,13 @@
     <string name="appearance_blur_opacity">Deckkraft</string>
     <string name="appearance_haptics">Haptisches Feedback</string>
     <string name="appearance_haptics_hint">Vibration bei Gesten und Tasten</string>
+    <string name="appearance_section_colors">Farben</string>
+    <string name="appearance_section_effects">Effekte</string>
+    <string name="appearance_section_interface">Oberfläche</string>
+    <string name="appearance_section_motion">Bewegung</string>
+    <string name="appearance_animation_speed">Animationsgeschwindigkeit</string>
+    <string name="appearance_animation_speed_hint">Skaliert alle Animationen in der App</string>
+    <string name="appearance_animation_speed_value">%1$s×</string>
 
     <!-- Accessibility -->
     <string name="cd_add">Hinzufügen</string>

@@ -821,6 +821,13 @@
     <string name="appearance_font_system">Системний</string>
     <string name="appearance_haptics">Тактильний відгук</string>
     <string name="appearance_haptics_hint">Вібрація на жести та клавіші</string>
+    <string name="appearance_section_colors">Кольори</string>
+    <string name="appearance_section_effects">Ефекти</string>
+    <string name="appearance_section_interface">Інтерфейс</string>
+    <string name="appearance_section_motion">Рух</string>
+    <string name="appearance_animation_speed">Швидкість анімацій</string>
+    <string name="appearance_animation_speed_hint">Масштабує всі анімації в застосунку</string>
+    <string name="appearance_animation_speed_value">%1$s×</string>
     <string name="settings_appearance_title">Вигляд</string>
     <string name="settings_appearance_subtitle">Налаштування</string>
     <string name="settings_currency_title">Валюта та курси</string>
