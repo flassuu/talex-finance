@@ -17,10 +17,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.RestartAlt
@@ -36,9 +34,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -88,6 +86,10 @@ private sealed interface FanSlot {
         override val key = "available-${type.key}"
     }
 
+    data class Placeholder(val placeholder: Boolean = false) : FanSlot {
+        override val key = "placeholder-available"
+    }
+
     data class Reset(val placeholder: Boolean = false) : FanSlot {
         override val key = "reset"
     }
@@ -102,7 +104,12 @@ private fun buildFanSlots(active: List<QuickAddType>): List<FanSlot> = buildList
     add(FanSlot.Header("sectors"))
     active.forEach { add(FanSlot.Sector(it)) }
     add(FanSlot.Header("available"))
-    QuickAddType.entries.filter { it !in active }.forEach { add(FanSlot.Available(it)) }
+    val available = QuickAddType.entries.filter { it !in active }
+    if (available.isEmpty()) {
+        add(FanSlot.Placeholder())
+    } else {
+        available.forEach { add(FanSlot.Available(it)) }
+    }
     add(FanSlot.Limits())
     add(FanSlot.Reset())
 }
@@ -136,15 +143,18 @@ fun FanSettingsScreen(
     val active by viewModel.fanSectors.collectAsStateWithLifecycle()
     val haptics = LocalTalexHaptics.current
     val paddings = LocalTalexPaddings.current
-    val rowHeight = 48.dp + paddings.medium
+    val rowHeight = 42.dp + paddings.medium
     val headerHeight = 36.dp + paddings.medium
     val lazyListState = rememberLazyListState()
 
     val slotsState = remember { mutableStateOf(buildFanSlots(active)) }
     val dragging = remember { mutableStateOf(false) }
+    var sectorsAlert by remember { mutableStateOf(0) }
     LaunchedEffect(active) {
         if (!dragging.value) slotsState.value = buildFanSlots(active)
     }
+    val currentActive = sectorsOf(slotsState.value)
+    val available = QuickAddType.entries.filter { it !in currentActive }
 
     fun commitSlots(next: List<FanSlot>) {
         slotsState.value = next
@@ -201,26 +211,32 @@ fun FanSettingsScreen(
                         )
                     }
 
-                    is FanSlot.Header -> FanHeader(
-                        title = if (slot.title == "sectors") {
-                            stringResource(R.string.settings_fan_sectors)
-                        } else {
-                            stringResource(R.string.settings_fan_available)
-                        },
-                        height = headerHeight,
-                        paddings = paddings,
-                        modifier = Modifier.padding(
-                            top = if (slot.title == "sectors") 0.dp else 14.dp,
-                        ),
-                    )
+                    is FanSlot.Header -> {
+                        val sectorsHeader = slot.title == "sectors"
+                        FanHeader(
+                            title = if (sectorsHeader) {
+                                stringResource(R.string.settings_fan_sectors)
+                            } else {
+                                stringResource(R.string.settings_fan_available)
+                            },
+                            count = if (sectorsHeader) currentActive.size else available.size,
+                            limit = if (sectorsHeader) QuickAddType.MAX_SECTORS else null,
+                            alertKey = if (sectorsHeader) sectorsAlert else 0,
+                            height = headerHeight,
+                            paddings = paddings,
+                            modifier = Modifier.padding(
+                                top = if (sectorsHeader) 0.dp else 14.dp,
+                            ),
+                        )
+                    }
 
                     is FanSlot.Sector -> {
-                        val index = sectorsOf(slotsState.value).indexOf(slot.type)
+                        val index = currentActive.indexOf(slot.type)
                         ReorderableItem(reorderState, key = slot.key) { isDragging ->
                             FanSectorRow(
                                 type = slot.type,
                                 height = rowHeight,
-                                shape = fanRowShape(index, active.size),
+                                shape = fanRowShape(index, currentActive.size),
                                 isDragging = isDragging,
                                 paddings = paddings,
                                 onMoveUp = { moveBy(slot.type, -1) },
@@ -229,7 +245,7 @@ fun FanSettingsScreen(
                                     haptics?.perform(Feel.Fall)
                                     viewModel.toggleFan(slot.type)
                                 },
-                                removeEnabled = active.size > QuickAddType.MIN_SECTORS,
+                                removeEnabled = currentActive.size > QuickAddType.MIN_SECTORS,
                                 handleModifier = Modifier
                                     .draggableHandle(
                                         onDragStarted = {
@@ -247,15 +263,29 @@ fun FanSettingsScreen(
                         }
                     }
 
-                    is FanSlot.Available -> AvailableTypeRow(
-                        type = slot.type,
+                    is FanSlot.Available -> {
+                        val index = available.indexOf(slot.type)
+                        AvailableTypeRow(
+                            type = slot.type,
+                            height = rowHeight,
+                            shape = fanRowShape(index, available.size),
+                            paddings = paddings,
+                            enabled = currentActive.size < QuickAddType.MAX_SECTORS,
+                            onClick = {
+                                if (currentActive.size < QuickAddType.MAX_SECTORS) {
+                                    haptics?.perform(Feel.Tap)
+                                    viewModel.toggleFan(slot.type)
+                                } else {
+                                    sectorsAlert++
+                                    haptics?.perform(Feel.Reject)
+                                }
+                            },
+                        )
+                    }
+
+                    is FanSlot.Placeholder -> FanPlaceholderRow(
                         height = rowHeight,
                         paddings = paddings,
-                        enabled = active.size < QuickAddType.MAX_SECTORS,
-                        onClick = {
-                            haptics?.perform(Feel.Tap)
-                            viewModel.toggleFan(slot.type)
-                        },
                     )
 
                     is FanSlot.Limits -> Text(
@@ -302,6 +332,9 @@ private fun fanRowShape(index: Int, count: Int): Shape = when {
 @Composable
 private fun FanHeader(
     title: String,
+    count: Int,
+    limit: Int?,
+    alertKey: Int,
     height: Dp,
     paddings: TalexPaddings,
     modifier: Modifier = Modifier,
@@ -316,11 +349,41 @@ private fun FanHeader(
         ),
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = paddings.medium),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            LayoutCountBadge(count = count, limit = limit, alertKey = alertKey)
+        }
+    }
+}
+
+@Composable
+private fun FanPlaceholderRow(height: Dp, paddings: TalexPaddings) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().height(height),
+        shape = RoundedCornerShape(
+            topStart = 4.dp,
+            topEnd = 4.dp,
+            bottomStart = 24.dp,
+            bottomEnd = 24.dp,
+        ),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
         Box(
             modifier = Modifier.fillMaxSize().padding(horizontal = paddings.medium),
             contentAlignment = Alignment.CenterStart,
         ) {
-            Text(text = title, style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = stringResource(R.string.settings_fan_all_active),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -395,12 +458,12 @@ private fun FanSectorRow(
 private fun AvailableTypeRow(
     type: QuickAddType,
     height: Dp,
+    shape: Shape,
     paddings: TalexPaddings,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
     val label = stringResource(type.labelRes)
-    val addLabel = stringResource(R.string.settings_fan_add)
     val content = if (enabled) {
         MaterialTheme.colorScheme.onSurface
     } else {
@@ -408,15 +471,14 @@ private fun AvailableTypeRow(
     }
     Surface(
         onClick = onClick,
-        enabled = enabled,
         modifier = Modifier.fillMaxWidth().height(height),
-        shape = RoundedCornerShape(4.dp),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = paddings.medium),
+                .padding(start = paddings.medium, end = paddings.tiny),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -431,12 +493,6 @@ private fun AvailableTypeRow(
                 style = MaterialTheme.typography.titleMedium,
                 color = content,
                 modifier = Modifier.weight(1f),
-            )
-            Icon(
-                imageVector = Icons.Outlined.Add,
-                contentDescription = addLabel,
-                tint = content,
-                modifier = Modifier.size(20.dp),
             )
         }
     }

@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DragHandle
@@ -33,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
@@ -61,6 +61,7 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 private val SegmentGap = 2.dp
+private const val DOCK_CAPACITY = 3
 
 /**
  * A single flat list of the items rendered in the reorderable [LazyColumn], in
@@ -180,10 +181,10 @@ private fun normalize(
     val d = dock.toMutableList()
     val f = fab.toMutableList()
     val h = hidden.toMutableList()
-    while (d.size > 3) {
+    while (d.size > DOCK_CAPACITY) {
         f.add(0, d.removeAt(d.lastIndex))
     }
-    while (d.size < 3) {
+    while (d.size < DOCK_CAPACITY) {
         val candidate = f.firstOrNull { it != movingRoute }
             ?: h.firstOrNull { it != movingRoute }
             ?: break
@@ -263,6 +264,7 @@ fun NavigationSettingsScreen(
     // otherwise rebuilt from the persisted setup.
     val slotsState = remember { mutableStateOf(buildSlots(setup)) }
     val dragging = remember { mutableStateOf(false) }
+    var dockAlert by remember { mutableStateOf(0) }
 
     // Resync on initial load or external changes (reset) when not dragging.
     LaunchedEffect(setup) {
@@ -279,10 +281,18 @@ fun NavigationSettingsScreen(
         NavZone.HIDDEN to snapshot.hidden.size,
     )
 
-    fun commit(dock: List<String>, fab: List<String>, hidden: List<String>, movingRoute: String? = null) {
+    fun commit(
+        dock: List<String>,
+        fab: List<String>,
+        hidden: List<String>,
+        movingRoute: String? = null,
+    ): Boolean {
+        val overflow = dock.size > DOCK_CAPACITY
+        if (overflow) dockAlert++
         val normalized = normalize(dock, fab, hidden, movingRoute)
         viewModel.setNavigation(normalized.dock, normalized.fab, normalized.hidden)
         slotsState.value = buildSlots(normalized)
+        return overflow
     }
 
     fun moveWithin(zone: NavZone, route: String, delta: Int) {
@@ -318,7 +328,8 @@ fun NavigationSettingsScreen(
             NavZone.FAB -> fab.add(route)
             NavZone.HIDDEN -> hidden.add(route)
         }
-        commit(dock, fab, hidden, route)
+        val overflow = commit(dock, fab, hidden, route)
+        haptics?.perform(if (overflow) Feel.Reject else Feel.Confirm)
     }
 
     val reorderState = rememberReorderableLazyListState(lazyListState) { from, to ->
@@ -364,6 +375,8 @@ fun NavigationSettingsScreen(
                         ZoneHeader(
                             zone = slot.zone,
                             count = zoneCounts[slot.zone] ?: 0,
+                            limit = if (slot.zone == NavZone.DOCK) DOCK_CAPACITY else null,
+                            alertKey = if (slot.zone == NavZone.DOCK) dockAlert else 0,
                             height = headerHeight,
                             paddings = paddings,
                             modifier = Modifier.padding(
@@ -394,8 +407,13 @@ fun NavigationSettingsScreen(
                                             onDragStopped = {
                                                 dragging.value = false
                                                 val current = slotsToSetup(slotsState.value)
-                                                commit(current.dock, current.fab, current.hidden, slot.route)
-                                                haptics?.perform(Feel.Confirm)
+                                                val overflow = commit(
+                                                    current.dock,
+                                                    current.fab,
+                                                    current.hidden,
+                                                    slot.route,
+                                                )
+                                                haptics?.perform(if (overflow) Feel.Reject else Feel.Confirm)
                                             },
                                         )
                                         .clearAndSetSemantics { },
@@ -453,6 +471,8 @@ private fun rowShape(index: Int, count: Int): Shape = when {
 private fun ZoneHeader(
     zone: NavZone,
     count: Int,
+    limit: Int?,
+    alertKey: Int,
     height: Dp,
     paddings: TalexPaddings,
     modifier: Modifier = Modifier,
@@ -476,16 +496,7 @@ private fun ZoneHeader(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            ) {
-                Text(
-                    text = count.toString(),
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                )
-            }
+            LayoutCountBadge(count = count, limit = limit, alertKey = alertKey)
         }
     }
 }

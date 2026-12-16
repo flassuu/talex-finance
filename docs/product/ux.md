@@ -612,8 +612,8 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
      Reduced motion keeps tracking but skips the fling and bounce.
    - **Layout choices** live in **Settings ▸ Layouts ▸ Calculator**: digit rows
      in **Normal** order (`1 2 3` first) or **Reversed** (`7 8 9` first, the
-     default) picked from a horizontal list of schematic keypad cards drawn in
-     the app colors (not screenshots), the opening size **Smaller** (compact,
+     default) picked from a horizontal list of digit-only keypad schematic
+     cards drawn in the app colors (not screenshots), the opening size **Smaller** (compact,
      default) or **Larger** (expanded), and **Auto-open on new transaction**.
      Every entry point uses the one `CalculatorHost`/`CalculatorOverlay` with
      the same settings, in-window or above an amount dialog. The panel trims its
@@ -731,6 +731,15 @@ view:
        intact. The calculator caret blink is real-time and ignores the speed.
        The haptic feedback switch is in the same section.
 
+- **Layout editor counters and rows:** the Overview layout, Navigation and
+  Quick-add fan editors share one row geometry, rounded group shapes and drag
+  handle; Fan rows carry no plus icon, and an empty available list shows a
+  placeholder. Every zone header shows a `LayoutCountBadge`: Dock shows
+  `count/3`, FAB and Hidden show plain counts; Fan Sectors shows `count/5` and
+  Add a type shows the remaining count; Overview Active and Inactive show plain
+  counts. Trying to push past a limit returns the extra item to another zone,
+  plays `Feel.Reject`, and bounces the counter while it blinks red. Navigation
+  opens directly on the persisted order instead of flashing the default order.
 - **Settings sub-screens** follow the same pattern: the shared `SettingsSection`
   heading groups each screen into labelled sections (Layouts: Overview,
   Navigation, Quick-add fan, Calculator; Calculator: Keypad, Behaviour;

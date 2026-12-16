@@ -49,7 +49,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.data.preferences.OverviewBlock
 import io.github.flassuu.talex.data.preferences.OverviewLayout
+import io.github.flassuu.talex.core.appearance.LocalTalexPaddings
+import io.github.flassuu.talex.core.appearance.TalexPaddings
 import io.github.flassuu.talex.data.preferences.OverviewPreferences
+import io.github.flassuu.talex.feature.settings.LayoutCountBadge
 import io.github.flassuu.talex.ui.component.DockClearance
 import io.github.flassuu.talex.ui.component.TalexLargeTopBar
 import io.github.flassuu.talex.ui.haptics.Feel
@@ -199,12 +202,16 @@ fun OverviewLayoutScreen(
 ) {
     val layout by viewModel.layout.collectAsStateWithLifecycle()
     val haptics = LocalTalexHaptics.current
+    val paddings = LocalTalexPaddings.current
+    val rowHeight = 42.dp + paddings.medium
+    val headerHeight = 36.dp + paddings.medium
     val listState = rememberLazyListState()
     val slotsState = remember { mutableStateOf(buildSlots(layout)) }
     val dragging = remember { mutableStateOf(false) }
     LaunchedEffect(layout) {
         if (!dragging.value) slotsState.value = buildSlots(layout)
     }
+    val current = slotsToLayout(slotsState.value)
 
     fun commit(next: LayoutState, moving: OverviewBlock?) {
         val order = next.active + next.inactive
@@ -255,9 +262,9 @@ fun OverviewLayoutScreen(
             state = listState,
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = 8.dp,
+                start = paddings.medium,
+                end = paddings.medium,
+                top = paddings.small,
                 bottom = DockClearance,
             ),
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -268,13 +275,21 @@ fun OverviewLayoutScreen(
                         text = stringResource(R.string.overview_layout_hint),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 8.dp),
+                        modifier = Modifier.padding(bottom = paddings.small),
                     )
 
                     is BlockSlot.Header -> ZoneHeader(
                         zone = slot.zone,
-                        height = 36.dp,
-                        modifier = Modifier.padding(top = if (slot.zone == BlockZone.ACTIVE) 0.dp else 12.dp),
+                        count = if (slot.zone == BlockZone.ACTIVE) {
+                            current.active.size
+                        } else {
+                            current.inactive.size
+                        },
+                        height = headerHeight,
+                        paddings = paddings,
+                        modifier = Modifier.padding(
+                            top = if (slot.zone == BlockZone.ACTIVE) 0.dp else 14.dp,
+                        ),
                     )
 
                     is BlockSlot.Block -> {
@@ -286,6 +301,8 @@ fun OverviewLayoutScreen(
                                     zone = context.zone,
                                     index = context.index,
                                     count = context.count,
+                                    height = rowHeight,
+                                    paddings = paddings,
                                     isDragging = isDragging,
                                     onMoveUp = { moveWithin(context.zone, slot.block, -1) },
                                     onMoveDown = { moveWithin(context.zone, slot.block, 1) },
@@ -308,7 +325,7 @@ fun OverviewLayoutScreen(
                     }
 
                     is BlockSlot.Placeholder -> ReorderableItem(reorderState, key = slot.key) {
-                        EmptyZoneRow(zone = slot.zone, height = 48.dp)
+                        EmptyZoneRow(zone = slot.zone, height = rowHeight, paddings = paddings)
                     }
 
                     BlockSlot.Reset -> FilledTonalButton(
@@ -317,7 +334,7 @@ fun OverviewLayoutScreen(
                             viewModel.reset()
                             slotsState.value = buildSlots(OverviewLayout())
                         },
-                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp),
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
                         shape = RoundedCornerShape(20.dp),
                     ) {
                         Icon(
@@ -337,7 +354,9 @@ fun OverviewLayoutScreen(
 @Composable
 private fun ZoneHeader(
     zone: BlockZone,
+    count: Int,
     height: Dp,
+    paddings: TalexPaddings,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -345,9 +364,9 @@ private fun ZoneHeader(
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
-        Box(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-            contentAlignment = Alignment.CenterStart,
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = paddings.medium),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = stringResource(
@@ -355,20 +374,22 @@ private fun ZoneHeader(
                     else R.string.overview_layout_inactive,
                 ),
                 style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
             )
+            LayoutCountBadge(count = count)
         }
     }
 }
 
 @Composable
-private fun EmptyZoneRow(zone: BlockZone, height: Dp) {
+private fun EmptyZoneRow(zone: BlockZone, height: Dp, paddings: TalexPaddings) {
     Surface(
         modifier = Modifier.fillMaxWidth().height(height),
         shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 24.dp, bottomEnd = 24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Box(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = paddings.medium),
             contentAlignment = Alignment.CenterStart,
         ) {
             Text(
@@ -389,6 +410,8 @@ private fun BlockRow(
     zone: BlockZone,
     index: Int,
     count: Int,
+    height: Dp,
+    paddings: TalexPaddings,
     isDragging: Boolean,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
@@ -422,9 +445,9 @@ private fun BlockRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp)
+                .height(height)
                 .semantics { customActions = actions }
-                .padding(start = 16.dp, end = 4.dp),
+                .padding(start = paddings.medium, end = paddings.tiny),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(

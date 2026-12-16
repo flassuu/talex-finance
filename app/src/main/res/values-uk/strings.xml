@@ -710,6 +710,7 @@
     <string name="settings_fan_sectors">Сектори</string>
     <string name="settings_fan_available">Додати тип</string>
     <string name="settings_fan_limits">Тримайте від двох до п’яти секторів</string>
+    <string name="settings_fan_all_active">Усі типи активні</string>
     <string name="settings_fan_reset">Скинути веер</string>
     <string name="settings_fan_remove">Прибрати з веера</string>
     <string name="settings_fan_add">Додати до веера</string>

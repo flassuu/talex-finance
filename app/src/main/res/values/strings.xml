@@ -735,6 +735,7 @@
     <string name="settings_fan_sectors">Sectors</string>
     <string name="settings_fan_available">Add a type</string>
     <string name="settings_fan_limits">Keep between two and five sectors</string>
+    <string name="settings_fan_all_active">All types are active</string>
     <string name="settings_fan_reset">Reset the fan</string>
     <string name="settings_fan_remove">Remove from the fan</string>
     <string name="settings_fan_add">Add to the fan</string>

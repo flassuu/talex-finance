@@ -191,7 +191,13 @@ class SettingsViewModel @Inject constructor(
             changePassphrase = state.changePassphrase,
             wipe = state.wipe,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        // Seed the navigation editor with the persisted layout so opening the
+        // screen never flashes the default order before the real one arrives.
+        UiState(navigationSetup = navigationPreferences.setup.value),
+    )
 
     fun setLanguage(language: AppLanguage) {
         LanguagePreferences.set(context, language)

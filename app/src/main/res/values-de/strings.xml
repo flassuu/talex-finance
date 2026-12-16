@@ -734,6 +734,7 @@
     <string name="settings_fan_sectors">Segmente</string>
     <string name="settings_fan_available">Typ hinzufügen</string>
     <string name="settings_fan_limits">Halte zwei bis fünf Segmente</string>
+    <string name="settings_fan_all_active">Alle Typen sind aktiv</string>
     <string name="settings_fan_reset">Fächer zurücksetzen</string>
     <string name="settings_fan_remove">Aus dem Fächer entfernen</string>
     <string name="settings_fan_add">Zum Fächer hinzufügen</string>

@@ -187,7 +187,7 @@ private fun KeypadPreviewCard(
     val outline = if (selected) {
         MaterialTheme.colorScheme.primary
     } else {
-        MaterialTheme.colorScheme.outlineVariant
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
     }
     val container = if (selected) {
         MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
@@ -204,7 +204,7 @@ private fun KeypadPreviewCard(
         modifier = modifier
             .clip(shape)
             .background(container)
-            .border(if (selected) 2.dp else 1.dp, outline, shape)
+            .border(2.dp, outline, shape)
             .selectable(
                 selected = selected,
                 role = Role.RadioButton,
@@ -214,10 +214,9 @@ private fun KeypadPreviewCard(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         KeypadSchematic(keypad = keypad)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
+        Box(
+            modifier = Modifier.fillMaxWidth().height(20.dp),
+            contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = label,
@@ -231,75 +230,70 @@ private fun KeypadPreviewCard(
                 overflow = TextOverflow.Ellipsis,
             )
             if (selected) {
-                Spacer(Modifier.width(4.dp))
                 Icon(
                     imageVector = Icons.Outlined.Check,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.align(Alignment.CenterEnd).size(16.dp),
                 )
             }
         }
     }
 }
 
-/** A miniature schematic of the keypad, drawn from app shapes and colors. */
+/** A miniature digit-only keypad schematic, drawn from app shapes and colors. */
 @Composable
 private fun KeypadSchematic(keypad: CalculatorKeypad) {
     val rows = remember(keypad) {
-        val top = listOf("AC", "()", "%", "÷")
-        val bottom = listOf(",", "0", "⌫", "✓")
-        val numbers = when (keypad) {
+        val digits = when (keypad) {
             CalculatorKeypad.NORMAL -> listOf(
-                listOf("1", "2", "3", "+"),
-                listOf("4", "5", "6", "−"),
-                listOf("7", "8", "9", "×"),
+                listOf("1", "2", "3"),
+                listOf("4", "5", "6"),
+                listOf("7", "8", "9"),
             )
             CalculatorKeypad.REVERSED -> listOf(
-                listOf("7", "8", "9", "×"),
-                listOf("4", "5", "6", "−"),
-                listOf("1", "2", "3", "+"),
+                listOf("7", "8", "9"),
+                listOf("4", "5", "6"),
+                listOf("1", "2", "3"),
             )
         }
-        listOf(top) + numbers + listOf(bottom)
+        digits + listOf(listOf("", "0", ""))
     }
-    val fontSize = with(LocalDensity.current) { 8.dp.toSp() }
+    val fontSize = with(LocalDensity.current) { 12.dp.toSp() }
     Column(
         modifier = Modifier.fillMaxWidth().clearAndSetSemantics { },
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         rows.forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 row.forEach { key ->
-                    val accent = key == "AC" || key == "✓"
-                    val keyBackground = if (accent) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.secondaryContainer
-                    }
-                    val keyContent = if (accent) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSecondaryContainer
-                    }
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(18.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(keyBackground),
+                            .height(24.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = key,
-                            fontSize = fontSize,
-                            color = keyContent,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                        )
+                        if (key.isNotEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(24.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = key,
+                                    fontSize = fontSize,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
                     }
                 }
             }

@@ -31,8 +31,10 @@ surfaces are all presentation chrome and are easier to find in one place.
 - **Calculator panel:** one `CalculatorHost` renders the shared overlay at every
   entry point (in-window or above an amount dialog) with the same settings. Its
   header is 96 dp with 6 dp key-row gaps so both sizes clear the transaction
-  card; the digit layout picker is a horizontal list of keypad schematic cards.
-  The handle's release velocity chooses the snap point before drag position,
+  card; the digit layout picker is a horizontal list of digit-only keypad
+  schematic cards. The layout editors share one count badge component, with
+  limits shown as `count/limit` and a bounce/red-blink feedback when the user
+  tries to exceed one. The handle's release velocity chooses the snap point before drag position,
   seeded into the spring, and catching the handle cancels the previous
   animation. Reduced motion keeps tracking but skips the fling and bounce; the
   caret blink runs in real time independent of the animation speed.
