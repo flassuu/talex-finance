@@ -28,11 +28,14 @@ surfaces are all presentation chrome and are easier to find in one place.
   - **Auto-open on new transaction**, off by default, opens the calculator when
     a new non-split entry form becomes ready; editing an existing entry does
     not auto-open.
-- **Calculator panel:** the header is 5 dp shorter in both sizes so the panel
-  clears the transaction card; the handle's release velocity chooses the snap
-  point before drag position, seeded into the spring, and catching the handle
-  cancels the previous animation. Reduced motion keeps tracking but skips the
-  fling and bounce.
+- **Calculator panel:** one `CalculatorHost` renders the shared overlay at every
+  entry point (in-window or above an amount dialog) with the same settings. Its
+  header is 96 dp with 6 dp key-row gaps so both sizes clear the transaction
+  card; the digit layout picker is a horizontal list of keypad schematic cards.
+  The handle's release velocity chooses the snap point before drag position,
+  seeded into the spring, and catching the handle cancels the previous
+  animation. Reduced motion keeps tracking but skips the fling and bounce; the
+  caret blink runs in real time independent of the animation speed.
 
 ## Alternatives considered
 

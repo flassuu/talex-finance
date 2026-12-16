@@ -526,43 +526,62 @@ private fun MainShell(
             // up with the per-screen snackbars above the dock.
             TalexSnackbarHost(snackbarHostState)
         }
-        if (calculator.request != null) {
-            if (dialogCount > 0) {
-                // The amount dialogs stay open. A dialog window sits above the
-                // activity, so the calculator uses its own transparent window
-                // above it, with no dim and a system backdrop blur on Android
-                // 12+ (Haze cannot sample across windows).
-                Dialog(
-                    onDismissRequest = { calculator.close() },
-                    properties = DialogProperties(
-                        usePlatformDefaultWidth = false,
-                        dismissOnClickOutside = false,
-                        dismissOnBackPress = false,
-                        decorFitsSystemWindows = false,
-                    ),
-                ) {
-                    val blurEnabled = LocalFrostedBlurEnabled.current
-                    CompositionLocalProvider(LocalFrostedBlurEnabled provides false) {
-                        CalculatorWindow(blurEnabled = blurEnabled)
-                        CalculatorOverlay(
-                            controller = calculator,
-                            hazeState = hazeState,
-                            settings = calculatorSettings,
-                            translucentPanel = blurEnabled,
-                        )
-                    }
-                }
-            } else {
-                // Ordinary screens: in-window overlay that samples the haze
-                // source, so it gets the same frosted blur as the dock.
+        CalculatorHost(
+            controller = calculator,
+            hazeState = hazeState,
+            settings = calculatorSettings,
+            dialogOpen = dialogCount > 0,
+        )
+        }
+    }
+}
+
+/**
+ * The one calculator surface for every entry point (entry form, dialogs and
+ * inline amount fields). It renders above the shell normally, or in its own
+ * transparent window while an amount dialog is open.
+ */
+@Composable
+private fun CalculatorHost(
+    controller: CalculatorController,
+    hazeState: HazeState,
+    settings: CalculatorSettings,
+    dialogOpen: Boolean,
+) {
+    if (controller.request == null) return
+    if (dialogOpen) {
+        // The amount dialogs stay open. A dialog window sits above the
+        // activity, so the calculator uses its own transparent window above it,
+        // with no dim and a system backdrop blur on Android 12+ (Haze cannot
+        // sample across windows).
+        Dialog(
+            onDismissRequest = { controller.close() },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                dismissOnClickOutside = false,
+                dismissOnBackPress = false,
+                decorFitsSystemWindows = false,
+            ),
+        ) {
+            val blurEnabled = LocalFrostedBlurEnabled.current
+            CompositionLocalProvider(LocalFrostedBlurEnabled provides false) {
+                CalculatorWindow(blurEnabled = blurEnabled)
                 CalculatorOverlay(
-                    controller = calculator,
+                    controller = controller,
                     hazeState = hazeState,
-                    settings = calculatorSettings,
+                    settings = settings,
+                    translucentPanel = blurEnabled,
                 )
             }
         }
-        }
+    } else {
+        // Ordinary screens: in-window overlay that samples the haze source, so
+        // it gets the same frosted blur as the dock.
+        CalculatorOverlay(
+            controller = controller,
+            hazeState = hazeState,
+            settings = settings,
+        )
     }
 }
 

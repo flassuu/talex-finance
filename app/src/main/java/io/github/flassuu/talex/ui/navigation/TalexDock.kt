@@ -101,6 +101,7 @@ import io.github.flassuu.talex.ui.component.NavDestination
 import io.github.flassuu.talex.ui.haptics.Feel
 import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
 import io.github.flassuu.talex.ui.motion.TalexMotion
+import io.github.flassuu.talex.ui.motion.motionScaledDelay
 import io.github.flassuu.talex.ui.motion.rememberReducedMotion
 import io.github.flassuu.talex.ui.theme.LocalFrostedTintAlpha
 import io.github.flassuu.talex.ui.theme.frostedGlass
@@ -538,7 +539,7 @@ fun TalexFloatingDock(
                                     shown = true
                                 } else {
                                     // Same fixed speed and stagger as the fan tiles.
-                                    delay(((overflow.lastIndex - overflowIndex) * 22).toLong())
+                                    motionScaledDelay(((overflow.lastIndex - overflowIndex) * 22).toLong())
                                     shown = true
                                 }
                             }

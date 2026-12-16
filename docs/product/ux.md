@@ -612,11 +612,14 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
      Reduced motion keeps tracking but skips the fling and bounce.
    - **Layout choices** live in **Settings ▸ Layouts ▸ Calculator**: digit rows
      in **Normal** order (`1 2 3` first) or **Reversed** (`7 8 9` first, the
-     default), the opening size **Smaller** (compact, default) or **Larger**
-     (expanded), and **Auto-open on new transaction**; the panel header is
-     `5 dp` shorter in both sizes so it clears the transaction card. The
-     choices persist in plaintext `talex.calculator` preferences and travel in
-     the settings export (ADR-0057).
+     default) picked from a horizontal list of schematic keypad cards drawn in
+     the app colors (not screenshots), the opening size **Smaller** (compact,
+     default) or **Larger** (expanded), and **Auto-open on new transaction**.
+     Every entry point uses the one `CalculatorHost`/`CalculatorOverlay` with
+     the same settings, in-window or above an amount dialog. The panel trims its
+     header to `96 dp` and uses `6 dp` row gaps, so both sizes clear the
+     transaction card; the choices persist in plaintext `talex.calculator`
+     preferences and travel in the settings export (ADR-0057).
    - **Keys:** the app font, a bolder weight, a backspace icon, `Feel.Tap` on
      every key, `Feel.Tick` on a caret tap, `Feel.Confirm` on `✓`, and
      `Feel.Reject` with a shake on an invalid expression.
@@ -722,9 +725,11 @@ view:
        (`Comfy`, `Cozy`, `Compact`).
      - **Motion:** an animation speed slider with six stops (`0.75x`, `1x`,
        `1.25x`, `1.5x`, `2x`, `2.5x`, default `1x`) that scales every Compose
-       animation in the app through the window's `MotionDurationScale`, keeping
-       the system animator duration scale (and its zero) intact; and the haptic
-       feedback switch.
+       animation in the app through the window's `MotionDurationScale`, including
+       the staggered appearance delays of the quick-add fan tiles and FAB speed-dial
+       items, while keeping the system animator duration scale (and its zero)
+       intact. The calculator caret blink is real-time and ignores the speed.
+       The haptic feedback switch is in the same section.
 
 - **Settings sub-screens** follow the same pattern: the shared `SettingsSection`
   heading groups each screen into labelled sections (Layouts: Overview,

@@ -31,7 +31,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.flassuu.talex.core.appearance.AppMotionSpeed
+import kotlin.coroutines.coroutineContext
+import kotlin.math.roundToLong
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 
 /**
  * Spring tokens from `product/ux.md` 5.1. Spatial springs carry geometry;
@@ -151,4 +154,20 @@ class TalexMotionDurationScale(context: Context) : MotionDurationScale {
             if (system <= 0f) return 0f
             return system / AppMotionSpeed.value.coerceAtLeast(0.01f)
         }
+}
+
+/** A coroutine duration scale that ignores the appearance animation speed. */
+object RealTimeMotionDurationScale : MotionDurationScale {
+    override val scaleFactor: Float = 1f
+}
+
+/**
+ * Delays [millis] of animation time through the composition's current
+ * [MotionDurationScale], so staggered appearances follow the same speed as
+ * their tweens and springs.
+ */
+suspend fun motionScaledDelay(millis: Long) {
+    val scale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+    val scaled = (millis * scale).roundToLong().coerceAtLeast(0L)
+    if (scaled > 0L) delay(scaled)
 }

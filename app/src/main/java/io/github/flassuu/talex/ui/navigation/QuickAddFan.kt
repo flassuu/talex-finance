@@ -70,12 +70,12 @@ import androidx.compose.ui.unit.sp
 import dev.chrisbanes.haze.HazeState
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.core.navigation.QuickAddType
+import io.github.flassuu.talex.ui.motion.motionScaledDelay
 import io.github.flassuu.talex.ui.theme.frostedGlass
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.sin
 
@@ -163,7 +163,7 @@ internal fun QuickAddFan(
         if (open) {
             repeat(count) { index ->
                 launch {
-                    delay((index * 22).toLong())
+                    motionScaledDelay(index * 22L)
                     reveals[index].animateTo(
                         targetValue = 1f,
                         animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),

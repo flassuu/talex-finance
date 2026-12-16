@@ -4,11 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -88,6 +84,7 @@ import io.github.flassuu.talex.domain.money.AmountCalculator
 import io.github.flassuu.talex.domain.money.Calculation
 import io.github.flassuu.talex.ui.haptics.Feel
 import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
+import io.github.flassuu.talex.ui.motion.RealTimeMotionDurationScale
 import io.github.flassuu.talex.ui.motion.TalexMotion
 import io.github.flassuu.talex.ui.motion.rememberReducedMotion
 import io.github.flassuu.talex.ui.motion.tactilePressable
@@ -95,6 +92,7 @@ import io.github.flassuu.talex.ui.theme.frostedGlass
 import java.math.BigDecimal
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** A plain number: optionally signed, with a decimal separator. */
 private val PLAIN_NUMBER = Regex("-?\\d+([.,]\\d*)?")
@@ -193,8 +191,10 @@ private val PANEL_HORIZONTAL = 16.dp
 private val PANEL_CORNER = 28.dp
 private val COMPACT_KEY = 52.dp
 private val KEY_GAP = 8.dp
-// 5 dp shorter than the first sheet so both sizes clear the form card.
-private val HEADER_HEIGHT = 99.dp
+private val KEY_ROW_GAP = 6.dp
+// 8 dp shorter than the first sheet (plus tighter key rows) so both sizes sit
+// cleanly below the transaction card.
+private val HEADER_HEIGHT = 96.dp
 private val HANDLE_AREA = 44.dp
 private val MAX_EXPANDED_KEY = 88.dp
 private val PANEL_BOTTOM = 12.dp
@@ -677,16 +677,22 @@ private fun ExpressionField(
     onTap: (Int) -> Unit,
 ) {
     var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
-    val transition = rememberInfiniteTransition(label = "cursor")
-    val cursorAlpha by transition.animateFloat(
-        initialValue = 1f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 500, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "cursorAlpha",
-    )
+    // The caret blinks at real time regardless of the app's animation speed.
+    val cursorAlpha = remember { Animatable(1f) }
+    LaunchedEffect(Unit) {
+        withContext(RealTimeMotionDurationScale) {
+            while (true) {
+                cursorAlpha.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(durationMillis = 500, easing = LinearEasing),
+                )
+                cursorAlpha.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 500, easing = LinearEasing),
+                )
+            }
+        }
+    }
     val cursorColor = MaterialTheme.colorScheme.onSurface
 
     Box(
@@ -715,7 +721,7 @@ private fun ExpressionField(
                     start = Offset(textLeft + rect.left, textTop + rect.top),
                     end = Offset(textLeft + rect.left, textTop + rect.bottom),
                     strokeWidth = 2.dp.toPx(),
-                    alpha = cursorAlpha,
+                    alpha = cursorAlpha.value,
                 )
             },
         contentAlignment = Alignment.CenterEnd,
@@ -739,7 +745,7 @@ private fun ExpressionField(
 @Composable
 private fun CalcRow(gap: Dp, content: @Composable RowScope.() -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = gap / 2),
+        modifier = Modifier.fillMaxWidth().padding(vertical = KEY_ROW_GAP / 2),
         horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
         content = content,
     )

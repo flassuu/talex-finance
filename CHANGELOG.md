@@ -10,7 +10,7 @@ All notable changes to Talex are documented here. The format follows
 
 - Appearance, Security, Insights, Backup and restore, Currency, Language and About now share one settings style: the same section headings, grouped cards and `titleMedium` card titles; Dynamic color sits below the color scheme, and the animation speed card matches the other cards.
 - Overview no longer shows the edit-layout action; its editor is reached from Settings > Layouts, and the empty state points there.
-- The calculator panel is 5 dp shorter in both sizes so it clears the transaction card.
+- The calculator panel is trimmed further in both sizes (96 dp header and 6 dp key-row gaps) so it sits cleanly below the transaction card; its digit layout is chosen from a horizontal list of schematic keypad preview cards.
 
 ### Added
 
@@ -20,6 +20,7 @@ All notable changes to Talex are documented here. The format follows
 ### Fixed
 
 - Calculator handle flings use the release velocity to choose the snap point: a flick down collapses an expanded panel to compact, a flick up expands it, and catching the handle mid-spring stops the old animation.
+- The animation speed slider now also scales the staggered tile and FAB-menu appearance delays, while the calculator caret blinks in real time and ignores the speed.
 
 ## [0.9.1] - 2026-12-12
 
