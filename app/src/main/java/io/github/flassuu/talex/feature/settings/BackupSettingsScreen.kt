@@ -147,11 +147,13 @@ fun BackupSettingsScreen(
                 .padding(bottom = DockClearance),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            SettingsSection(stringResource(R.string.settings_backup_card_title))
+
             TalexSettingCard {
-                SectionHeading(
-                    icon = Icons.Outlined.Lock,
-                    title = stringResource(R.string.settings_backup_card_title),
-                    hint = stringResource(R.string.settings_backup_card_hint),
+                Text(
+                    text = stringResource(R.string.settings_backup_card_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Button(
                     onClick = { exportBackup.launch(BACKUP_FILE_NAME) },
@@ -187,11 +189,13 @@ fun BackupSettingsScreen(
                 }
             }
 
+            SettingsSection(stringResource(R.string.settings_csv_title))
+
             TalexSettingCard {
-                SectionHeading(
-                    icon = Icons.Outlined.Description,
-                    title = stringResource(R.string.settings_csv_title),
-                    hint = stringResource(R.string.settings_csv_hint),
+                Text(
+                    text = stringResource(R.string.settings_csv_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
                     text = stringResource(R.string.settings_csv_datasets),
@@ -294,38 +298,6 @@ private val CsvItems: List<CsvItem> = listOf(
     CsvItem.Dataset(CsvDataset.LABELS),
     CsvItem.AppSettings,
 )
-
-@Composable
-private fun SectionHeading(
-    icon: ImageVector,
-    title: String,
-    hint: String,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.primaryContainer,
-            modifier = Modifier.size(40.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-        Column(modifier = Modifier.padding(start = 12.dp)) {
-            Text(text = title, style = MaterialTheme.typography.titleMedium)
-            Text(
-                text = hint,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
 
 @Composable
 private fun CsvItemRow(
@@ -438,6 +410,8 @@ private fun DangerZone(
     onConfirm: (SettingsViewModel.WipeStep) -> Unit,
     onWipe: () -> Unit,
 ) {
+    SettingsSection(stringResource(R.string.settings_wipe_title))
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -466,18 +440,12 @@ private fun DangerZone(
                     )
                 }
             }
-            Column(modifier = Modifier.padding(start = 12.dp)) {
-                Text(
-                    text = stringResource(R.string.settings_wipe_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.error,
-                )
-                Text(
-                    text = stringResource(R.string.settings_wipe_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Text(
+                text = stringResource(R.string.settings_wipe_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 12.dp),
+            )
         }
         SlideToConfirm(
             label = stringResource(R.string.settings_wipe_step_understood),

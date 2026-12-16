@@ -99,6 +99,8 @@ fun AboutScreen(onBack: () -> Unit) {
                 .padding(bottom = DockClearance),
             verticalArrangement = Arrangement.spacedBy(paddings.small),
         ) {
+            SettingsSection(stringResource(R.string.settings_section_app))
+
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
@@ -151,6 +153,8 @@ fun AboutScreen(onBack: () -> Unit) {
                 }
             }
 
+            SettingsSection(stringResource(R.string.settings_section_developer))
+
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
@@ -192,6 +196,8 @@ fun AboutScreen(onBack: () -> Unit) {
                     }
                 }
             }
+
+            SettingsSection(stringResource(R.string.settings_section_support))
 
             TalexSegmentedGroup {
                 SegmentedListItem(

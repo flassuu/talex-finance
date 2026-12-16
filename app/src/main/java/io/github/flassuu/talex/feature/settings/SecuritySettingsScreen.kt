@@ -80,6 +80,8 @@ fun SecuritySettingsScreen(
                 .padding(bottom = DockClearance),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            SettingsSection(stringResource(R.string.settings_section_access))
+
             if (!state.isDemo) {
                 TalexSegmentedGroup {
                     SegmentedListItem(
@@ -124,6 +126,8 @@ fun SecuritySettingsScreen(
                     )
                 }
             }
+
+            SettingsSection(stringResource(R.string.settings_privacy_title))
 
             TalexSegmentedGroup {
                 SegmentedSwitchItem(

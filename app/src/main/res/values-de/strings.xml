@@ -662,6 +662,14 @@
     <!-- Phase 7 settings hub and appearance -->
     <string name="settings_group_experience">Erlebnis &amp; Finanzen</string>
     <string name="settings_group_protection">Schutz &amp; Einblicke</string>
+    <string name="settings_section_access">Zugriff</string>
+    <string name="settings_section_feed">Feed</string>
+    <string name="settings_section_thresholds">Schwellenwerte</string>
+    <string name="settings_section_currency">Währung</string>
+    <string name="settings_section_language">Sprache der Oberfläche</string>
+    <string name="settings_section_app">App</string>
+    <string name="settings_section_developer">Entwickler</string>
+    <string name="settings_section_support">Unterstützung</string>
     <string name="settings_group_system">System</string>
     <string name="settings_appearance_title">Darstellung</string>
     <string name="settings_appearance_hint">Design, Farbe und Bewegung</string>

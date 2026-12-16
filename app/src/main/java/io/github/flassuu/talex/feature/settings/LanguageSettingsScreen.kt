@@ -1,6 +1,7 @@
 package io.github.flassuu.talex.feature.settings
 
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,7 +62,10 @@ fun LanguageSettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = paddings.medium)
                 .padding(bottom = DockClearance),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            SettingsSection(stringResource(R.string.settings_section_language))
+
             TalexSegmentedGroup {
                 SegmentedListItem(
                     title = stringResource(state.language.labelRes()),

@@ -50,6 +50,8 @@ fun InsightsSettingsScreen(
                 .padding(bottom = DockClearance),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            SettingsSection(stringResource(R.string.settings_section_feed))
+
             Text(
                 text = stringResource(R.string.settings_insights_hint),
                 style = MaterialTheme.typography.bodyMedium,
@@ -90,6 +92,8 @@ fun InsightsSettingsScreen(
                     count = 4,
                 )
             }
+
+            SettingsSection(stringResource(R.string.settings_section_thresholds))
 
             TalexSettingCard {
                 InsightNumberRow(

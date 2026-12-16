@@ -6,6 +6,10 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Appearance, Security, Insights, Backup and restore, Currency, Language and About now share one settings style: the same section headings, grouped cards and `titleMedium` card titles; Dynamic color sits below the color scheme, and the animation speed card matches the other cards.
+
 ### Added
 
 - Appearance is grouped into Colors, Effects, Interface and Motion sections, and a new animation speed slider (0.75× to 2.5×, default 1×) scales every animation in the app.

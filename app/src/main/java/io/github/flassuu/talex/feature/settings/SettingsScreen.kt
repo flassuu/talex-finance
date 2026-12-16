@@ -634,7 +634,7 @@ internal fun ImportReportDialog(report: ImportReport, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun SettingsSection(title: String) {
+internal fun SettingsSection(title: String) {
     Text(
         text = title,
         style = MaterialTheme.typography.titleLarge,

@@ -1,5 +1,6 @@
 package io.github.flassuu.talex.feature.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,7 +50,10 @@ fun CurrencySettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = DockClearance),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            SettingsSection(stringResource(R.string.settings_section_currency))
+
             TalexSegmentedGroup {
                 SegmentedListItem(
                     title = stringResource(R.string.settings_base_currency),

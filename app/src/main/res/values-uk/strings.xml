@@ -833,6 +833,14 @@
     <string name="settings_currency_title">Валюта та курси</string>
     <string name="settings_group_experience">Досвід і фінанси</string>
     <string name="settings_group_protection">Захист та інсайти</string>
+    <string name="settings_section_access">Доступ</string>
+    <string name="settings_section_feed">Стрічка</string>
+    <string name="settings_section_thresholds">Пороги</string>
+    <string name="settings_section_currency">Валюта</string>
+    <string name="settings_section_language">Мова інтерфейсу</string>
+    <string name="settings_section_app">Застосунок</string>
+    <string name="settings_section_developer">Розробник</string>
+    <string name="settings_section_support">Підтримка</string>
     <string name="settings_group_system">Система</string>
     <string name="settings_navigation_pick">Виберіть пункт</string>
     <string name="settings_allow_screenshots">Дозволити знімки екрана</string>

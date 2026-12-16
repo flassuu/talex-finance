@@ -94,7 +94,7 @@ fun AppearanceSettingsScreen(
                 .padding(bottom = DockClearance),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            AppearanceSection(stringResource(R.string.appearance_section_colors))
+            SettingsSection(stringResource(R.string.appearance_section_colors))
 
             TalexSettingCard {
                 Text(
@@ -106,24 +106,6 @@ fun AppearanceSettingsScreen(
                     selected = state.themeMode,
                     label = { themeModeLabel(it) },
                     onSelect = viewModel::setThemeMode,
-                )
-            }
-
-            TalexSegmentedGroup {
-                SegmentedSwitchItem(
-                    title = stringResource(R.string.appearance_dynamic_color),
-                    subtitle = stringResource(R.string.appearance_dynamic_color_hint),
-                    checked = state.dynamicColor,
-                    onCheckedChange = { enabled ->
-                        if (enabled) {
-                            viewModel.setSeedColor(SeedColor.entries.first())
-                            viewModel.setDynamicColor(true)
-                        } else {
-                            viewModel.setDynamicColor(false)
-                        }
-                    },
-                    index = 0,
-                    count = 1,
                 )
             }
 
@@ -154,6 +136,24 @@ fun AppearanceSettingsScreen(
 
             TalexSegmentedGroup {
                 SegmentedSwitchItem(
+                    title = stringResource(R.string.appearance_dynamic_color),
+                    subtitle = stringResource(R.string.appearance_dynamic_color_hint),
+                    checked = state.dynamicColor,
+                    onCheckedChange = { enabled ->
+                        if (enabled) {
+                            viewModel.setSeedColor(SeedColor.entries.first())
+                            viewModel.setDynamicColor(true)
+                        } else {
+                            viewModel.setDynamicColor(false)
+                        }
+                    },
+                    index = 0,
+                    count = 1,
+                )
+            }
+
+            TalexSegmentedGroup {
+                SegmentedSwitchItem(
                     title = stringResource(R.string.appearance_amoled),
                     subtitle = stringResource(R.string.appearance_amoled_hint),
                     checked = state.amoled,
@@ -163,7 +163,7 @@ fun AppearanceSettingsScreen(
                 )
             }
 
-            AppearanceSection(stringResource(R.string.appearance_section_effects))
+            SettingsSection(stringResource(R.string.appearance_section_effects))
 
             BlurSettings(
                 enabled = state.frostedBlur,
@@ -174,7 +174,7 @@ fun AppearanceSettingsScreen(
                 onOpacityChange = viewModel::setBlurOpacity,
             )
 
-            AppearanceSection(stringResource(R.string.appearance_section_interface))
+            SettingsSection(stringResource(R.string.appearance_section_interface))
 
             TalexSettingCard {
                 Text(
@@ -207,7 +207,7 @@ fun AppearanceSettingsScreen(
                 )
             }
 
-            AppearanceSection(stringResource(R.string.appearance_section_motion))
+            SettingsSection(stringResource(R.string.appearance_section_motion))
 
             TalexSettingCard {
                 AnimationSpeedRow(
@@ -230,16 +230,6 @@ fun AppearanceSettingsScreen(
     }
 }
 
-@Composable
-private fun AppearanceSection(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 4.dp, top = 6.dp),
-    )
-}
-
 private val AnimationSpeeds = listOf(0.75f, 1f, 1.25f, 1.5f, 2f, 2.5f)
 
 /**
@@ -259,7 +249,7 @@ private fun AnimationSpeedRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.appearance_animation_speed),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
                     text = stringResource(R.string.appearance_animation_speed_hint),

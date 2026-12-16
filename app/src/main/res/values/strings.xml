@@ -663,6 +663,14 @@
     <!-- Phase 7 settings hub and appearance -->
     <string name="settings_group_experience">Experience &amp; Finance</string>
     <string name="settings_group_protection">Protection &amp; Insights</string>
+    <string name="settings_section_access">Access</string>
+    <string name="settings_section_feed">Feed</string>
+    <string name="settings_section_thresholds">Thresholds</string>
+    <string name="settings_section_currency">Currency</string>
+    <string name="settings_section_language">Interface language</string>
+    <string name="settings_section_app">App</string>
+    <string name="settings_section_developer">Developer</string>
+    <string name="settings_section_support">Support</string>
     <string name="settings_group_system">System</string>
     <string name="settings_appearance_title">Appearance</string>
     <string name="settings_appearance_hint">Theme, color and motion</string>

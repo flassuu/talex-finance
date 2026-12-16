@@ -696,11 +696,12 @@ view:
    - `LargeFlexibleTopAppBar` with title `Appearance`, subtitle `Settings`, and a
      tonal circular back button (`FilledTonalIconButton`).
    - Grouped into four labelled sections, in order: **Colors**, **Effects**,
-     **Interface**, **Motion**.
+     **Interface**, **Motion**, using the shared `SettingsSection` heading
+     (`titleLarge`, `onSurface`) that every settings sub-screen uses.
      - **Colors:** theme mode (3-segment connected pill picker `System`, `Light`,
-       `Dark`), dynamic color switch, the color scheme seed swatches (with a
-       `Dynamic` pill first when supported, followed by the 10 curated tonal
-       seeds), and the black theme (AMOLED) switch.
+       `Dark`), the color scheme seed swatches (with a `Dynamic` pill first when
+       supported, followed by the 10 curated tonal seeds), the dynamic color
+       switch, and the black theme (AMOLED) switch.
      - **Effects:** frosted blur switch with its automatic strength and opacity
        sliders.
      - **Interface:** font family (4-option connected pill/chip selector
@@ -711,6 +712,13 @@ view:
        animation in the app through the window's `MotionDurationScale`, keeping
        the system animator duration scale (and its zero) intact; and the haptic
        feedback switch.
+
+- **Settings sub-screens** follow the same pattern: the shared `SettingsSection`
+  heading groups each screen into labelled sections (Security: Access, Privacy;
+  Insights: Feed, Thresholds; Backup: Encrypted backup, CSV export and import,
+  Danger zone; Currency: Currency; Language: Interface language; About: App,
+  Developer, Support), and every card title is `titleMedium` with a `bodySmall`
+  hint, matching the Appearance screen.
 
 ### 8.6 Backup and export
 
