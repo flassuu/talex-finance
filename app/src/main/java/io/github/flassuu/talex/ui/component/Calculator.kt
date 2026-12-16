@@ -81,6 +81,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import dev.chrisbanes.haze.HazeState
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.data.preferences.CalculatorKeypad
+import io.github.flassuu.talex.data.preferences.CalculatorSettings
+import io.github.flassuu.talex.data.preferences.CalculatorSize
 import io.github.flassuu.talex.domain.money.AmountCalculator
 import io.github.flassuu.talex.domain.money.Calculation
 import io.github.flassuu.talex.ui.haptics.Feel
@@ -90,6 +93,7 @@ import io.github.flassuu.talex.ui.motion.rememberReducedMotion
 import io.github.flassuu.talex.ui.motion.tactilePressable
 import io.github.flassuu.talex.ui.theme.frostedGlass
 import java.math.BigDecimal
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** A plain number: optionally signed, with a decimal separator. */
@@ -189,7 +193,8 @@ private val PANEL_HORIZONTAL = 16.dp
 private val PANEL_CORNER = 28.dp
 private val COMPACT_KEY = 52.dp
 private val KEY_GAP = 8.dp
-private val HEADER_HEIGHT = 104.dp
+// 5 dp shorter than the first sheet so both sizes clear the form card.
+private val HEADER_HEIGHT = 99.dp
 private val HANDLE_AREA = 44.dp
 private val MAX_EXPANDED_KEY = 88.dp
 private val PANEL_BOTTOM = 12.dp
@@ -206,6 +211,7 @@ fun CalculatorOverlay(
     controller: CalculatorController,
     hazeState: HazeState,
     modifier: Modifier = Modifier,
+    settings: CalculatorSettings = CalculatorSettings(),
     translucentPanel: Boolean = false,
 ) {
     val request = controller.request ?: return
@@ -280,11 +286,16 @@ fun CalculatorOverlay(
         val expandedKeyPx = with(density) { buttonWidth.toPx() }
         val dockPx = with(density) { DOCK_HEIGHT.toPx() }
 
-        val keySize = remember { Animatable(compactKeyPx) }
+        val keySize = remember(request) {
+            Animatable(
+                if (settings.defaultSize == CalculatorSize.EXPANDED) expandedKeyPx else compactKeyPx,
+            )
+        }
         val reveal = remember { Animatable(0f) }
         var dragging by remember { mutableStateOf(false) }
         var rawKey by remember { mutableFloatStateOf(compactKeyPx) }
         var handleCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+        val keyJob = remember { arrayOfNulls<Job>(1) }
 
         val keyPx = if (dragging) {
             rawKey.coerceIn(compactKeyPx, expandedKeyPx)
@@ -307,20 +318,6 @@ fun CalculatorOverlay(
         } else {
             reveal.value
         }).coerceIn(0f, 1f)
-
-        fun animateKeyTo(target: Float, velocity: Float) {
-            scope.launch {
-                keySize.animateTo(
-                    targetValue = target,
-                    animationSpec = if (reduced) {
-                        tween(durationMillis = 120)
-                    } else {
-                        spring(dampingRatio = 0.9f, stiffness = 300f)
-                    },
-                    initialVelocity = velocity,
-                )
-            }
-        }
 
         fun runClosingAnimation(velocity: Float = 0f) {
             scope.launch {
@@ -427,7 +424,7 @@ fun CalculatorOverlay(
                         .fillMaxWidth()
                         .height(HANDLE_AREA)
                         .onGloballyPositioned { handleCoordinates = it }
-                        .pointerInput(Unit) {
+                        .pointerInput(expandedKeyPx) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
                                 val tracker = VelocityTracker()
@@ -439,6 +436,10 @@ fun CalculatorOverlay(
                                         position.y
                                     }
                                 }
+                                // Catching the handle mid-spring stops the old
+                                // animation so the drag starts where it is.
+                                keyJob[0]?.cancel()
+                                keyJob[0] = null
                                 val startRootY = rootY(down.position)
                                 val startKey = keySize.value
                                 dragging = true
@@ -477,13 +478,22 @@ fun CalculatorOverlay(
                                         val dismiss = pull > dismissThreshold ||
                                             (velocityY > fling &&
                                                 from <= compactKeyPx * 1.05f)
-                                        val expand = velocityY < -fling ||
-                                            from > (compactKeyPx + expandedKeyPx) / 2f
+                                        // Velocity decides the snap point first, so a
+                                        // flick down collapses the panel from expanded;
+                                        // position is the fallback when the finger
+                                        // rested. Reduced motion keeps tracking but
+                                        // skips the fling and bounce.
+                                        val expand = when {
+                                            reduced -> from > (compactKeyPx + expandedKeyPx) / 2f
+                                            velocityY < -fling -> true
+                                            velocityY > fling -> false
+                                            else -> from > (compactKeyPx + expandedKeyPx) / 2f
+                                        }
                                         val visual = from.coerceIn(
                                             compactKeyPx,
                                             expandedKeyPx,
                                         )
-                                        scope.launch {
+                                        keyJob[0] = scope.launch {
                                             keySize.snapTo(visual)
                                             reveal.snapTo(currentReveal)
                                             dragging = false
@@ -506,11 +516,19 @@ fun CalculatorOverlay(
                                                     } else {
                                                         compactKeyPx
                                                     },
-                                                    animationSpec = spring(
-                                                        dampingRatio = 0.9f,
-                                                        stiffness = 300f,
-                                                    ),
-                                                    initialVelocity = -velocityY / 5f,
+                                                    animationSpec = if (reduced) {
+                                                        tween(durationMillis = 120)
+                                                    } else {
+                                                        spring(
+                                                            dampingRatio = 0.9f,
+                                                            stiffness = 300f,
+                                                        )
+                                                    },
+                                                    initialVelocity = if (reduced) {
+                                                        0f
+                                                    } else {
+                                                        -velocityY / 5f
+                                                    },
                                                 )
                                             }
                                         }
@@ -594,23 +612,44 @@ fun CalculatorOverlay(
                         CalcKey("%", buttonWidth, keyHeight) { insert("%") }
                         CalcKey("÷", buttonWidth, keyHeight) { insert("/") }
                     }
-                    CalcRow(KEY_GAP) {
-                        CalcKey("7", buttonWidth, keyHeight) { insert("7") }
-                        CalcKey("8", buttonWidth, keyHeight) { insert("8") }
-                        CalcKey("9", buttonWidth, keyHeight) { insert("9") }
-                        CalcKey("×", buttonWidth, keyHeight) { insert("*") }
-                    }
-                    CalcRow(KEY_GAP) {
-                        CalcKey("4", buttonWidth, keyHeight) { insert("4") }
-                        CalcKey("5", buttonWidth, keyHeight) { insert("5") }
-                        CalcKey("6", buttonWidth, keyHeight) { insert("6") }
-                        CalcKey("−", buttonWidth, keyHeight) { insert("-") }
-                    }
-                    CalcRow(KEY_GAP) {
-                        CalcKey("1", buttonWidth, keyHeight) { insert("1") }
-                        CalcKey("2", buttonWidth, keyHeight) { insert("2") }
-                        CalcKey("3", buttonWidth, keyHeight) { insert("3") }
-                        CalcKey("+", buttonWidth, keyHeight) { insert("+") }
+                    if (settings.keypad == CalculatorKeypad.NORMAL) {
+                        CalcRow(KEY_GAP) {
+                            CalcKey("1", buttonWidth, keyHeight) { insert("1") }
+                            CalcKey("2", buttonWidth, keyHeight) { insert("2") }
+                            CalcKey("3", buttonWidth, keyHeight) { insert("3") }
+                            CalcKey("+", buttonWidth, keyHeight) { insert("+") }
+                        }
+                        CalcRow(KEY_GAP) {
+                            CalcKey("4", buttonWidth, keyHeight) { insert("4") }
+                            CalcKey("5", buttonWidth, keyHeight) { insert("5") }
+                            CalcKey("6", buttonWidth, keyHeight) { insert("6") }
+                            CalcKey("−", buttonWidth, keyHeight) { insert("-") }
+                        }
+                        CalcRow(KEY_GAP) {
+                            CalcKey("7", buttonWidth, keyHeight) { insert("7") }
+                            CalcKey("8", buttonWidth, keyHeight) { insert("8") }
+                            CalcKey("9", buttonWidth, keyHeight) { insert("9") }
+                            CalcKey("×", buttonWidth, keyHeight) { insert("*") }
+                        }
+                    } else {
+                        CalcRow(KEY_GAP) {
+                            CalcKey("7", buttonWidth, keyHeight) { insert("7") }
+                            CalcKey("8", buttonWidth, keyHeight) { insert("8") }
+                            CalcKey("9", buttonWidth, keyHeight) { insert("9") }
+                            CalcKey("×", buttonWidth, keyHeight) { insert("*") }
+                        }
+                        CalcRow(KEY_GAP) {
+                            CalcKey("4", buttonWidth, keyHeight) { insert("4") }
+                            CalcKey("5", buttonWidth, keyHeight) { insert("5") }
+                            CalcKey("6", buttonWidth, keyHeight) { insert("6") }
+                            CalcKey("−", buttonWidth, keyHeight) { insert("-") }
+                        }
+                        CalcRow(KEY_GAP) {
+                            CalcKey("1", buttonWidth, keyHeight) { insert("1") }
+                            CalcKey("2", buttonWidth, keyHeight) { insert("2") }
+                            CalcKey("3", buttonWidth, keyHeight) { insert("3") }
+                            CalcKey("+", buttonWidth, keyHeight) { insert("+") }
+                        }
                     }
                     CalcRow(KEY_GAP) {
                         CalcKey(",", buttonWidth, keyHeight) { insert(",") }

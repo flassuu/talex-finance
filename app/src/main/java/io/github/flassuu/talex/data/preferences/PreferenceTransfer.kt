@@ -11,7 +11,8 @@ import javax.inject.Singleton
 
 /**
  * Exports and imports the plaintext UI preferences (appearance, navigation,
- * quick-add fan, sorting and language) as a CSV with `scope,key,type,value`
+ * quick-add fan, calculator, sorting and language) as a CSV with
+ * `scope,key,type,value`
  * rows. Security and session preferences are deliberately excluded.
  */
 @Singleton
@@ -104,6 +105,7 @@ class PreferenceTransfer @Inject constructor(
             "talex.appearance",
             "talex.navigation",
             "talex.quick_add_fan",
+            "talex.calculator",
             "talex.sort",
             "talex.language",
         )

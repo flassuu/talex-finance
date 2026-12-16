@@ -75,6 +75,7 @@ import io.github.flassuu.talex.core.navigation.QuickAddType
 import io.github.flassuu.talex.core.undo.UndoBus
 import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.data.session.LockState
+import io.github.flassuu.talex.data.preferences.CalculatorSettings
 import io.github.flassuu.talex.data.preferences.SortPreferences
 import io.github.flassuu.talex.domain.usecase.RecurringGeneration
 import io.github.flassuu.talex.feature.accounts.AccountDetailScreen
@@ -97,11 +98,13 @@ import io.github.flassuu.talex.feature.reports.CategoryReportsScreen
 import io.github.flassuu.talex.feature.settings.AboutScreen
 import io.github.flassuu.talex.feature.settings.AppearanceSettingsScreen
 import io.github.flassuu.talex.feature.settings.BackupSettingsScreen
+import io.github.flassuu.talex.feature.settings.CalculatorSettingsScreen
 import io.github.flassuu.talex.feature.settings.ChangeBaseCurrencyScreen
 import io.github.flassuu.talex.feature.settings.CurrencySettingsScreen
 import io.github.flassuu.talex.feature.settings.FanSettingsScreen
 import io.github.flassuu.talex.feature.settings.InsightsSettingsScreen
 import io.github.flassuu.talex.feature.settings.LanguageSettingsScreen
+import io.github.flassuu.talex.feature.settings.LayoutsSettingsScreen
 import io.github.flassuu.talex.feature.settings.NavigationSettingsScreen
 import io.github.flassuu.talex.feature.settings.PrivacyViewModel
 import io.github.flassuu.talex.feature.settings.SecuritySettingsScreen
@@ -135,6 +138,7 @@ fun TalexApp(viewModel: AppViewModel = hiltViewModel()) {
     val summary by viewModel.recurringSummary.collectAsStateWithLifecycle()
     val setup by viewModel.navigationSetup.collectAsStateWithLifecycle()
     val fanSectors by viewModel.fanSectors.collectAsStateWithLifecycle()
+    val calculatorSettings by viewModel.calculatorSettings.collectAsStateWithLifecycle()
     val haptics = LocalTalexHaptics.current
     var wasLocked by remember { mutableStateOf(false) }
 
@@ -158,6 +162,7 @@ fun TalexApp(viewModel: AppViewModel = hiltViewModel()) {
                     fab = setup.fab,
                     fanSectors = fanSectors,
                     sortPreferences = viewModel.sortPreferences,
+                    calculatorSettings = calculatorSettings,
                     undoBus = viewModel.undoBus,
                 )
                 summary?.let {
@@ -217,6 +222,7 @@ private fun MainShell(
     fab: List<String>,
     fanSectors: List<QuickAddType>,
     sortPreferences: SortPreferences,
+    calculatorSettings: CalculatorSettings,
     undoBus: UndoBus,
 ) {
     val navController = rememberNavController()
@@ -321,7 +327,6 @@ private fun MainShell(
                 composable(Routes.OVERVIEW) {
                     OverviewScreen(
                         onOpenSearch = { navController.navigate(Routes.TRANSACTIONS_SEARCH) },
-                        onEditLayout = { navController.navigate(Routes.OVERVIEW_LAYOUT) },
                     )
                 }
                 composable(Routes.OVERVIEW_LAYOUT) {
@@ -418,8 +423,7 @@ private fun MainShell(
                 composable(Routes.SETTINGS) {
                     SettingsScreen(
                         onOpenAppearance = { navController.navigate(Routes.APPEARANCE) },
-                        onOpenNavigation = { navController.navigate(Routes.NAVIGATION) },
-                        onOpenFan = { navController.navigate(Routes.FAN) },
+                        onOpenLayouts = { navController.navigate(Routes.LAYOUTS) },
                         onOpenCurrency = { navController.navigate(Routes.CURRENCY) },
                         onOpenCategories = { navController.navigate(Routes.CATEGORIES) },
                         onOpenLabels = { navController.navigate(Routes.LABELS) },
@@ -432,6 +436,18 @@ private fun MainShell(
                 }
                 composable(Routes.APPEARANCE) {
                     AppearanceSettingsScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Routes.LAYOUTS) {
+                    LayoutsSettingsScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenOverviewLayout = { navController.navigate(Routes.OVERVIEW_LAYOUT) },
+                        onOpenNavigation = { navController.navigate(Routes.NAVIGATION) },
+                        onOpenFan = { navController.navigate(Routes.FAN) },
+                        onOpenCalculator = { navController.navigate(Routes.CALCULATOR) },
+                    )
+                }
+                composable(Routes.CALCULATOR) {
+                    CalculatorSettingsScreen(onBack = { navController.popBackStack() })
                 }
                 composable(Routes.NAVIGATION) {
                     NavigationSettingsScreen(onBack = { navController.popBackStack() })
@@ -531,6 +547,7 @@ private fun MainShell(
                         CalculatorOverlay(
                             controller = calculator,
                             hazeState = hazeState,
+                            settings = calculatorSettings,
                             translucentPanel = blurEnabled,
                         )
                     }
@@ -541,6 +558,7 @@ private fun MainShell(
                 CalculatorOverlay(
                     controller = calculator,
                     hazeState = hazeState,
+                    settings = calculatorSettings,
                 )
             }
         }

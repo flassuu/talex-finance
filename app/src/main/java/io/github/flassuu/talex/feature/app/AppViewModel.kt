@@ -6,6 +6,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.core.navigation.QuickAddType
 import io.github.flassuu.talex.core.result.Outcome
 import io.github.flassuu.talex.core.undo.UndoBus
+import io.github.flassuu.talex.data.preferences.CalculatorPreferences
+import io.github.flassuu.talex.data.preferences.CalculatorSettings
 import io.github.flassuu.talex.data.preferences.FanPreferences
 import io.github.flassuu.talex.data.preferences.NavigationPreferences
 import io.github.flassuu.talex.data.preferences.NavigationSetup
@@ -31,6 +33,7 @@ class AppViewModel @Inject constructor(
     private val autoRefreshRates: AutoRefreshRatesUseCase,
     navigationPreferences: NavigationPreferences,
     fanPreferences: FanPreferences,
+    calculatorPreferences: CalculatorPreferences,
     val sortPreferences: SortPreferences,
     val undoBus: UndoBus,
 ) : ViewModel() {
@@ -42,6 +45,9 @@ class AppViewModel @Inject constructor(
 
     /** The quick-add fan sectors, available before unlock (ADR-0046). */
     val fanSectors: StateFlow<List<QuickAddType>> = fanPreferences.sectors
+
+    /** Calculator layout choices; plaintext preferences, like the fan. */
+    val calculatorSettings: StateFlow<CalculatorSettings> = calculatorPreferences.settings
 
     private val _isDemo = MutableStateFlow(session.isDemoProfile())
     val isDemo: StateFlow<Boolean> = _isDemo.asStateFlow()

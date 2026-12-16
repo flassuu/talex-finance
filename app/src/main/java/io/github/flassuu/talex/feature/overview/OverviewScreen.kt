@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,7 +40,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DragHandle
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -136,7 +134,6 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.Warning
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -595,7 +592,6 @@ fun OverviewScreen(
     viewModel: OverviewViewModel = hiltViewModel(),
     privacy: PrivacyViewModel = hiltViewModel(),
     onOpenSearch: () -> Unit = {},
-    onEditLayout: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val layout by viewModel.layout.collectAsStateWithLifecycle()
@@ -606,12 +602,6 @@ fun OverviewScreen(
     TalexScreen(
         title = stringResource(R.string.overview_title),
         actions = {
-            IconButton(onClick = onEditLayout) {
-                Icon(
-                    imageVector = Icons.Outlined.Edit,
-                    contentDescription = stringResource(R.string.overview_edit_layout),
-                )
-            }
             IconButton(onClick = onOpenSearch) {
                 Icon(
                     imageVector = Icons.Outlined.Search,
@@ -649,10 +639,6 @@ fun OverviewScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(12.dp))
-                FilledTonalButton(onClick = onEditLayout) {
-                    Text(stringResource(R.string.overview_edit_layout))
-                }
             }
         } else {
             LazyColumn(

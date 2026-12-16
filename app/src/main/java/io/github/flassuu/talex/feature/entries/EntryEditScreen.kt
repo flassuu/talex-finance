@@ -99,6 +99,8 @@ import io.github.flassuu.talex.domain.repository.AccountRepository
 import io.github.flassuu.talex.domain.repository.CategoryRepository
 import io.github.flassuu.talex.domain.repository.EntryRepository
 import io.github.flassuu.talex.domain.repository.LabelRepository
+import io.github.flassuu.talex.data.preferences.CalculatorPreferences
+import io.github.flassuu.talex.data.preferences.CalculatorSettings
 import io.github.flassuu.talex.data.preferences.CategoryColorPreferences
 import io.github.flassuu.talex.domain.usecase.SaveEntryInput
 import io.github.flassuu.talex.domain.usecase.SaveEntryUseCase
@@ -152,8 +154,11 @@ class EntryEditViewModel @Inject constructor(
     private val saveEntry: SaveEntryUseCase,
     private val saveTransfer: SaveTransferUseCase,
     private val transferRepository: TransferRepository,
+    private val calculatorPreferences: CalculatorPreferences,
     private val undoBus: UndoBus,
 ) : ViewModel() {
+
+    val calculatorSettings: StateFlow<CalculatorSettings> = calculatorPreferences.settings
 
     private val entryId: String? = savedStateHandle.get<String>("entryId")
 
@@ -720,11 +725,22 @@ fun EntryEditScreen(
 
     val form = state.form
     val calculator = LocalCalculatorController.current
+    val calculatorSettings by viewModel.calculatorSettings.collectAsStateWithLifecycle()
+    var calculatorAutoOpened by remember { mutableStateOf(false) }
     LaunchedEffect(calculator?.quickOpen) {
         val controller = calculator ?: return@LaunchedEffect
         if (controller.quickOpen > 0 && !form.split) {
             controller.open(form.amount, viewModel::onAmountChange)
             controller.consumeQuickOpen()
+        }
+    }
+    LaunchedEffect(state.loading, state.editing, form.split, calculatorSettings.autoOpen) {
+        val controller = calculator ?: return@LaunchedEffect
+        if (!state.loading && !state.editing && !form.split &&
+            calculatorSettings.autoOpen && !calculatorAutoOpened && controller.request == null
+        ) {
+            calculatorAutoOpened = true
+            controller.open(form.amount, viewModel::onAmountChange)
         }
     }
     val modeIndex = when {

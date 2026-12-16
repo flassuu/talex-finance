@@ -267,7 +267,7 @@ centre and the pill and FAB share the available width:
   internal padding `6.dp`.
 - **Three configurable destination slots around the centred `+`:**
   - Default slots: `Overview`, `Transactions`, `Accounts` (configurable in
-    **Settings ▸ Navigation**).
+    **Settings ▸ Layouts ▸ Navigation**).
   - The pill takes the remaining width after the FAB; the slots share it, and the
     collapsed slots keep a minimum `44.dp` hit zone instead of being squeezed to
     the edge.
@@ -468,7 +468,7 @@ type, so a refund, a transfer or a split is one release away instead of two taps
 - **Accessibility.** The `+` exposes one custom action per configured sector
   ("Add: Expense", "Add: Transfer", and so on), so every type stays reachable
   with TalkBack without the gesture.
-- **Configuration.** **Settings ▸ Navigation ▸ Quick-add fan** lists two to five
+- **Configuration.** **Settings ▸ Layouts ▸ Quick-add fan** lists two to five
   active sectors with drag handles and add/remove actions from the five types;
   the default is Transfer, Expense, Income, Refund. The order and the set live in
   plaintext preferences (the ADR-0034 pattern).
@@ -556,10 +556,11 @@ depth for power users"):
 - **Available blocks:** Net Worth hero, Capital (Works / Idle / Lost),
   Investments, Expenses by category, Income vs expenses, Budgets progress, Goals,
   Assets & liabilities, Subscriptions and a compact Insights summary.
-- **Edit mode** (a pencil in the top bar or a long-press on the list) reveals the
-  block list with drag handles, a per-block visibility switch and a
-  `Reset to default` action. Reordering uses the same drag physics as the
-  navigation editor.
+- **Layout editor:** opened from **Settings ▸ Layouts ▸ Overview layout** (the
+  Overview top bar no longer carries an edit action), it lists the blocks with
+  drag handles, a per-block visibility switch and a `Reset to default` action.
+  Reordering uses the same drag physics as the navigation editor, and the empty
+  state points to **Settings ▸ Layouts**.
 - **Persistence:** the order and visibility live in plaintext preferences
   (the ADR-0034 pattern), not in the encrypted database — it is UI chrome, not
   financial data.
@@ -604,6 +605,18 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
      Pulling below Compact peels the sheet away with the same reveal as the tap
      close, controlled by the finger.
    - Confirming writes the value at once and then plays the close.
+   - **Drag and fling:** the handle release hands to a spring seeded with the
+     finger's velocity; a flick chooses the snap point before position (down
+     from expanded collapses to compact, down from compact dismisses, up
+     expands), and catching the handle mid-spring cancels the old animation.
+     Reduced motion keeps tracking but skips the fling and bounce.
+   - **Layout choices** live in **Settings ▸ Layouts ▸ Calculator**: digit rows
+     in **Normal** order (`1 2 3` first) or **Reversed** (`7 8 9` first, the
+     default), the opening size **Smaller** (compact, default) or **Larger**
+     (expanded), and **Auto-open on new transaction**; the panel header is
+     `5 dp` shorter in both sizes so it clears the transaction card. The
+     choices persist in plaintext `talex.calculator` preferences and travel in
+     the settings export (ADR-0057).
    - **Keys:** the app font, a bolder weight, a backspace icon, `Feel.Tap` on
      every key, `Feel.Tick` on a caret tap, `Feel.Confirm` on `✓`, and
      `Feel.Reject` with a shake on an invalid expression.
@@ -681,10 +694,10 @@ view:
    - Three segmented groups (`2.dp` intra-group gap, `14.dp` inter-group spacing):
      - **Group 1 – Experience & Finance:**
        - **Appearance** (*Theme, Dynamic color, Pure black, Blur, Font, Haptics*) -> opens `AppearanceSettingsScreen`.
-       - **Navigation** (*Dock, FAB menu and Hidden zones*) -> opens `NavigationSettingsScreen` (or modal sheet).
+       - **Layouts** (*Overview, navigation, fan and calculator*) -> opens `LayoutsSettingsScreen`, which lists **Overview layout** (`OverviewLayoutScreen`), **Navigation** (`NavigationSettingsScreen`), **Quick-add fan** (`FanSettingsScreen`) and **Calculator** (`CalculatorSettingsScreen`).
        - **Currency & Rates** (*Base currency, Exchange rates, Auto-refresh*) -> opens `RatesScreen` / `ChangeBaseCurrencyScreen`.
        - **Categories** (*Create, edit, unnecessary flag, archive*) -> opens `CategoriesScreen`.
-       - **Tags** (*Rename and delete tags*) -> opens `TagsScreen`.
+       - **Labels** (*Rename and delete labels*) -> opens `LabelsScreen`.
      - **Group 2 – Protection & Insights:**
        - **Security & Privacy** (*Master passphrase, Biometric unlock, Auto-lock timeout, Hide amounts, Allow screenshots*) -> opens `SecuritySettingsScreen`.
        - **Alerts & Insights** (*Proactive signals and thresholds*) -> opens `InsightsSettingsScreen`.
@@ -714,11 +727,12 @@ view:
        feedback switch.
 
 - **Settings sub-screens** follow the same pattern: the shared `SettingsSection`
-  heading groups each screen into labelled sections (Security: Access, Privacy;
-  Insights: Feed, Thresholds; Backup: Encrypted backup, CSV export and import,
-  Danger zone; Currency: Currency; Language: Interface language; About: App,
-  Developer, Support), and every card title is `titleMedium` with a `bodySmall`
-  hint, matching the Appearance screen.
+  heading groups each screen into labelled sections (Layouts: Overview,
+  Navigation, Quick-add fan, Calculator; Calculator: Keypad, Behaviour;
+  Security: Access, Privacy; Insights: Feed, Thresholds; Backup: Encrypted
+  backup, CSV export and import, Danger zone; Currency: Currency; Language:
+  Interface language; About: App, Developer, Support), and every card title is
+  `titleMedium` with a `bodySmall` hint, matching the Appearance screen.
 
 ### 8.6 Backup and export
 

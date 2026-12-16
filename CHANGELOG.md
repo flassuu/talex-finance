@@ -9,10 +9,17 @@ All notable changes to Talex are documented here. The format follows
 ### Changed
 
 - Appearance, Security, Insights, Backup and restore, Currency, Language and About now share one settings style: the same section headings, grouped cards and `titleMedium` card titles; Dynamic color sits below the color scheme, and the animation speed card matches the other cards.
+- Overview no longer shows the edit-layout action; its editor is reached from Settings > Layouts, and the empty state points there.
+- The calculator panel is 5 dp shorter in both sizes so it clears the transaction card.
 
 ### Added
 
 - Appearance is grouped into Colors, Effects, Interface and Motion sections, and a new animation speed slider (0.75× to 2.5×, default 1×) scales every animation in the app.
+- A Layouts hub in Settings gathers Overview layout, Navigation, Quick-add fan and Calculator layout; the Calculator screen offers Normal or Reversed digit rows, a Smaller or Larger opening size, and auto-open on new transactions. The choices live in plaintext `talex.calculator` preferences and in the settings export (ADR-0057).
+
+### Fixed
+
+- Calculator handle flings use the release velocity to choose the snap point: a flick down collapses an expanded panel to compact, a flick up expands it, and catching the handle mid-spring stops the old animation.
 
 ## [0.9.1] - 2026-12-12
 
