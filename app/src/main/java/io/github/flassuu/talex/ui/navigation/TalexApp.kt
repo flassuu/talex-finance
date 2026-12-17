@@ -600,8 +600,8 @@ private fun CalculatorHost(
     if (dialogOpen) {
         // The amount dialogs stay open. A dialog window sits above the
         // activity, so the calculator uses its own transparent window above it,
-        // with no dim and a system backdrop blur on Android 12+ (Haze cannot
-        // sample across windows).
+        // with no dim. The panel keeps the same opaque container the in-window
+        // overlay falls back to; Haze cannot sample across windows.
         Dialog(
             onDismissRequest = { controller.close() },
             properties = DialogProperties(
@@ -611,9 +611,8 @@ private fun CalculatorHost(
                 decorFitsSystemWindows = false,
             ),
         ) {
-            val blurEnabled = LocalFrostedBlurEnabled.current
             CompositionLocalProvider(LocalFrostedBlurEnabled provides false) {
-                CalculatorWindow(blurEnabled = blurEnabled)
+                CalculatorWindow()
                 CalculatorOverlay(
                     controller = controller,
                     hazeState = hazeState,

@@ -66,6 +66,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextLayoutResult
@@ -149,6 +150,10 @@ class CalculatorController {
     var quickOpen by mutableStateOf(0)
         private set
 
+    /** Measured height of the visible calculator panel, used to lift dialogs. */
+    var panelHeightPx by mutableStateOf(0)
+        private set
+
     val isOpen: Boolean get() = request != null
 
     /** Asks the active entry form to open the calculator for its amount field. */
@@ -174,6 +179,11 @@ class CalculatorController {
     fun finishClose() {
         request = null
         visible = false
+        panelHeightPx = 0
+    }
+
+    fun setPanelHeight(height: Int) {
+        panelHeightPx = height
     }
 
     /** Applies the value at once; the overlay keeps rendering until [finishClose]. */
@@ -396,6 +406,7 @@ fun CalculatorOverlay(
                     end = PANEL_HORIZONTAL,
                     bottom = navBottom + PANEL_BOTTOM,
                 )
+                .onSizeChanged { controller.setPanelHeight(it.height) }
                 .graphicsLayer {
                     val minScaleY = (dockPx / size.height).coerceIn(0.05f, 1f)
                     val s = minScaleY + (1f - minScaleY) * shownReveal
