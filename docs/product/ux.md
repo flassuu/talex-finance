@@ -526,7 +526,8 @@ visual hierarchy (D-043):
    advice list.
 3. **Hero Card – Net Worth & 30-Day Interactive Sparkline:**
    - Large container (`RoundedCornerShape(28.dp)`, `surfaceContainerLow` with a
-     subtle tonal gradient and `1.dp` `outlineVariant` border).
+     subtle tonal gradient and `1.dp` `outlineVariant` border); tapping the card
+     opens Analytics.
    - Displays the `Net worth` label, the primary balance in `displayMedium` Bold
      (`tnum`), and the 30-day delta pill (`+X.X%` or amount change) with a
      `Savings rate` badge.
@@ -537,28 +538,52 @@ visual hierarchy (D-043):
      main number slightly and reveals the exact date and net-worth value at the
      finger position.
 4. **Capital Split – `Works / Idle / Lost` Trio:**
-   - Below the Hero card: a 2+1 or 3-tile high-contrast grid (inspired by Tomato's
-     paired `Focus / Break` tiles):
+   - Below the Hero card: a 2+1 high-contrast grid (inspired by Tomato's paired
+     `Focus / Break` tiles):
      - **Works** (`primaryContainer` / `onPrimaryContainer`): investment +
-       valuation assets.
+       valuation assets; opens Assets.
      - **Idle** (`secondaryContainer` / `onSecondaryContainer`): checking, savings,
-       cash.
+       cash; opens Accounts.
      - **Lost** (`surfaceContainerHigh` with `error` accent when `> 0`): recurring
-       subscriptions + unnecessary category spending.
+       subscriptions + unnecessary category spending; opens Recurring.
    - Each tile shows a concise title, the amount in `headlineSmall` SemiBold
-     (`tnum`), and a percentage share bar.
-5. **Capital Profile – Role & Risk (80/20) Segmented Stack:**
-   - Two segmented cards (`2.dp` gap):
-     - **By Role (`Income / Neutral / Drain`)**: horizontal stacked distribution
-       bar + 3 compact rows.
-     - **By Risk (`Low / Medium / High`)**: horizontal stacked bar with an explicit
-       `80/20` marker line and a pill badge showing the current risky share (for
-       example `Risky share: 18%`). If the risky-allocation alert is active, it
-       highlights directly inside this card.
-6. **Monthly Cash Flow & Top Categories:**
-   - Paired `Income` and `Expenses` summary pills for the current month.
-   - Segmented list of the top 5 expense categories with inline horizontal progress
-     bars and percentage of monthly spending.
+     (`tnum`), and a percentage share bar. Tapping a tile plays `Feel.Tap` and
+     uses the shared `0.97f` tactile press.
+5. **Card-tier tiles (`OverviewTile`):**
+   - Every block below the hero tier shares one container: `RoundedCornerShape(24.dp)`,
+     `surfaceContainerLow`, a `1 dp` `outlineVariant` rim at `0.35` alpha, and a
+     header row with an optional icon, the title, an optional trailing caption
+     (selected month or count) and a chevron when the tile opens a screen. A
+     clickable tile scales to `0.97f` on press and fires `Feel.Tap`.
+   - **Capital Profile – Role & Risk (80/20):** two inner `surfaceContainer`
+     cards (`2.dp` gap): **By Role (`Income / Neutral / Drain`)** with a stacked
+     bar and three rows, and **By Risk (`Low / Medium / High`)** with the explicit
+     `80/20` marker line and a pill badge showing the current risky share. This
+     tile is informational and has no chevron.
+   - **Cash Flow:** paired `Income` and `Expenses` tiles for the selected month,
+     each with a signed percentage delta against the previous month, a savings
+     rate pill and six paired month bars; the header shows the selected month and
+     opens Transactions.
+   - **Spending:** the ranked categories and the donut share one tile with an
+     in-card `List / Donut` segmented toggle. The list shows the top five expense
+     categories in a segmented stack, each with its category colour on the share
+     bar and the share percentage; the donut shows the same split with a legend.
+     The header shows the selected month and opens Category Reports.
+   - **Investments:** total plus up to three investment accounts with balances;
+     the header shows the account count and opens Accounts.
+   - **Budgets:** when there is more than one budget, a combined total row,
+     followed by up to three budgets with progress bars and over-budget states;
+     the header shows the selected month and opens Budgets.
+   - **Goals:** when there is more than one goal, a combined saved row, followed
+     by up to three goals with their due date; opens Goals.
+   - **Assets and Liabilities:** the paired asset and liability tiles plus a net
+     assets line (`assets − liabilities`); opens Assets.
+   - **Subscriptions:** the monthly total and up to three upcoming charges with
+     their next due date; the header shows the count and opens Recurring.
+   - **Insights:** the first alert or advice message (a tonal preview row) and
+     the four section counters; opens Insights.
+6. **Every card-tier tile is a door:** its chevron and tap lead to the owning
+   screen, so the Overview stays a dashboard and a launcher at once.
 
 ### 8.1a Insights screen
 
@@ -584,9 +609,11 @@ depth for power users"):
 - **Default layout** matches the current hierarchy (Hero → Capital Trio →
   Capital Profile → Cash Flow → Top Categories), so an untouched install looks
   exactly like today.
-- **Available blocks:** Net Worth hero, Capital (Works / Idle / Lost),
-  Investments, Expenses by category, Income vs expenses, Budgets progress, Goals,
-  Assets & liabilities, Subscriptions and a compact Insights summary.
+- **Available blocks:** Net Worth hero, Capital split (Works / Idle / Lost),
+  Capital profile, Cash flow, Spending (ranked categories or donut),
+  Investments, Budgets progress, Goals, Assets & liabilities, Subscriptions and
+  Insights. The old separate donut block is merged into Spending; its legacy
+  `donut` key is ignored on load.
 - **Layout editor:** opened from **Settings ▸ Layouts ▸ Overview** or the
   Overview top-bar capsule's **Edit layout** action, it lists the blocks with
   drag handles in Active and Inactive zones and a `Reset to default` action.

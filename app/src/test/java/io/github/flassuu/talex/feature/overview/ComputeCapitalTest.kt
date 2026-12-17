@@ -9,6 +9,9 @@ import io.github.flassuu.talex.domain.model.CategoryKind
 import io.github.flassuu.talex.domain.model.Entry
 import io.github.flassuu.talex.domain.model.EntryLine
 import io.github.flassuu.talex.domain.model.EntryType
+import io.github.flassuu.talex.domain.model.Frequency
+import io.github.flassuu.talex.domain.model.Goal
+import io.github.flassuu.talex.domain.model.RecurringRule
 import io.github.flassuu.talex.domain.model.Valuation
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -134,6 +137,128 @@ class ComputeCapitalTest {
         val state = computeCapital(accounts, emptyList(), emptyList(), valuations, eur, emptyMap(), today)
         assertEquals(200_000L, state.trend.last())
         assertEquals(100_000L, state.trend[state.trend.size - 10])
+    }
+
+    @Test
+    fun investmentPreviewsListAccountsByBalance() {
+        val accounts = listOf(
+            account("a", AccountType.INVESTMENT, eur, 50_000),
+            account("b", AccountType.INVESTMENT, eur, 100_000),
+            account("c", AccountType.CHECKING, eur, 999_000),
+        )
+        val state = computeCapital(accounts, emptyList(), emptyList(), emptyList(), eur, emptyMap(), today)
+        assertEquals(2, state.investmentCount)
+        assertEquals(listOf("b", "a"), state.investmentPreviews.map { it.name })
+        assertEquals(100_000L, state.investmentPreviews.first().balance.amountMinor)
+    }
+
+    @Test
+    fun subscriptionPreviewsListActiveExpensesByNextDue() {
+        val accounts = listOf(account("chk", AccountType.CHECKING, eur, 0))
+        val rules = listOf(
+            RecurringRule(
+                id = "r1",
+                accountId = "chk",
+                type = EntryType.EXPENSE,
+                amount = Money(-500, eur),
+                description = "Music",
+                categoryId = null,
+                frequency = Frequency.MONTHLY,
+                anchorDate = LocalDate.of(2026, 1, 20),
+                nextDueDate = LocalDate.of(2026, 3, 20),
+                active = true,
+            ),
+            RecurringRule(
+                id = "r2",
+                accountId = "chk",
+                type = EntryType.EXPENSE,
+                amount = Money(-1_000, eur),
+                description = "Cloud",
+                categoryId = null,
+                frequency = Frequency.MONTHLY,
+                anchorDate = LocalDate.of(2026, 1, 5),
+                nextDueDate = LocalDate.of(2026, 3, 18),
+                active = true,
+            ),
+            RecurringRule(
+                id = "r3",
+                accountId = "chk",
+                type = EntryType.EXPENSE,
+                amount = Money(-900, eur),
+                description = "Paused",
+                categoryId = null,
+                frequency = Frequency.MONTHLY,
+                anchorDate = LocalDate.of(2026, 1, 9),
+                nextDueDate = LocalDate.of(2026, 3, 9),
+                active = false,
+            ),
+        )
+        val state = computeCapital(
+            accounts = accounts,
+            entries = emptyList(),
+            categories = emptyList(),
+            valuations = emptyList(),
+            base = eur,
+            rates = emptyMap(),
+            today = today,
+            recurring = rules,
+        )
+        assertEquals(2, state.subscriptionCount)
+        assertEquals(listOf("Cloud", "Music"), state.subscriptionPreviews.map { it.name })
+        assertEquals(LocalDate.of(2026, 3, 18), state.subscriptionPreviews.first().nextDue)
+        assertEquals(-1_500L, state.subscriptionsMonthly.amountMinor)
+    }
+
+    @Test
+    fun netAssetsSubtractLiabilitiesFromAssets() {
+        val accounts = listOf(
+            account("home", AccountType.PROPERTY, eur, 200_000),
+            account("loan", AccountType.LOAN, eur, -50_000),
+        )
+        val state = computeCapital(accounts, emptyList(), emptyList(), emptyList(), eur, emptyMap(), today)
+        assertEquals(200_000L, state.assetsTotal.amountMinor)
+        assertEquals(50_000L, state.liabilitiesTotal.amountMinor)
+        assertEquals(150_000L, state.netAssets.amountMinor)
+    }
+
+    @Test
+    fun goalTotalsConvertToBaseCurrency() {
+        val accounts = listOf(account("chk", AccountType.CHECKING, eur, 0))
+        val rates = mapOf((usd.value to eur.value) to "0.5")
+        val goals = listOf(
+            Goal(
+                id = "g1",
+                name = "Trip",
+                targetAmount = Money(10_000, eur),
+                targetDate = LocalDate.of(2026, 12, 1),
+                currency = eur,
+                currentAmount = Money(2_500, eur),
+            ),
+            Goal(
+                id = "g2",
+                name = "Laptop",
+                targetAmount = Money(4_000, usd),
+                targetDate = null,
+                currency = usd,
+                currentAmount = Money(1_000, usd),
+            ),
+        )
+        val state = computeCapital(
+            accounts = accounts,
+            entries = emptyList(),
+            categories = emptyList(),
+            valuations = emptyList(),
+            base = eur,
+            rates = rates,
+            today = today,
+            goals = goals,
+        )
+        assertEquals(2, state.goalCount)
+        assertEquals(3_000L, state.goalSaved.amountMinor)
+        assertEquals(12_000L, state.goalTarget.amountMinor)
+        val laptop = state.goals.first { it.name == "Laptop" }
+        assertEquals(2_000L, laptop.target.amountMinor)
+        assertEquals(LocalDate.of(2026, 12, 1), state.goals.first { it.name == "Trip" }.targetDate)
     }
 
     private fun account(id: String, type: AccountType, currency: CurrencyCode, minor: Long) =

@@ -274,8 +274,6 @@
     <string name="cash_trend_empty">Noch nicht genug Daten</string>
     <string name="month_income">Einnahmen in diesem Monat</string>
     <string name="month_expenses">Ausgaben in diesem Monat</string>
-    <string name="this_month">Dieser Monat</string>
-    <string name="top_categories">Größte Ausgabenkategorien</string>
     <string name="top_categories_empty">Keine Ausgaben in diesem Monat</string>
     <string name="net_worth">Nettovermögen</string>
     <string name="net_worth_hint">Bargeld, Vermögenswerte und Schulden</string>
@@ -815,7 +813,7 @@
     <string name="overview_block_capital">Kapitalaufteilung</string>
     <string name="overview_block_profile">Kapitalprofil</string>
     <string name="overview_block_cash_flow">Cashflow</string>
-    <string name="overview_block_categories">Größte Kategorien</string>
+    <string name="overview_block_categories">Ausgaben</string>
     <string name="settings_csv_datasets">Datensätze</string>
     <string name="settings_csv_export">Exportieren</string>
     <string name="settings_csv_import">Importieren</string>
@@ -836,6 +834,14 @@
     <string name="overview_block_goals">Ziele</string>
     <string name="overview_block_assets">Vermögenswerte und Verbindlichkeiten</string>
     <string name="overview_block_subscriptions">Abos</string>
+    <string name="overview_spending_list">Liste</string>
+    <string name="overview_spending_donut">Ring</string>
+    <string name="overview_delta_vs_last_month">%1$s ggü. Vormonat</string>
+    <string name="overview_total">Gesamt</string>
+    <string name="overview_saved">Gespart</string>
+    <string name="overview_goal_due">Bis %1$s</string>
+    <string name="overview_net_assets">Netto-Aktiva</string>
+    <string name="overview_no_investments">Keine Investmentkonten</string>
     <string name="overview_block_insights">Einblicke</string>
     <string name="overview_no_budgets">Keine Budgets für diesen Monat</string>
     <string name="overview_no_goals">Noch keine Ziele</string>
@@ -845,7 +851,6 @@
     <string name="overview_assets_hint">Immobilien, Fahrzeuge und andere Werte</string>
     <string name="overview_liabilities">Verbindlichkeiten</string>
     <string name="overview_liabilities_hint">Kredite und negative Salden</string>
-    <string name="overview_next_due">Nächste Fälligkeit: %1$s</string>
     <string name="overview_insights_alerts">Hinweise</string>
     <string name="overview_insights_advice">Ratschläge</string>
     <string name="overview_insights_motivation">Motivation</string>
@@ -934,7 +939,6 @@
     <string name="select_all">Alle auswählen</string>
     <string name="deselect_all">Auswahl aufheben</string>
     <string name="sort_and_filters">Sortierung und Filter</string>
-    <string name="overview_block_donut">Ausgabenaufteilung</string>
     <string name="overview_donut_other">Sonstiges</string>
     <string name="overview_layout_active">Aktiv</string>
     <string name="overview_layout_inactive">Inaktiv</string>

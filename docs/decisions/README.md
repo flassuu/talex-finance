@@ -133,6 +133,7 @@ These are established by the project brief and are binding until superseded.
 | [ADR-0056](0056-dock-enabled-on-form.md) | The dock stays enabled on the transaction form | Accepted; supersedes the form lock of ADR-0055 |
 | [ADR-0057](0057-layouts-hub-and-calculator-preferences.md) | Layouts hub and calculator preferences | Accepted |
 | [ADR-0058](0058-list-sorting-rules.md) | Shared list sorting rules | Accepted |
+| [ADR-0059](0059-overview-tile-system.md) | Overview tile system | Accepted; extends ADR-0043 with the tile system and the merged spending block |
 
 ## Open decisions
 

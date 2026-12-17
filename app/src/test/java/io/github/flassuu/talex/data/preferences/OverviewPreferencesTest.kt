@@ -30,7 +30,6 @@ class OverviewPreferencesTest {
                 OverviewBlock.CAPITAL_PROFILE,
                 OverviewBlock.CASH_FLOW,
                 OverviewBlock.CATEGORIES,
-                OverviewBlock.DONUT,
             ),
             layout.visible,
         )
@@ -91,7 +90,6 @@ class OverviewPreferencesTest {
                 OverviewBlock.NET_WORTH,
                 OverviewBlock.CAPITAL_PROFILE,
                 OverviewBlock.CASH_FLOW,
-                OverviewBlock.DONUT,
             ),
             layout.visible,
         )
@@ -103,6 +101,7 @@ class OverviewPreferencesTest {
             assertEquals(block, OverviewBlock.fromKey(block.key))
         }
         assertEquals(null, OverviewBlock.fromKey("pizza"))
+        assertEquals(null, OverviewBlock.fromKey("donut"))
         assertEquals(null, OverviewBlock.fromKey(null))
     }
 }

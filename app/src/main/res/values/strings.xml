@@ -274,8 +274,6 @@
     <string name="cash_trend_empty">Not enough data yet</string>
     <string name="month_income">Income this month</string>
     <string name="month_expenses">Expenses this month</string>
-    <string name="this_month">This month</string>
-    <string name="top_categories">Top spending categories</string>
     <string name="top_categories_empty">No expenses this month</string>
     <string name="net_worth">Net worth</string>
     <string name="net_worth_hint">Cash, assets and debts</string>
@@ -816,7 +814,7 @@
     <string name="overview_block_capital">Capital split</string>
     <string name="overview_block_profile">Capital profile</string>
     <string name="overview_block_cash_flow">Cash flow</string>
-    <string name="overview_block_categories">Top categories</string>
+    <string name="overview_block_categories">Spending</string>
     <string name="settings_csv_datasets">Datasets</string>
     <string name="settings_csv_export">Export</string>
     <string name="settings_csv_import">Import</string>
@@ -837,6 +835,14 @@
     <string name="overview_block_goals">Goals</string>
     <string name="overview_block_assets">Assets and liabilities</string>
     <string name="overview_block_subscriptions">Subscriptions</string>
+    <string name="overview_spending_list">List</string>
+    <string name="overview_spending_donut">Donut</string>
+    <string name="overview_delta_vs_last_month">%1$s vs last month</string>
+    <string name="overview_total">Total</string>
+    <string name="overview_saved">Saved</string>
+    <string name="overview_goal_due">By %1$s</string>
+    <string name="overview_net_assets">Net assets</string>
+    <string name="overview_no_investments">No investment accounts</string>
     <string name="overview_block_insights">Insights</string>
     <string name="overview_no_budgets">No budgets for this month</string>
     <string name="overview_no_goals">No goals yet</string>
@@ -846,7 +852,6 @@
     <string name="overview_assets_hint">Property, vehicles and other assets</string>
     <string name="overview_liabilities">Liabilities</string>
     <string name="overview_liabilities_hint">Loans and negative balances</string>
-    <string name="overview_next_due">Next due %1$s</string>
     <string name="overview_insights_alerts">Alerts</string>
     <string name="overview_insights_advice">Advice</string>
     <string name="overview_insights_motivation">Motivation</string>
@@ -935,7 +940,6 @@
     <string name="select_all">Select all</string>
     <string name="deselect_all">Deselect all</string>
     <string name="sort_and_filters">Sort and filters</string>
-    <string name="overview_block_donut">Spending breakdown</string>
     <string name="overview_donut_other">Other</string>
     <string name="overview_layout_active">Active</string>
     <string name="overview_layout_inactive">Inactive</string>

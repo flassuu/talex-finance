@@ -269,8 +269,6 @@
     <string name="cash_trend_empty">Ще недостатньо даних</string>
     <string name="month_income">Доходи цього місяця</string>
     <string name="month_expenses">Витрати цього місяця</string>
-    <string name="this_month">Цього місяця</string>
-    <string name="top_categories">Топ категорій витрат</string>
     <string name="top_categories_empty">Цього місяця немає витрат</string>
     <string name="net_worth">Чистий капітал</string>
     <string name="net_worth_hint">Готівка, активи та борги</string>
@@ -783,7 +781,7 @@
     <string name="overview_block_capital">Розподіл капіталу</string>
     <string name="overview_block_profile">Профіль капіталу</string>
     <string name="overview_block_cash_flow">Грошовий потік</string>
-    <string name="overview_block_categories">Топ-категорії</string>
+    <string name="overview_block_categories">Витрати</string>
     <string name="settings_csv_datasets">Набори даних</string>
     <string name="settings_csv_export">Експорт</string>
     <string name="settings_csv_import">Імпорт</string>
@@ -804,6 +802,14 @@
     <string name="overview_block_goals">Цілі</string>
     <string name="overview_block_assets">Активи та зобов’язання</string>
     <string name="overview_block_subscriptions">Підписки</string>
+    <string name="overview_spending_list">Список</string>
+    <string name="overview_spending_donut">Кільце</string>
+    <string name="overview_delta_vs_last_month">%1$s до минулого місяця</string>
+    <string name="overview_total">Разом</string>
+    <string name="overview_saved">Накопичено</string>
+    <string name="overview_goal_due">До %1$s</string>
+    <string name="overview_net_assets">Чисті активи</string>
+    <string name="overview_no_investments">Немає інвестиційних рахунків</string>
     <string name="overview_block_insights">Інсайти</string>
     <string name="overview_no_budgets">Немає бюджетів на цей місяць</string>
     <string name="overview_no_goals">Цілей ще немає</string>
@@ -813,7 +819,6 @@
     <string name="overview_assets_hint">Нерухомість, авто та інші активи</string>
     <string name="overview_liabilities">Зобов’язання</string>
     <string name="overview_liabilities_hint">Позики та від’ємні баланси</string>
-    <string name="overview_next_due">Наступний платіж: %1$s</string>
     <string name="overview_insights_alerts">Сигнали</string>
     <string name="overview_insights_advice">Поради</string>
     <string name="overview_insights_motivation">Мотивація</string>
@@ -953,7 +958,6 @@
     <string name="select_all">Вибрати все</string>
     <string name="deselect_all">Скасувати вибір</string>
     <string name="sort_and_filters">Сортування й фільтри</string>
-    <string name="overview_block_donut">Розподіл витрат</string>
     <string name="overview_donut_other">Інше</string>
     <string name="overview_layout_active">Активні</string>
     <string name="overview_layout_inactive">Неактивні</string>

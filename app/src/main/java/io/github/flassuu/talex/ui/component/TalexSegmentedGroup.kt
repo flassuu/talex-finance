@@ -49,6 +49,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.flassuu.talex.core.appearance.LocalTalexPaddings
+import io.github.flassuu.talex.ui.haptics.Feel
+import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
+import io.github.flassuu.talex.ui.motion.tactilePressable
 
 /** The corner geometry of one item inside a segmented stack (`product/ux.md` 4.2). */
 fun segmentShape(index: Int, count: Int): Shape = when {
@@ -310,12 +313,23 @@ fun MetricTile(
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     valueStyle: TextStyle = MaterialTheme.typography.headlineSmall,
+    onClick: (() -> Unit)? = null,
 ) {
     val paddings = LocalTalexPaddings.current
+    val haptics = LocalTalexHaptics.current
+    val clickModifier = if (onClick != null) {
+        Modifier.tactilePressable(role = Role.Button) {
+            haptics?.perform(Feel.Tap)
+            onClick()
+        }
+    } else {
+        Modifier
+    }
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
             .background(containerColor)
+            .then(clickModifier)
             .padding(paddings.medium),
     ) {
         Text(

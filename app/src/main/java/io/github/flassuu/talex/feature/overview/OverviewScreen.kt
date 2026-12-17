@@ -89,6 +89,7 @@ import io.github.flassuu.talex.domain.model.EntryType
 import io.github.flassuu.talex.domain.model.RiskTier
 import io.github.flassuu.talex.domain.model.Valuation
 import io.github.flassuu.talex.domain.insights.InsightSettings
+import io.github.flassuu.talex.domain.insights.Insights
 import io.github.flassuu.talex.domain.insights.computeInsights
 import io.github.flassuu.talex.domain.ledger.refundFactor
 import io.github.flassuu.talex.domain.ledger.refundsByOriginal
@@ -154,6 +155,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
@@ -164,7 +166,28 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.flassuu.talex.ui.component.MetricTile
 import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
+import io.github.flassuu.talex.ui.component.TalexSegmentedPicker
 import io.github.flassuu.talex.ui.component.segmentShape
+import io.github.flassuu.talex.ui.motion.tactilePressable
+import io.github.flassuu.talex.ui.navigation.Routes
+import io.github.flassuu.talex.feature.insights.insightAdviceText
+import io.github.flassuu.talex.feature.insights.insightAlertText
+import io.github.flassuu.talex.feature.insights.insightMotivationText
+import io.github.flassuu.talex.feature.insights.insightPredictionText
+import io.github.flassuu.talex.feature.insights.formatInsightDate
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.PieChart
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.Savings
+import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.EmojiEvents
 import io.github.flassuu.talex.ui.haptics.Feel
 import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
 import io.github.flassuu.talex.ui.haptics.TalexHaptics
@@ -203,16 +226,19 @@ class OverviewViewModel @Inject constructor(
         val current: Money,
         val target: Money,
         val percent: Double,
+        val targetDate: LocalDate? = null,
     )
 
-    data class InsightSummary(
-        val alerts: Int = 0,
-        val advice: Int = 0,
-        val motivation: Int = 0,
-        val predictions: Int = 0,
-    ) {
-        val total: Int get() = alerts + advice + motivation + predictions
-    }
+    data class InvestmentPreview(
+        val name: String,
+        val balance: Money,
+    )
+
+    data class SubscriptionPreview(
+        val name: String,
+        val nextDue: LocalDate,
+        val amount: Money,
+    )
 
     data class UiState(
         val baseCurrency: CurrencyCode = CurrencyCode.EUR,
@@ -231,14 +257,23 @@ class OverviewViewModel @Inject constructor(
         val riskyShare: Double? = null,
         val investments: Money = Money.zero(CurrencyCode.EUR),
         val investmentCount: Int = 0,
+        val investmentPreviews: List<InvestmentPreview> = emptyList(),
         val assetsTotal: Money = Money.zero(CurrencyCode.EUR),
         val liabilitiesTotal: Money = Money.zero(CurrencyCode.EUR),
+        val netAssets: Money = Money.zero(CurrencyCode.EUR),
         val budgets: List<BudgetSummary> = emptyList(),
+        val budgetCount: Int = 0,
+        val budgetLimitTotal: Money = Money.zero(CurrencyCode.EUR),
+        val budgetSpentTotal: Money = Money.zero(CurrencyCode.EUR),
         val goals: List<GoalSummary> = emptyList(),
+        val goalCount: Int = 0,
+        val goalSaved: Money = Money.zero(CurrencyCode.EUR),
+        val goalTarget: Money = Money.zero(CurrencyCode.EUR),
         val subscriptionsMonthly: Money = Money.zero(CurrencyCode.EUR),
         val subscriptionCount: Int = 0,
         val nextSubscription: LocalDate? = null,
-        val insights: InsightSummary = InsightSummary(),
+        val subscriptionPreviews: List<SubscriptionPreview> = emptyList(),
+        val insightFeed: Insights = Insights(),
         /** (income, expenses) in base minor units for the last six months. */
         val cashFlowMonths: List<Pair<Long, Long>> = emptyList(),
     )
@@ -480,6 +515,15 @@ class OverviewViewModel @Inject constructor(
     // invent money math; the budget statuses reuse the Budgets screen function.
     val investmentAccounts = accounts.filter { it.type == AccountType.INVESTMENT }
     val investments = Money(investmentAccounts.sumOf { convert(it.balance) }, base)
+    val investmentPreviews = investmentAccounts
+        .map {
+            OverviewViewModel.InvestmentPreview(
+                name = it.name,
+                balance = Money(convert(it.balance), base),
+            )
+        }
+        .sortedByDescending { it.balance.amountMinor }
+        .take(3)
     val assetAccounts = accounts.filter { it.type.isValuationBased }
     val assetsTotal = Money(assetAccounts.sumOf { convert(it.balance) }, base)
     val liabilitiesTotal = Money(
@@ -488,38 +532,44 @@ class OverviewViewModel @Inject constructor(
             .sumOf { convert(it.balance) },
         base,
     )
-    val budgetSummaries = if (budgets.isEmpty()) {
+    val netAssets = Money(assetsTotal.amountMinor - liabilitiesTotal.amountMinor, base)
+    val allBudgetStatuses = if (budgets.isEmpty()) {
         emptyList()
     } else {
         computeBudgetStatuses(budgets, entries, categories, base, ratePoints, month)
-            .sortedByDescending { it.percent }
-            .take(3)
-            .map { status ->
-                OverviewViewModel.BudgetSummary(
-                    name = categoryById[status.budget.categoryId]?.name.orEmpty(),
-                    limit = status.limit,
-                    spent = status.spent,
-                    percent = status.percent,
-                    over = status.overBudget,
-                )
-            }
     }
+    val budgetSummaries = allBudgetStatuses
+        .sortedByDescending { it.percent }
+        .take(3)
+        .map { status ->
+            OverviewViewModel.BudgetSummary(
+                name = categoryById[status.budget.categoryId]?.name.orEmpty(),
+                limit = status.limit,
+                spent = status.spent,
+                percent = status.percent,
+                over = status.overBudget,
+            )
+        }
+    val budgetLimitTotal = Money(allBudgetStatuses.sumOf { it.limit.amountMinor }, base)
+    val budgetSpentTotal = Money(allBudgetStatuses.sumOf { it.spent.amountMinor }, base)
     val goalSummaries = goals
         .map { goal ->
             val target = goal.targetAmount.amountMinor
             OverviewViewModel.GoalSummary(
                 name = goal.name,
-                current = goal.currentAmount,
-                target = goal.targetAmount,
+                current = Money(convert(goal.currentAmount), base),
+                target = Money(convert(goal.targetAmount), base),
                 percent = if (target > 0L) {
                     goal.currentAmount.amountMinor.toDouble() / target
                 } else {
                     0.0
                 },
+                targetDate = goal.targetDate,
             )
         }
         .sortedByDescending { it.percent }
-        .take(3)
+    val goalSaved = Money(goalSummaries.sumOf { it.current.amountMinor }, base)
+    val goalTarget = Money(goalSummaries.sumOf { it.target.amountMinor }, base)
     val activeExpenses = recurring.filter { it.active && it.type == EntryType.EXPENSE }
     val subscriptionsMonthly = Money(
         activeExpenses.sumOf { rule ->
@@ -527,6 +577,16 @@ class OverviewViewModel @Inject constructor(
         },
         base,
     )
+    val subscriptionPreviews = activeExpenses
+        .sortedBy { it.nextDueDate }
+        .take(3)
+        .map { rule ->
+            OverviewViewModel.SubscriptionPreview(
+                name = rule.description,
+                nextDue = rule.nextDueDate,
+                amount = Money(convert(rule.amount), base),
+            )
+        }
     val feed = computeInsights(
         accounts = accounts,
         entries = entries,
@@ -560,13 +620,6 @@ class OverviewViewModel @Inject constructor(
         }
         inc to exp
     }
-    val insightSummary = OverviewViewModel.InsightSummary(
-        alerts = feed.alerts.size,
-        advice = feed.advice.size,
-        motivation = feed.motivation.size,
-        predictions = feed.predictions.size,
-    )
-
     return OverviewViewModel.UiState(
         baseCurrency = base,
         netWorth = Money(netWorth, base),
@@ -583,14 +636,23 @@ class OverviewViewModel @Inject constructor(
         riskyShare = riskyShare,
         investments = investments,
         investmentCount = investmentAccounts.size,
+        investmentPreviews = investmentPreviews,
         assetsTotal = assetsTotal,
         liabilitiesTotal = liabilitiesTotal,
+        netAssets = netAssets,
         budgets = budgetSummaries,
-        goals = goalSummaries,
+        budgetCount = allBudgetStatuses.size,
+        budgetLimitTotal = budgetLimitTotal,
+        budgetSpentTotal = budgetSpentTotal,
+        goals = goalSummaries.take(3),
+        goalCount = goals.size,
+        goalSaved = goalSaved,
+        goalTarget = goalTarget,
         subscriptionsMonthly = subscriptionsMonthly,
         subscriptionCount = activeExpenses.size,
         nextSubscription = activeExpenses.minOfOrNull { it.nextDueDate },
-        insights = insightSummary,
+        subscriptionPreviews = subscriptionPreviews,
+        insightFeed = feed,
         cashFlowMonths = monthlyFlow,
     )
 }
@@ -608,6 +670,7 @@ fun OverviewScreen(
     privacy: PrivacyViewModel = hiltViewModel(),
     onOpenSearch: () -> Unit = {},
     onOpenLayout: () -> Unit = {},
+    onOpenRoute: (String) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val layout by viewModel.layout.collectAsStateWithLifecycle()
@@ -616,6 +679,12 @@ fun OverviewScreen(
     val haptics = LocalTalexHaptics.current
     var monthSwitcherOpen by remember { mutableStateOf(false) }
     var monthPickerOpen by remember { mutableStateOf(false) }
+    var spendingAsDonut by rememberSaveable { mutableStateOf(false) }
+    val locale = Locale.getDefault()
+    val monthShort = remember(selectedMonth, locale) {
+        selectedMonth.format(DateTimeFormatter.ofPattern("LLL yyyy", locale))
+            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
+    }
 
     TalexScreen(
         title = stringResource(R.string.overview_title),
@@ -690,6 +759,11 @@ fun OverviewScreen(
                         block = block,
                         state = state,
                         haptics = haptics,
+                        selectedMonth = selectedMonth,
+                        monthShort = monthShort,
+                        spendingAsDonut = spendingAsDonut,
+                        onSpendingModeChange = { spendingAsDonut = it },
+                        onOpenRoute = onOpenRoute,
                     )
                 }
             }
@@ -870,6 +944,11 @@ private fun OverviewBlockContent(
     block: OverviewBlock,
     state: OverviewViewModel.UiState,
     haptics: TalexHaptics?,
+    selectedMonth: YearMonth,
+    monthShort: String,
+    spendingAsDonut: Boolean,
+    onSpendingModeChange: (Boolean) -> Unit,
+    onOpenRoute: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (block) {
@@ -878,114 +957,110 @@ private fun OverviewBlockContent(
             trend = state.trend,
             savingsRate = state.savingsRate,
             haptics = haptics,
+            onClick = { onOpenRoute(Routes.ANALYTICS) },
             modifier = modifier,
         )
 
-        OverviewBlock.CAPITAL -> CapitalTrio(state, modifier = modifier)
-        OverviewBlock.CAPITAL_PROFILE -> Box(modifier = modifier) {
-            CapitalProfile(
-                roles = state.roleTotals,
-                risks = state.riskTotals,
-                riskyShare = state.riskyShare,
-            )
-        }
+        OverviewBlock.CAPITAL -> CapitalTrio(
+            state = state,
+            onOpenRoute = onOpenRoute,
+            modifier = modifier,
+        )
 
-        OverviewBlock.CASH_FLOW -> Box(modifier = modifier) {
-            MonthlyCashFlow(
-                income = state.monthIncome,
-                expenses = state.monthExpenses,
-                months = state.cashFlowMonths,
-            )
-        }
+        OverviewBlock.CAPITAL_PROFILE -> CapitalProfile(
+            roles = state.roleTotals,
+            risks = state.riskTotals,
+            riskyShare = state.riskyShare,
+            modifier = modifier,
+        )
 
-        OverviewBlock.CATEGORIES -> Box(modifier = modifier) {
-            TopCategories(
-                categories = state.topCategories,
-                monthExpenses = state.monthExpenses,
-            )
-        }
+        OverviewBlock.CASH_FLOW -> MonthlyCashFlow(
+            income = state.monthIncome,
+            expenses = state.monthExpenses,
+            months = state.cashFlowMonths,
+            savingsRate = state.savingsRate,
+            month = selectedMonth,
+            monthShort = monthShort,
+            onOpen = { onOpenRoute(Routes.TRANSACTIONS) },
+            modifier = modifier,
+        )
 
-        OverviewBlock.DONUT -> SpendingDonut(
+        OverviewBlock.CATEGORIES -> SpendingTile(
             categories = state.topCategories,
             monthExpenses = state.monthExpenses,
+            monthShort = monthShort,
+            showDonut = spendingAsDonut,
+            onModeChange = { donut ->
+                haptics?.perform(Feel.ToggleOn)
+                onSpendingModeChange(donut)
+            },
+            onOpen = { onOpenRoute(Routes.REPORTS) },
             modifier = modifier,
         )
 
-        OverviewBlock.INVESTMENTS -> OverviewValueCard(
-            title = stringResource(R.string.overview_block_investments),
-            value = state.investments,
-            hint = pluralStringResource(
-                R.plurals.overview_investment_accounts,
-                state.investmentCount,
-                state.investmentCount,
-            ),
+        OverviewBlock.INVESTMENTS -> InvestmentsTile(
+            state = state,
+            onOpen = { onOpenRoute(Routes.ACCOUNTS) },
             modifier = modifier,
         )
 
-        OverviewBlock.ASSETS -> AssetsBlock(
-            assets = state.assetsTotal,
-            liabilities = state.liabilitiesTotal,
+        OverviewBlock.BUDGETS -> BudgetsTile(
+            state = state,
+            monthShort = monthShort,
+            onOpen = { onOpenRoute(Routes.BUDGETS) },
             modifier = modifier,
         )
 
-        OverviewBlock.BUDGETS -> OverviewPreviewCard(
-            title = stringResource(R.string.overview_block_budgets),
-            emptyText = stringResource(R.string.overview_no_budgets),
-            hasContent = state.budgets.isNotEmpty(),
-            modifier = modifier,
-        ) {
-            state.budgets.forEach { budget ->
-                OverviewProgressRow(
-                    title = budget.name,
-                    value = formatMoney(budget.spent) + " / " + formatMoney(budget.limit),
-                    percent = budget.percent,
-                    over = budget.over,
-                )
-            }
-        }
-
-        OverviewBlock.GOALS -> OverviewPreviewCard(
-            title = stringResource(R.string.overview_block_goals),
-            emptyText = stringResource(R.string.overview_no_goals),
-            hasContent = state.goals.isNotEmpty(),
-            modifier = modifier,
-        ) {
-            state.goals.forEach { goal ->
-                OverviewProgressRow(
-                    title = goal.name,
-                    value = formatMoney(goal.current) + " / " + formatMoney(goal.target),
-                    percent = goal.percent,
-                    over = false,
-                )
-            }
-        }
-
-        OverviewBlock.SUBSCRIPTIONS -> SubscriptionsBlock(
-            monthly = state.subscriptionsMonthly,
-            count = state.subscriptionCount,
-            nextDue = state.nextSubscription,
+        OverviewBlock.GOALS -> GoalsTile(
+            state = state,
+            onOpen = { onOpenRoute(Routes.GOALS) },
             modifier = modifier,
         )
 
-        OverviewBlock.INSIGHTS -> InsightsBlock(
-            summary = state.insights,
+        OverviewBlock.ASSETS -> AssetsTile(
+            state = state,
+            onOpen = { onOpenRoute(Routes.ASSETS) },
+            modifier = modifier,
+        )
+
+        OverviewBlock.SUBSCRIPTIONS -> SubscriptionsTile(
+            state = state,
+            onOpen = { onOpenRoute(Routes.RECURRING) },
+            modifier = modifier,
+        )
+
+        OverviewBlock.INSIGHTS -> InsightsTile(
+            state = state,
+            onOpen = { onOpenRoute(Routes.INSIGHTS) },
             modifier = modifier,
         )
     }
-
 }
 
-/** The shared block container: one tonal card with a hairline rim. */
+/** One Overview card: a 24 dp tonal container with a hairline rim and an optional door. */
 @Composable
-private fun OverviewCard(
+private fun OverviewTile(
+    title: String,
     modifier: Modifier = Modifier,
-    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+    icon: ImageVector? = null,
+    trailing: String? = null,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
+    val haptics = LocalTalexHaptics.current
+    val clickModifier = if (onClick != null) {
+        Modifier.tactilePressable(role = Role.Button) {
+            haptics?.perform(Feel.Tap)
+            onClick()
+        }
+    } else {
+        Modifier
+    }
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().then(clickModifier),
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = androidx.compose.foundation.BorderStroke(
+        border = BorderStroke(
             width = 1.dp,
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
         ),
@@ -993,118 +1068,123 @@ private fun OverviewCard(
         Column(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
-            content = content,
-        )
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (trailing != null) {
+                    Text(
+                        text = trailing,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+                if (onClick != null) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            content()
+        }
     }
 }
 
-/** A tonal card with one large metric and a short hint (Investments). */
 @Composable
-private fun OverviewValueCard(
+private fun OverviewEmptyText(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** A name/value row shared by the Investments and Subscriptions previews. */
+@Composable
+private fun OverviewCompactRow(
     title: String,
-    value: Money,
-    hint: String,
-    modifier: Modifier = Modifier,
+    trailing: String,
+    subtitle: String? = null,
 ) {
-    OverviewCard(modifier = modifier) {
-        Text(text = title, style = MaterialTheme.typography.titleMedium)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         Text(
-            text = formatMoney(value),
-            style = MaterialTheme.typography.headlineSmall,
+            text = trailing,
+            style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
             modifier = Modifier.amountSemantics(),
         )
-        Text(
-            text = hint,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun AssetsBlock(
-    assets: Money,
-    liabilities: Money,
-    modifier: Modifier = Modifier,
-) {
-    OverviewCard(modifier = modifier) {
-        Text(
-            text = stringResource(R.string.overview_block_assets),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        MetricTile(
-            title = stringResource(R.string.overview_assets),
-            value = formatMoney(assets),
-            hint = stringResource(R.string.overview_assets_hint),
-            share = null,
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            valueStyle = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f),
-        )
-        MetricTile(
-            title = stringResource(R.string.overview_liabilities),
-            value = formatMoney(liabilities),
-            hint = stringResource(R.string.overview_liabilities_hint),
-            share = null,
-            containerColor = if (liabilities.amountMinor > 0L) {
-                MaterialTheme.colorScheme.errorContainer
-            } else {
-                MaterialTheme.colorScheme.secondaryContainer
-            },
-            contentColor = if (liabilities.amountMinor > 0L) {
-                MaterialTheme.colorScheme.onErrorContainer
-            } else {
-                MaterialTheme.colorScheme.onSecondaryContainer
-            },
-            valueStyle = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f),
-        )
-        }
     }
 }
 
 /** A titled card with up to three progress rows, or a quiet empty hint. */
-@Composable
-private fun OverviewPreviewCard(
-    title: String,
-    emptyText: String,
-    hasContent: Boolean,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    OverviewCard(modifier = modifier) {
-        Text(text = title, style = MaterialTheme.typography.titleMedium)
-        if (hasContent) {
-            content()
-        } else {
-            Text(
-                text = emptyText,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
 @Composable
 private fun OverviewProgressRow(
     title: String,
     value: String,
     percent: Double,
     over: Boolean,
+    caption: String? = null,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (caption != null) {
+                    Text(
+                        text = caption,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
             Text(
                 text = value,
                 style = MaterialTheme.typography.bodySmall,
@@ -1129,72 +1209,351 @@ private fun OverviewProgressRow(
 }
 
 @Composable
-private fun SubscriptionsBlock(
-    monthly: Money,
-    count: Int,
-    nextDue: LocalDate?,
+private fun InvestmentsTile(
+    state: OverviewViewModel.UiState,
+    onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val date = nextDue?.format(
-        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault()),
-    )
-    OverviewPreviewCard(
-        title = stringResource(R.string.overview_block_subscriptions),
-        emptyText = stringResource(R.string.overview_no_subscriptions),
-        hasContent = count > 0,
+    OverviewTile(
+        title = stringResource(R.string.overview_block_investments),
+        icon = Icons.Outlined.TrendingUp,
+        trailing = if (state.investmentCount > 0) {
+            pluralStringResource(
+                R.plurals.overview_investment_accounts,
+                state.investmentCount,
+                state.investmentCount,
+            )
+        } else {
+            null
+        },
+        onClick = onOpen,
         modifier = modifier,
     ) {
-        Text(
-            text = formatMoney(monthly),
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.amountSemantics(),
-        )
-        Text(
-            text = pluralStringResource(R.plurals.overview_subscription_count, count, count),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (date != null) {
+        if (state.investmentCount == 0) {
+            OverviewEmptyText(stringResource(R.string.overview_no_investments))
+        } else {
             Text(
-                text = stringResource(R.string.overview_next_due, date),
-                style = MaterialTheme.typography.bodySmall,
+                text = formatMoney(state.investments),
+                style = MaterialTheme.typography.headlineSmall,
+                maxLines = 1,
+                modifier = Modifier.amountSemantics(),
+            )
+            state.investmentPreviews.forEach { account ->
+                OverviewCompactRow(
+                    title = account.name,
+                    trailing = formatMoney(account.balance),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BudgetsTile(
+    state: OverviewViewModel.UiState,
+    monthShort: String,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OverviewTile(
+        title = stringResource(R.string.overview_block_budgets),
+        icon = Icons.Outlined.AccountBalanceWallet,
+        trailing = monthShort,
+        onClick = onOpen,
+        modifier = modifier,
+    ) {
+        if (state.budgets.isEmpty()) {
+            OverviewEmptyText(stringResource(R.string.overview_no_budgets))
+        } else {
+            if (state.budgetCount > 1) {
+                val totalRatio = if (state.budgetLimitTotal.amountMinor > 0L) {
+                    state.budgetSpentTotal.amountMinor.toDouble() / state.budgetLimitTotal.amountMinor
+                } else {
+                    0.0
+                }
+                OverviewProgressRow(
+                    title = stringResource(R.string.overview_total),
+                    value = formatMoney(state.budgetSpentTotal) + " / " +
+                        formatMoney(state.budgetLimitTotal),
+                    percent = totalRatio,
+                    over = state.budgetSpentTotal.amountMinor > state.budgetLimitTotal.amountMinor,
+                )
+            }
+            state.budgets.forEach { budget ->
+                OverviewProgressRow(
+                    title = budget.name,
+                    value = formatMoney(budget.spent) + " / " + formatMoney(budget.limit),
+                    percent = budget.percent,
+                    over = budget.over,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GoalsTile(
+    state: OverviewViewModel.UiState,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OverviewTile(
+        title = stringResource(R.string.overview_block_goals),
+        icon = Icons.Outlined.Savings,
+        onClick = onOpen,
+        modifier = modifier,
+    ) {
+        if (state.goals.isEmpty()) {
+            OverviewEmptyText(stringResource(R.string.overview_no_goals))
+        } else {
+            if (state.goalCount > 1) {
+                val savedRatio = if (state.goalTarget.amountMinor > 0L) {
+                    state.goalSaved.amountMinor.toDouble() / state.goalTarget.amountMinor
+                } else {
+                    0.0
+                }
+                OverviewProgressRow(
+                    title = stringResource(R.string.overview_saved),
+                    value = formatMoney(state.goalSaved) + " / " + formatMoney(state.goalTarget),
+                    percent = savedRatio,
+                    over = false,
+                )
+            }
+            state.goals.take(if (state.goalCount > 1) 2 else 3).forEach { goal ->
+                OverviewProgressRow(
+                    title = goal.name,
+                    value = formatMoney(goal.current) + " / " + formatMoney(goal.target),
+                    percent = goal.percent,
+                    over = false,
+                    caption = goal.targetDate?.let {
+                        stringResource(R.string.overview_goal_due, formatInsightDate(it))
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AssetsTile(
+    state: OverviewViewModel.UiState,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OverviewTile(
+        title = stringResource(R.string.overview_block_assets),
+        icon = Icons.Outlined.AccountBalance,
+        onClick = onOpen,
+        modifier = modifier,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MetricTile(
+                title = stringResource(R.string.overview_assets),
+                value = formatMoney(state.assetsTotal),
+                hint = stringResource(R.string.overview_assets_hint),
+                share = null,
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                valueStyle = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f),
+            )
+            MetricTile(
+                title = stringResource(R.string.overview_liabilities),
+                value = formatMoney(state.liabilitiesTotal),
+                hint = stringResource(R.string.overview_liabilities_hint),
+                share = null,
+                containerColor = if (state.liabilitiesTotal.amountMinor > 0L) {
+                    MaterialTheme.colorScheme.errorContainer
+                } else {
+                    MaterialTheme.colorScheme.secondaryContainer
+                },
+                contentColor = if (state.liabilitiesTotal.amountMinor > 0L) {
+                    MaterialTheme.colorScheme.onErrorContainer
+                } else {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                },
+                valueStyle = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.overview_net_assets),
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = formatMoney(state.netAssets),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.amountSemantics(),
             )
         }
     }
 }
 
 @Composable
-private fun InsightsBlock(
-    summary: OverviewViewModel.InsightSummary,
+private fun SubscriptionsTile(
+    state: OverviewViewModel.UiState,
+    onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    OverviewPreviewCard(
-        title = stringResource(R.string.overview_block_insights),
-        emptyText = stringResource(R.string.overview_no_insights),
-        hasContent = summary.total > 0,
+    OverviewTile(
+        title = stringResource(R.string.overview_block_subscriptions),
+        icon = Icons.Outlined.Repeat,
+        trailing = if (state.subscriptionCount > 0) {
+            pluralStringResource(
+                R.plurals.overview_subscription_count,
+                state.subscriptionCount,
+                state.subscriptionCount,
+            )
+        } else {
+            null
+        },
+        onClick = onOpen,
         modifier = modifier,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            InsightCount(
-                label = stringResource(R.string.overview_insights_alerts),
-                count = summary.alerts,
-                modifier = Modifier.weight(1f),
+        if (state.subscriptionCount == 0 || state.subscriptionPreviews.isEmpty()) {
+            OverviewEmptyText(stringResource(R.string.overview_no_subscriptions))
+        } else {
+            Text(
+                text = formatMoney(state.subscriptionsMonthly),
+                style = MaterialTheme.typography.headlineSmall,
+                maxLines = 1,
+                modifier = Modifier.amountSemantics(),
             )
-            InsightCount(
-                label = stringResource(R.string.overview_insights_advice),
-                count = summary.advice,
-                modifier = Modifier.weight(1f),
+            state.subscriptionPreviews.forEach { subscription ->
+                OverviewCompactRow(
+                    title = subscription.name,
+                    subtitle = formatInsightDate(subscription.nextDue),
+                    trailing = formatMoney(subscription.amount),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InsightsTile(
+    state: OverviewViewModel.UiState,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val feed = state.insightFeed
+    val alert = feed.alerts.firstOrNull()
+    val advice = feed.advice.firstOrNull()
+    val motivation = feed.motivation.firstOrNull()
+    val prediction = feed.predictions.firstOrNull()
+    val alertText = if (alert != null) insightAlertText(alert) else null
+    val adviceText = if (advice != null) insightAdviceText(advice) else null
+    val motivationText = if (motivation != null) insightMotivationText(motivation) else null
+    val predictionText = if (prediction != null) insightPredictionText(prediction) else null
+
+    OverviewTile(
+        title = stringResource(R.string.overview_block_insights),
+        icon = Icons.Outlined.Lightbulb,
+        onClick = onOpen,
+        modifier = modifier,
+    ) {
+        if (feed.isEmpty) {
+            OverviewEmptyText(stringResource(R.string.overview_no_insights))
+        } else {
+            if (alertText != null) {
+                InsightPreviewRow(
+                    icon = Icons.Outlined.NotificationsActive,
+                    container = MaterialTheme.colorScheme.errorContainer,
+                    content = MaterialTheme.colorScheme.onErrorContainer,
+                    text = alertText,
+                )
+            }
+            if (adviceText != null && alertText != null) {
+                InsightPreviewRow(
+                    icon = Icons.Outlined.Lightbulb,
+                    container = MaterialTheme.colorScheme.secondaryContainer,
+                    content = MaterialTheme.colorScheme.onSecondaryContainer,
+                    text = adviceText,
+                )
+            } else if (adviceText != null) {
+                InsightPreviewRow(
+                    icon = Icons.Outlined.Lightbulb,
+                    container = MaterialTheme.colorScheme.secondaryContainer,
+                    content = MaterialTheme.colorScheme.onSecondaryContainer,
+                    text = adviceText,
+                )
+            }
+            if (alertText == null && adviceText == null) {
+                if (motivationText != null) {
+                    InsightPreviewRow(
+                        icon = Icons.Outlined.EmojiEvents,
+                        container = MaterialTheme.colorScheme.primaryContainer,
+                        content = MaterialTheme.colorScheme.onPrimaryContainer,
+                        text = motivationText,
+                    )
+                } else if (predictionText != null) {
+                    InsightPreviewRow(
+                        icon = Icons.Outlined.TrendingUp,
+                        container = MaterialTheme.colorScheme.tertiaryContainer,
+                        content = MaterialTheme.colorScheme.onTertiaryContainer,
+                        text = predictionText,
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                InsightCount(
+                    label = stringResource(R.string.overview_insights_alerts),
+                    count = feed.alerts.size,
+                    modifier = Modifier.weight(1f),
+                )
+                InsightCount(
+                    label = stringResource(R.string.overview_insights_advice),
+                    count = feed.advice.size,
+                    modifier = Modifier.weight(1f),
+                )
+                InsightCount(
+                    label = stringResource(R.string.overview_insights_motivation),
+                    count = feed.motivation.size,
+                    modifier = Modifier.weight(1f),
+                )
+                InsightCount(
+                    label = stringResource(R.string.overview_insights_forecasts),
+                    count = feed.predictions.size,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InsightPreviewRow(
+    icon: ImageVector,
+    container: Color,
+    content: Color,
+    text: String,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = container,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = content,
+                modifier = Modifier.size(18.dp),
             )
-            InsightCount(
-                label = stringResource(R.string.overview_insights_motivation),
-                count = summary.motivation,
-                modifier = Modifier.weight(1f),
-            )
-            InsightCount(
-                label = stringResource(R.string.overview_insights_forecasts),
-                count = summary.predictions,
-                modifier = Modifier.weight(1f),
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodySmall,
+                color = content,
+                modifier = Modifier.padding(start = 8.dp),
             )
         }
     }
@@ -1227,6 +1586,7 @@ private fun NetWorthHero(
     trend: List<Long>,
     savingsRate: Double?,
     haptics: TalexHaptics?,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val today = remember { LocalDate.now() }
@@ -1249,9 +1609,14 @@ private fun NetWorthHero(
     val hidden = LocalAmountsHidden.current
     val chartHidden = stringResource(R.string.cd_chart_hidden)
 
+    val clickModifier = Modifier.tactilePressable(role = Role.Button) {
+        haptics?.perform(Feel.Tap)
+        onClick()
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .then(clickModifier)
             .clip(RoundedCornerShape(28.dp))
             .background(
                 Brush.verticalGradient(
@@ -1388,12 +1753,14 @@ private fun Sparkline(
             .pointerInput(values) {
             awaitEachGesture {
                 val down = awaitFirstDown()
+                down.consume()
                 onPress()
                 onSelect(indexAt(down.position.x, size.width, values.size))
                 while (true) {
                     val event = awaitPointerEvent()
                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
                     if (!change.pressed) {
+                        change.consume()
                         onRelease()
                         break
                     }
@@ -1459,6 +1826,7 @@ private fun indexAt(x: Float, width: Int, count: Int): Int {
 @Composable
 private fun CapitalTrio(
     state: OverviewViewModel.UiState,
+    onOpenRoute: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val total = (state.works.amountMinor + state.idle.amountMinor + state.lost.amountMinor)
@@ -1481,6 +1849,7 @@ private fun CapitalTrio(
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 valueStyle = MaterialTheme.typography.titleLarge,
+                onClick = { onOpenRoute(Routes.ASSETS) },
                 modifier = Modifier.weight(1f),
             )
             MetricTile(
@@ -1491,6 +1860,7 @@ private fun CapitalTrio(
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 valueStyle = MaterialTheme.typography.titleLarge,
+                onClick = { onOpenRoute(Routes.ACCOUNTS) },
                 modifier = Modifier.weight(1f),
             )
         }
@@ -1509,6 +1879,7 @@ private fun CapitalTrio(
             } else {
                 MaterialTheme.colorScheme.onSurface
             },
+            onClick = { onOpenRoute(Routes.RECURRING) },
         )
     }
 }
@@ -1525,6 +1896,7 @@ private fun CapitalProfile(
     roles: List<Pair<CapitalRole, Money>>,
     risks: List<Pair<RiskTier, Money>>,
     riskyShare: Double?,
+    modifier: Modifier = Modifier,
 ) {
     val roleSegments = roles.map { (role, money) ->
         ProfileSegment(capitalRoleLabel(role), money.amountMinor, money, roleColor(role))
@@ -1532,7 +1904,11 @@ private fun CapitalProfile(
     val riskSegments = risks.map { (risk, money) ->
         ProfileSegment(riskTierLabel(risk), money.amountMinor, money, riskColor(risk))
     }
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    OverviewTile(
+        title = stringResource(R.string.overview_block_profile),
+        icon = Icons.Outlined.PieChart,
+        modifier = modifier,
+    ) {
         ProfileCard(
             title = stringResource(R.string.capital_by_role),
             segments = roleSegments,
@@ -1651,18 +2027,33 @@ private fun MonthlyCashFlow(
     income: Money,
     expenses: Money,
     months: List<Pair<Long, Long>>,
+    savingsRate: Double?,
+    month: YearMonth,
+    monthShort: String,
+    onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    OverviewCard(modifier = modifier) {
-        Text(
-            text = stringResource(R.string.overview_block_cash_flow),
-            style = MaterialTheme.typography.titleMedium,
-        )
+    val previous = months.getOrNull(months.size - 2)
+    val incomeDelta = deltaPercent(income.amountMinor, previous?.first)
+    val expenseDelta = deltaPercent(expenses.amountMinor, previous?.second)
+    val incomeHint = incomeDelta?.let {
+        stringResource(R.string.overview_delta_vs_last_month, signedPercent(it))
+    } ?: monthShort
+    val expenseHint = expenseDelta?.let {
+        stringResource(R.string.overview_delta_vs_last_month, signedPercent(it))
+    } ?: monthShort
+    OverviewTile(
+        title = stringResource(R.string.overview_block_cash_flow),
+        icon = Icons.Outlined.SwapHoriz,
+        trailing = monthShort,
+        onClick = onOpen,
+        modifier = modifier,
+    ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricTile(
                 title = stringResource(R.string.month_income),
                 value = formatMoney(income),
-                hint = stringResource(R.string.this_month),
+                hint = incomeHint,
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 valueStyle = MaterialTheme.typography.titleLarge,
@@ -1671,31 +2062,43 @@ private fun MonthlyCashFlow(
             MetricTile(
                 title = stringResource(R.string.month_expenses),
                 value = formatMoney(expenses),
-                hint = stringResource(R.string.this_month),
+                hint = expenseHint,
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 valueStyle = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f),
             )
         }
+        if (savingsRate != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SavingsRatePill(savingsRate)
+            }
+        }
         if (months.any { it.first > 0L || it.second > 0L }) {
-            CashFlowBars(months)
+            CashFlowBars(months, month)
         }
     }
 }
 
+private fun deltaPercent(current: Long, previous: Long?): Double? {
+    if (previous == null || previous <= 0L) return null
+    return (current - previous).toDouble() / previous
+}
+
+private fun signedPercent(value: Double): String =
+    String.format(Locale.getDefault(), "%+.0f%%", value * 100)
+
 /** Six paired bars: income above the baseline, expenses beside it. */
 @Composable
-private fun CashFlowBars(months: List<Pair<Long, Long>>) {
+private fun CashFlowBars(months: List<Pair<Long, Long>>, month: YearMonth) {
     val max = months.maxOfOrNull { maxOf(it.first, it.second) }?.coerceAtLeast(1L) ?: 1L
     val formatter = remember { DateTimeFormatter.ofPattern("LLL", Locale.getDefault()) }
-    val now = YearMonth.now()
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         months.forEachIndexed { index, (inc, exp) ->
-            val month = now.minusMonths((months.size - 1 - index).toLong())
+            val barMonth = month.minusMonths((months.size - 1 - index).toLong())
             Column(
                 modifier = Modifier.weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -1721,7 +2124,7 @@ private fun CashFlowBars(months: List<Pair<Long, Long>>) {
                     )
                 }
                 Text(
-                    text = month.format(formatter).removeSuffix("."),
+                    text = barMonth.format(formatter).removeSuffix("."),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1730,143 +2133,70 @@ private fun CashFlowBars(months: List<Pair<Long, Long>>) {
     }
 }
 
-/** A donut of this month's spending with a compact legend. */
+/** Spending tile: ranked categories and the donut share one card and one toggle. */
 @Composable
-private fun SpendingDonut(
+private fun SpendingTile(
     categories: List<OverviewViewModel.CategoryTotal>,
     monthExpenses: Money,
+    monthShort: String,
+    showDonut: Boolean,
+    onModeChange: (Boolean) -> Unit,
+    onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val fallback = remember { SeedColor.entries.map { Color(it.argb) } }
-    val total = monthExpenses.amountMinor.coerceAtLeast(0L)
-    val other = stringResource(R.string.overview_donut_other)
-    // The category's own colour, the same one the list and analytics use.
-    val slices = categories.mapIndexed { index, item ->
-        Triple(
-            item.category.name,
-            item.amount.amountMinor,
-            if (item.color != 0L) Color(item.color) else fallback[index % fallback.size],
+    OverviewTile(
+        title = stringResource(R.string.overview_block_categories),
+        icon = Icons.Outlined.Category,
+        trailing = monthShort,
+        onClick = onOpen,
+        modifier = modifier,
+    ) {
+        TalexSegmentedPicker(
+            options = listOf(false, true),
+            selected = showDonut,
+            label = { donut ->
+                stringResource(
+                    if (donut) R.string.overview_spending_donut else R.string.overview_spending_list,
+                )
+            },
+            onSelect = onModeChange,
         )
-    }.toMutableList()
-    val shown = slices.sumOf { it.second }
-    val rest = total - shown
-    if (rest > 0L) slices += Triple(other, rest, MaterialTheme.colorScheme.outline)
-    OverviewCard(modifier = modifier) {
-        Text(
-            text = stringResource(R.string.overview_block_donut),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        if (total <= 0L || slices.isEmpty()) {
-            Text(
-                text = stringResource(R.string.top_categories_empty),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        if (showDonut) {
+            SpendingDonutContent(
+                categories = categories,
+                monthExpenses = monthExpenses,
+                monthShort = monthShort,
             )
         } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Box(modifier = Modifier.size(132.dp), contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.matchParentSize()) {
-                        val stroke = 18.dp.toPx()
-                        val inset = stroke / 2 + 2.dp.toPx()
-                        val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
-                        var start = -90f
-                        val gap = if (slices.size > 1) 1.5f else 0f
-                        slices.forEachIndexed { index, (_, amount, color) ->
-                            val share = amount.toFloat() / total.toFloat()
-                            val sweep = (share * 360f - gap).coerceAtLeast(0.5f)
-                            drawArc(
-                                color = color,
-                                startAngle = start + gap / 2f,
-                                sweepAngle = sweep,
-                                useCenter = false,
-                                topLeft = Offset(inset, inset),
-                                size = arcSize,
-                                style = Stroke(width = stroke),
-                            )
-                            start += share * 360f
-                        }
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = stringResource(R.string.this_month),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = formatMoney(monthExpenses),
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            modifier = Modifier.amountSemantics(),
-                        )
-                    }
-                }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    slices.take(5).forEach { (name, amount, color) ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(10.dp)
-                                    .clip(CircleShape)
-                                    .background(color),
-                            )
-                            Text(
-                                text = name,
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f).padding(start = 6.dp),
-                            )
-                            Text(
-                                text = formatPercent(amount.toDouble() / total),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
+            SpendingList(
+                categories = categories,
+                monthExpenses = monthExpenses,
+            )
         }
     }
 }
 
 @Composable
-private fun TopCategories(
+private fun SpendingList(
     categories: List<OverviewViewModel.CategoryTotal>,
     monthExpenses: Money,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = stringResource(R.string.top_categories),
-            style = MaterialTheme.typography.titleLarge,
-        )
-        if (categories.isEmpty()) {
-            Text(
-                text = stringResource(R.string.top_categories_empty),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            TalexSegmentedGroup {
-                categories.forEachIndexed { index, total ->
-                    val share = if (monthExpenses.amountMinor > 0) {
-                        total.amount.amountMinor.toFloat() / monthExpenses.amountMinor.toFloat()
-                    } else {
-                        null
-                    }
-                    CategoryRow(
-                        total = total,
-                        share = share,
-                        index = index,
-                        count = categories.size,
-                    )
+    if (categories.isEmpty()) {
+        OverviewEmptyText(stringResource(R.string.top_categories_empty))
+    } else {
+        TalexSegmentedGroup {
+            categories.forEachIndexed { index, total ->
+                val share = if (monthExpenses.amountMinor > 0) {
+                    total.amount.amountMinor.toFloat() / monthExpenses.amountMinor.toFloat()
+                } else {
+                    null
                 }
+                CategoryRow(
+                    total = total,
+                    share = share,
+                    index = index,
+                    count = categories.size,
+                )
             }
         }
     }
@@ -1879,6 +2209,11 @@ private fun CategoryRow(
     index: Int,
     count: Int,
 ) {
+    val barColor = if (total.color != 0L) {
+        Color(total.color)
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1902,15 +2237,119 @@ private fun CategoryRow(
             )
         }
         if (share != null) {
-            LinearProgressIndicator(
-                progress = { share.coerceIn(0f, 1f) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(CircleShape),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LinearProgressIndicator(
+                    progress = { share.coerceIn(0f, 1f) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(8.dp)
+                        .clip(CircleShape),
+                    color = barColor,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                )
+                Text(
+                    text = formatPercent(share.toDouble()),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+/** A donut of the selected month's spending with a compact legend. */
+@Composable
+private fun SpendingDonutContent(
+    categories: List<OverviewViewModel.CategoryTotal>,
+    monthExpenses: Money,
+    monthShort: String,
+) {
+    val fallback = remember { SeedColor.entries.map { Color(it.argb) } }
+    val total = monthExpenses.amountMinor.coerceAtLeast(0L)
+    val other = stringResource(R.string.overview_donut_other)
+    // The category's own colour, the same one the list and analytics use.
+    val slices = categories.mapIndexed { index, item ->
+        Triple(
+            item.category.name,
+            item.amount.amountMinor,
+            if (item.color != 0L) Color(item.color) else fallback[index % fallback.size],
+        )
+    }.toMutableList()
+    val shown = slices.sumOf { it.second }
+    val rest = total - shown
+    if (rest > 0L) slices += Triple(other, rest, MaterialTheme.colorScheme.outline)
+    if (total <= 0L || slices.isEmpty()) {
+        OverviewEmptyText(stringResource(R.string.top_categories_empty))
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Box(modifier = Modifier.size(132.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.matchParentSize()) {
+                    val stroke = 18.dp.toPx()
+                    val inset = stroke / 2 + 2.dp.toPx()
+                    val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
+                    var start = -90f
+                    val gap = if (slices.size > 1) 1.5f else 0f
+                    slices.forEachIndexed { index, (_, amount, color) ->
+                        val share = amount.toFloat() / total.toFloat()
+                        val sweep = (share * 360f - gap).coerceAtLeast(0.5f)
+                        drawArc(
+                            color = color,
+                            startAngle = start + gap / 2f,
+                            sweepAngle = sweep,
+                            useCenter = false,
+                            topLeft = Offset(inset, inset),
+                            size = arcSize,
+                            style = Stroke(width = stroke),
+                        )
+                        start += share * 360f
+                    }
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = monthShort,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = formatMoney(monthExpenses),
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        modifier = Modifier.amountSemantics(),
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                slices.take(5).forEach { (name, amount, color) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(color),
+                        )
+                        Text(
+                            text = name,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(start = 6.dp),
+                        )
+                        Text(
+                            text = formatPercent(amount.toDouble() / total),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -1924,7 +2363,6 @@ internal fun overviewBlockLabel(block: OverviewBlock): Int = when (block) {
     OverviewBlock.CAPITAL_PROFILE -> R.string.overview_block_profile
     OverviewBlock.CASH_FLOW -> R.string.overview_block_cash_flow
     OverviewBlock.CATEGORIES -> R.string.overview_block_categories
-    OverviewBlock.DONUT -> R.string.overview_block_donut
     OverviewBlock.INVESTMENTS -> R.string.overview_block_investments
     OverviewBlock.BUDGETS -> R.string.overview_block_budgets
     OverviewBlock.GOALS -> R.string.overview_block_goals
