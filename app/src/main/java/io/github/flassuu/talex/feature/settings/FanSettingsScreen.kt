@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material3.FilledTonalButton
@@ -45,14 +44,12 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.core.appearance.LocalTalexPaddings
 import io.github.flassuu.talex.core.appearance.TalexPaddings
 import io.github.flassuu.talex.core.navigation.QuickAddType
-import io.github.flassuu.talex.data.preferences.FanPreferences
 import io.github.flassuu.talex.ui.component.DockClearance
 import io.github.flassuu.talex.ui.component.TalexLargeTopBar
 import io.github.flassuu.talex.ui.haptics.Feel
@@ -65,7 +62,14 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 
 private val FanSegmentGap = 2.dp
 
-/** The flat rows rendered by the reorderable list; only [Sector] rows drag. */
+private enum class FanZone { ACTIVE, AVAILABLE }
+
+/**
+ * A single flat list of the items rendered in the reorderable [LazyColumn], in
+ * exact order. The `reorderable` library reports flat `LazyColumn` indices, so
+ * the rendered list and this list match one to one. Headers, the intro, limits
+ * and reset button are not wrapped in [ReorderableItem] and never accept drops.
+ */
 private sealed interface FanSlot {
     val key: String
 
@@ -73,20 +77,16 @@ private sealed interface FanSlot {
         override val key = "intro"
     }
 
-    data class Header(val title: String) : FanSlot {
-        override val key = "header-$title"
+    data class Header(val zone: FanZone) : FanSlot {
+        override val key = "header-${zone.name.lowercase()}"
     }
 
-    data class Sector(val type: QuickAddType) : FanSlot {
-        override val key = "sector-${type.key}"
+    data class Type(val type: QuickAddType, val zone: FanZone) : FanSlot {
+        override val key = "type-${type.key}"
     }
 
-    data class Available(val type: QuickAddType) : FanSlot {
-        override val key = "available-${type.key}"
-    }
-
-    data class Placeholder(val placeholder: Boolean = false) : FanSlot {
-        override val key = "placeholder-available"
+    data class Placeholder(val zone: FanZone = FanZone.AVAILABLE) : FanSlot {
+        override val key = "placeholder-${zone.name.lowercase()}"
     }
 
     data class Reset(val placeholder: Boolean = false) : FanSlot {
@@ -98,77 +98,155 @@ private sealed interface FanSlot {
     }
 }
 
-private fun buildFanSlots(active: List<QuickAddType>): List<FanSlot> = buildList {
+private data class FanLists(
+    val active: List<QuickAddType>,
+    val available: List<QuickAddType>,
+)
+
+private fun buildFanSlots(
+    active: List<QuickAddType>,
+    available: List<QuickAddType> = QuickAddType.entries.filter { it !in active },
+): List<FanSlot> = buildList {
     add(FanSlot.Intro())
-    add(FanSlot.Header("sectors"))
-    active.forEach { add(FanSlot.Sector(it)) }
-    add(FanSlot.Header("available"))
-    val available = QuickAddType.entries.filter { it !in active }
+    add(FanSlot.Header(FanZone.ACTIVE))
+    active.forEach { add(FanSlot.Type(it, FanZone.ACTIVE)) }
+    add(FanSlot.Header(FanZone.AVAILABLE))
     if (available.isEmpty()) {
-        add(FanSlot.Placeholder())
+        add(FanSlot.Placeholder(FanZone.AVAILABLE))
     } else {
-        available.forEach { add(FanSlot.Available(it)) }
+        available.forEach { add(FanSlot.Type(it, FanZone.AVAILABLE)) }
     }
     add(FanSlot.Limits())
     add(FanSlot.Reset())
 }
 
-private fun sectorsOf(slots: List<FanSlot>): List<QuickAddType> =
-    slots.filterIsInstance<FanSlot.Sector>().map { it.type }
+private fun slotsToLists(slots: List<FanSlot>): FanLists {
+    val active = mutableListOf<QuickAddType>()
+    val available = mutableListOf<QuickAddType>()
+    var zone = FanZone.ACTIVE
+    for (slot in slots) {
+        when (slot) {
+            is FanSlot.Header -> zone = slot.zone
+            is FanSlot.Type -> {
+                if (zone == FanZone.ACTIVE) active.add(slot.type) else available.add(slot.type)
+            }
+
+            else -> Unit
+        }
+    }
+    return FanLists(active = active, available = available)
+}
 
 /**
- * Applies a drag only when both ends are sector rows, so a row can be reordered
- * inside the fan but never dragged into the "add" list or over a header.
+ * Applies the library's move to the flat slot list, matching
+ * `add(to.index, removeAt(from.index))` semantics. A row dragged across the
+ * headers switches zones; dropping onto the placeholder fills that zone.
  */
 private fun applyFanMove(
     slots: List<FanSlot>,
     from: LazyListItemInfo,
     to: LazyListItemInfo,
 ): List<FanSlot> {
-    if (from.index == to.index) return slots
-    val fromSlot = slots.getOrNull(from.index) as? FanSlot.Sector ?: return slots
-    if (slots.getOrNull(to.index) !is FanSlot.Sector) return slots
+    val fromIndex = from.index
+    val toIndex = to.index
+    if (fromIndex == toIndex) return slots
+    if (fromIndex !in slots.indices || toIndex !in slots.indices) return slots
+    val fromSlot = slots[fromIndex] as? FanSlot.Type ?: return slots
+    val toSlot = slots[toIndex]
+    val targetZone = when (toSlot) {
+        is FanSlot.Type -> toSlot.zone
+        is FanSlot.Placeholder -> toSlot.zone
+        else -> return slots
+    }
+    if (fromSlot.zone == targetZone && toSlot is FanSlot.Type && toSlot.type == fromSlot.type) {
+        return slots
+    }
+    val moved = fromSlot.copy(zone = targetZone)
     val mutable = slots.toMutableList()
-    mutable.removeAt(from.index)
-    mutable.add(to.index.coerceIn(0, mutable.size), fromSlot)
+    mutable.removeAt(fromIndex)
+    if (toSlot is FanSlot.Placeholder) {
+        val placeholderIndex = if (fromIndex < toIndex) toIndex - 1 else toIndex
+        if (placeholderIndex in mutable.indices) {
+            mutable[placeholderIndex] = moved
+        }
+    } else {
+        mutable.add(toIndex, moved)
+    }
     return mutable
 }
+
+private fun isFanCountValid(active: List<QuickAddType>): Boolean =
+    active.size in QuickAddType.MIN_SECTORS..QuickAddType.MAX_SECTORS
 
 @Composable
 fun FanSettingsScreen(
     onBack: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
-    val active by viewModel.fanSectors.collectAsStateWithLifecycle()
+    val activeSectors by viewModel.fanSectors.collectAsStateWithLifecycle()
     val haptics = LocalTalexHaptics.current
     val paddings = LocalTalexPaddings.current
     val rowHeight = 42.dp + paddings.medium
     val headerHeight = 36.dp + paddings.medium
     val lazyListState = rememberLazyListState()
 
-    val slotsState = remember { mutableStateOf(buildFanSlots(active)) }
+    val slotsState = remember { mutableStateOf(buildFanSlots(activeSectors)) }
     val dragging = remember { mutableStateOf(false) }
     var sectorsAlert by remember { mutableStateOf(0) }
-    LaunchedEffect(active) {
-        if (!dragging.value) slotsState.value = buildFanSlots(active)
+    LaunchedEffect(activeSectors) {
+        if (!dragging.value && slotsToLists(slotsState.value).active != activeSectors) {
+            slotsState.value = buildFanSlots(activeSectors)
+        }
     }
-    val currentActive = sectorsOf(slotsState.value)
-    val available = QuickAddType.entries.filter { it !in currentActive }
+    val current = slotsToLists(slotsState.value)
+    val currentActive = current.active
+    val available = current.available
 
     fun commitSlots(next: List<FanSlot>) {
         slotsState.value = next
-        viewModel.setFan(sectorsOf(next))
+        viewModel.setFan(slotsToLists(next).active)
     }
 
-    fun moveBy(type: QuickAddType, delta: Int) {
-        val current = sectorsOf(slotsState.value).toMutableList()
-        val index = current.indexOf(type)
+    fun moveWithin(zone: FanZone, type: QuickAddType, delta: Int) {
+        val lists = slotsToLists(slotsState.value)
+        val list = (if (zone == FanZone.ACTIVE) lists.active else lists.available).toMutableList()
+        val index = list.indexOf(type)
         if (index < 0) return
-        val target = (index + delta).coerceIn(0, current.lastIndex)
+        val target = (index + delta).coerceIn(0, list.lastIndex)
         if (target == index) return
-        current.add(target, current.removeAt(index))
-        slotsState.value = buildFanSlots(current)
-        viewModel.setFan(current)
+        list.add(target, list.removeAt(index))
+        val nextActive = if (zone == FanZone.ACTIVE) list else lists.active
+        val nextAvailable = if (zone == FanZone.AVAILABLE) list else lists.available
+        commitSlots(buildFanSlots(nextActive, nextAvailable))
+    }
+
+    fun moveToZone(type: QuickAddType, target: FanZone) {
+        val lists = slotsToLists(slotsState.value)
+        val nextActive = lists.active.toMutableList()
+        val nextAvailable = lists.available.toMutableList()
+        nextActive.remove(type)
+        nextAvailable.remove(type)
+        if (target == FanZone.ACTIVE) nextActive.add(type) else nextAvailable.add(type)
+        if (!isFanCountValid(nextActive)) {
+            sectorsAlert++
+            haptics?.perform(Feel.Reject)
+            return
+        }
+        haptics?.perform(Feel.Confirm)
+        commitSlots(buildFanSlots(nextActive, nextAvailable))
+    }
+
+    fun finishDrag() {
+        dragging.value = false
+        val next = slotsState.value
+        if (!isFanCountValid(slotsToLists(next).active)) {
+            sectorsAlert++
+            slotsState.value = buildFanSlots(activeSectors)
+            haptics?.perform(Feel.Reject)
+        } else {
+            commitSlots(next)
+            haptics?.perform(Feel.Confirm)
+        }
     }
 
     val reorderState = rememberReorderableLazyListState(lazyListState) { from, to ->
@@ -211,7 +289,7 @@ fun FanSettingsScreen(
                     }
 
                     is FanSlot.Header -> {
-                        val sectorsHeader = slot.title == "sectors"
+                        val sectorsHeader = slot.zone == FanZone.ACTIVE
                         FanHeader(
                             title = if (sectorsHeader) {
                                 stringResource(R.string.settings_fan_sectors)
@@ -229,63 +307,48 @@ fun FanSettingsScreen(
                         )
                     }
 
-                    is FanSlot.Sector -> {
-                        val index = currentActive.indexOf(slot.type)
+                    is FanSlot.Type -> {
+                        val zoneList = if (slot.zone == FanZone.ACTIVE) currentActive else available
+                        val index = zoneList.indexOf(slot.type)
                         ReorderableItem(reorderState, key = slot.key) { isDragging ->
-                            FanSectorRow(
+                            FanTypeRow(
                                 type = slot.type,
+                                zone = slot.zone,
                                 height = rowHeight,
-                                shape = fanRowShape(index, currentActive.size),
+                                shape = fanRowShape(index, zoneList.size),
                                 isDragging = isDragging,
                                 paddings = paddings,
-                                onMoveUp = { moveBy(slot.type, -1) },
-                                onMoveDown = { moveBy(slot.type, 1) },
-                                onRemove = {
-                                    haptics?.perform(Feel.Fall)
-                                    viewModel.toggleFan(slot.type)
+                                onMoveUp = { moveWithin(slot.zone, slot.type, -1) },
+                                onMoveDown = { moveWithin(slot.zone, slot.type, 1) },
+                                onMoveToZone = {
+                                    moveToZone(
+                                        slot.type,
+                                        if (slot.zone == FanZone.ACTIVE) {
+                                            FanZone.AVAILABLE
+                                        } else {
+                                            FanZone.ACTIVE
+                                        },
+                                    )
                                 },
-                                removeEnabled = currentActive.size > QuickAddType.MIN_SECTORS,
                                 handleModifier = Modifier
                                     .draggableHandle(
                                         onDragStarted = {
                                             dragging.value = true
                                             haptics?.perform(Feel.Press)
                                         },
-                                        onDragStopped = {
-                                            dragging.value = false
-                                            commitSlots(slotsState.value)
-                                            haptics?.perform(Feel.Confirm)
-                                        },
+                                        onDragStopped = { finishDrag() },
                                     )
                                     .clearAndSetSemantics { },
                             )
                         }
                     }
 
-                    is FanSlot.Available -> {
-                        val index = available.indexOf(slot.type)
-                        AvailableTypeRow(
-                            type = slot.type,
+                    is FanSlot.Placeholder -> ReorderableItem(reorderState, key = slot.key) {
+                        FanPlaceholderRow(
                             height = rowHeight,
-                            shape = fanRowShape(index, available.size),
                             paddings = paddings,
-                            enabled = currentActive.size < QuickAddType.MAX_SECTORS,
-                            onClick = {
-                                if (currentActive.size < QuickAddType.MAX_SECTORS) {
-                                    haptics?.perform(Feel.Tap)
-                                    viewModel.toggleFan(slot.type)
-                                } else {
-                                    sectorsAlert++
-                                    haptics?.perform(Feel.Reject)
-                                }
-                            },
                         )
                     }
-
-                    is FanSlot.Placeholder -> FanPlaceholderRow(
-                        height = rowHeight,
-                        paddings = paddings,
-                    )
 
                     is FanSlot.Limits -> Text(
                         text = stringResource(R.string.settings_fan_limits),
@@ -388,32 +451,30 @@ private fun FanPlaceholderRow(height: Dp, paddings: TalexPaddings) {
 }
 
 @Composable
-private fun FanSectorRow(
+private fun FanTypeRow(
     type: QuickAddType,
+    zone: FanZone,
     height: Dp,
     shape: Shape,
     isDragging: Boolean,
     paddings: TalexPaddings,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
-    onRemove: () -> Unit,
-    removeEnabled: Boolean,
+    onMoveToZone: () -> Unit,
     handleModifier: Modifier = Modifier,
 ) {
     val label = stringResource(type.labelRes)
-    val removeLabel = stringResource(R.string.settings_fan_remove)
     val moveUp = stringResource(R.string.settings_navigation_move_up)
     val moveDown = stringResource(R.string.settings_navigation_move_down)
-    val actions = buildList {
-        if (removeEnabled) {
-            add(CustomAccessibilityAction(removeLabel) { onRemove(); true })
-        }
-        add(CustomAccessibilityAction(moveUp) { onMoveUp(); true })
-        add(CustomAccessibilityAction(moveDown) { onMoveDown(); true })
-    }
+    val zoneAction = stringResource(
+        if (zone == FanZone.ACTIVE) R.string.settings_fan_remove else R.string.settings_fan_add,
+    )
+    val actions = listOf(
+        CustomAccessibilityAction(zoneAction) { onMoveToZone(); true },
+        CustomAccessibilityAction(moveUp) { onMoveUp(); true },
+        CustomAccessibilityAction(moveDown) { onMoveDown(); true },
+    )
     Surface(
-        onClick = onRemove,
-        enabled = removeEnabled,
         modifier = Modifier.fillMaxWidth().height(height),
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -444,62 +505,6 @@ private fun FanSectorRow(
                     imageVector = Icons.Outlined.DragHandle,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AvailableTypeRow(
-    type: QuickAddType,
-    height: Dp,
-    shape: Shape,
-    paddings: TalexPaddings,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val label = stringResource(type.labelRes)
-    val addLabel = stringResource(R.string.settings_fan_add)
-    val content = if (enabled) {
-        MaterialTheme.colorScheme.onSurface
-    } else {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-    }
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(height),
-        shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(start = paddings.medium, end = paddings.medium),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = type.icon,
-                contentDescription = null,
-                tint = if (enabled) type.accent() else content,
-                modifier = Modifier.size(22.dp),
-            )
-            Spacer(Modifier.width(paddings.small + paddings.tiny))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.titleMedium,
-                color = content,
-                modifier = Modifier.weight(1f),
-            )
-            Box(
-                modifier = Modifier.size(48.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Add,
-                    contentDescription = addLabel,
-                    tint = content,
-                    modifier = Modifier.size(20.dp),
                 )
             }
         }

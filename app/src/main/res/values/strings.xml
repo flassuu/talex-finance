@@ -731,7 +731,7 @@
     <string name="calculator_size_expanded">Larger</string>
     <string name="calculator_auto_open_title">Auto-open on new transaction</string>
     <string name="calculator_auto_open_hint">Show the calculator as soon as a transaction form opens</string>
-    <string name="settings_fan_description">Hold the plus button and swipe up, then release on a sector to open that transaction type. Choose two to five sectors, drag the handles to order them from left to right, and tap a sector to remove it.</string>
+    <string name="settings_fan_description">Hold the plus button and swipe up, then release on a sector to open that transaction type. Choose two to five sectors and drag the handles to order them from left to right; drag types between the two lists to add or remove them.</string>
     <string name="settings_fan_sectors">Sectors</string>
     <string name="settings_fan_available">Add a type</string>
     <string name="settings_fan_limits">Keep between two and five sectors</string>

@@ -706,7 +706,7 @@
     <string name="calculator_size_expanded">Більший</string>
     <string name="calculator_auto_open_title">Автовідкриття при створенні транзакції</string>
     <string name="calculator_auto_open_hint">Показувати калькулятор одразу при відкритті форми транзакції</string>
-    <string name="settings_fan_description">Затисніть кнопку плюс і проведіть угору, потім відпустіть на секторі, щоб відкрити цей тип операції. Виберіть від двох до п’яти секторів, перетягніть ручки, щоб задати порядок зліва направо, і торкніться сектора, щоб прибрати його.</string>
+    <string name="settings_fan_description">Затисніть кнопку плюс і проведіть угору, потім відпустіть на секторі, щоб відкрити цей тип операції. Виберіть від двох до п’яти секторів і перетягніть ручки, щоб задати порядок зліва направо; перетягуйте типи між двома списками, щоб додати або прибрати їх.</string>
     <string name="settings_fan_sectors">Сектори</string>
     <string name="settings_fan_available">Додати тип</string>
     <string name="settings_fan_limits">Тримайте від двох до п’яти секторів</string>

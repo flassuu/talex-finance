@@ -11,7 +11,7 @@ All notable changes to Talex are documented here. The format follows
 - Appearance, Security, Insights, Backup and restore, Currency, Language and About now share one settings style: the same section headings, grouped cards and `titleMedium` card titles; Dynamic color sits below the color scheme, and the animation speed card matches the other cards.
 - Overview no longer shows the edit-layout action; its editor is reached from Settings > Layouts, and the empty state points there.
 - The calculator panel is trimmed further in both sizes (96 dp header and 6 dp key-row gaps) so it sits cleanly below the transaction card; its digit layout is chosen from a horizontal list of digit-only schematic keypad cards.
-- The Overview layout, Navigation and Fan editors share the same row geometry and drag handles, with handles centered on fixed-width count pills; the Fan active rows keep the handle and remove by tap, available types show the add icon again, and an empty available list shows a placeholder. All layout section headers show a count pill, with limits such as `3/3` on the Dock and `3/5` on the Fan.
+- The Overview layout, Navigation and Fan editors share the same row geometry and drag handles, with handles centered on fixed-width count pills; every Fan row has a drag handle and types move between Sectors and Add a type by drag, with a placeholder when every type is active. All layout section headers show a count pill, with limits such as `3/3` on the Dock and `3/5` on the Fan.
 
 ### Added
 

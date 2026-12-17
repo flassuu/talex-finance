@@ -730,7 +730,7 @@
     <string name="calculator_size_expanded">Größer</string>
     <string name="calculator_auto_open_title">Automatisch öffnen bei neuer Buchung</string>
     <string name="calculator_auto_open_hint">Rechner sofort anzeigen, wenn ein Buchungsformular öffnet</string>
-    <string name="settings_fan_description">Halte die Plus-Taste und wische nach oben, dann lasse auf einem Segment los, um diesen Buchungstyp zu öffnen. Wähle zwei bis fünf Segmente, ziehe die Griffe, um sie von links nach rechts zu ordnen, und tippe auf ein Segment, um es zu entfernen.</string>
+    <string name="settings_fan_description">Halte die Plus-Taste und wische nach oben, dann lasse auf einem Segment los, um diesen Buchungstyp zu öffnen. Wähle zwei bis fünf Segmente und ziehe die Griffe, um sie von links nach rechts zu ordnen; ziehe Typen zwischen den beiden Listen, um sie hinzuzufügen oder zu entfernen.</string>
     <string name="settings_fan_sectors">Segmente</string>
     <string name="settings_fan_available">Typ hinzufügen</string>
     <string name="settings_fan_limits">Halte zwei bis fünf Segmente</string>
