@@ -628,11 +628,6 @@ fun OverviewScreen(
             TalexActionsCapsule(
                 actions = listOf(
                     TalexCapsuleAction(
-                        icon = Icons.Outlined.CalendarMonth,
-                        contentDescription = stringResource(R.string.overview_month_picker_title),
-                        onClick = { monthSwitcherOpen = !monthSwitcherOpen },
-                    ),
-                    TalexCapsuleAction(
                         icon = if (amountsHidden) Icons.Outlined.VisibilityOff
                         else Icons.Outlined.Visibility,
                         contentDescription = stringResource(
@@ -640,6 +635,11 @@ fun OverviewScreen(
                             else R.string.overview_hide_amounts,
                         ),
                         onClick = privacy::toggle,
+                    ),
+                    TalexCapsuleAction(
+                        icon = Icons.Outlined.CalendarMonth,
+                        contentDescription = stringResource(R.string.overview_month_picker_title),
+                        onClick = { monthSwitcherOpen = !monthSwitcherOpen },
                     ),
                     TalexCapsuleAction(
                         icon = Icons.Outlined.Home,

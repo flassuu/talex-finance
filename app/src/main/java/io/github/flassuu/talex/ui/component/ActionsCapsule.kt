@@ -1,7 +1,6 @@
 package io.github.flassuu.talex.ui.component
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -27,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -73,15 +71,6 @@ fun TalexActionsCapsule(
         }
     }
 
-    val capsule by animateColorAsState(
-        targetValue = if (expanded) {
-            MaterialTheme.colorScheme.surfaceContainer
-        } else {
-            Color.Transparent
-        },
-        animationSpec = tween(180),
-        label = "actionsCapsule",
-    )
     val dotsRotation by animateFloatAsState(
         targetValue = if (expanded) -90f else 0f,
         animationSpec = tween(180),
@@ -92,7 +81,7 @@ fun TalexActionsCapsule(
         modifier = modifier
             .height(48.dp)
             .clip(CircleShape)
-            .background(capsule),
+            .background(MaterialTheme.colorScheme.surfaceContainer),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AnimatedVisibility(

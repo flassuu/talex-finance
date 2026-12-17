@@ -490,9 +490,9 @@ visual hierarchy (D-043):
 1. **Top bar:** expressive `Overview` title (`headlineLarge` ExtraBold) on the
    left; a **Search history** shortcut and the shared three-dot action capsule
    on the right. The capsule holds:
+   - **Hide/Show amounts** (`Visibility` / `VisibilityOff`, `Feel.ToggleOn/Off`);
    - **Month switcher** (`CalendarMonth`) toggling the month panel with the
      same expand-and-fade logic as the transaction filter bar;
-   - **Hide/Show amounts** (`Visibility` / `VisibilityOff`, `Feel.ToggleOn/Off`);
    - **Edit layout** shortcut (opens the Overview layout editor directly).
    The month panel uses the transaction date-field look (`surfaceContainer`
    16 dp rounded boxes): previous/next month buttons and a centred month button.
@@ -635,13 +635,15 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
      every key, `Feel.Tick` on a caret tap, `Feel.Confirm` on `✓`, and
      `Feel.Reject` with a shake on an invalid expression.
 5. **Top-bar actions capsule and dock confirmation:**
-   - The shared `TalexActionsCapsule` turns top-bar actions into a plain
-     three-dot button that grows a tonal capsule (`surfaceContainer`) from the
-     right with a horizontal expand-and-fade; the three-dot icon rotates `90°`
-     counterclockwise into horizontal dots while open. It is used on the entry
-     form, account detail and Overview. Tapping the button folds it back, tapping
-     an action runs it and folds the capsule, and five quiet seconds collapse it
-     automatically.
+   - The shared `TalexActionsCapsule` keeps a `surfaceContainer` circle behind
+     its three-dot button even when closed, so the closed and open states share
+     the same grey backing; it grows a capsule from the right with a horizontal
+     expand-and-fade, and the three-dot icon rotates `90°` counterclockwise into
+     horizontal dots while open. It is used on the entry form, account detail
+     and Overview. Tapping the button folds it back, tapping an action runs it
+     and folds the capsule, and five quiet seconds collapse it automatically.
+     Card overflow buttons (`TalexMoreMenuButton`) keep the same always-visible
+     circular backing in `surfaceContainerHigh`.
    - On the entry form the capsule holds `Save`, the refund action when it
      applies and `Delete`.
    - Once the form holds a positive amount and a category (or a refund target or
