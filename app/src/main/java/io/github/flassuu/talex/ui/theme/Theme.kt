@@ -1,5 +1,9 @@
 package io.github.flassuu.talex.ui.theme
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
@@ -8,9 +12,12 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import io.github.flassuu.talex.core.appearance.AppearanceState
 import io.github.flassuu.talex.core.appearance.LocalTalexPaddings
 import io.github.flassuu.talex.core.appearance.ThemeMode
@@ -52,6 +59,15 @@ fun TalexTheme(
     }
     val typography = remember(appearance.font) { talexTypography(appearance.font) }
     val paddings = rememberTalexPaddings(appearance.density)
+    val view = LocalView.current
+    val windowBackground = colorScheme.background.toArgb()
+    SideEffect {
+        // Keep the window behind the transparent system bars on the active theme
+        // colour, including after an Activity recreation for a language change.
+        view.context.findActivity()?.window?.setBackgroundDrawable(
+            ColorDrawable(windowBackground),
+        )
+    }
     CompositionLocalProvider(
         LocalFrostedBlurEnabled provides appearance.frostedBlur,
         LocalFrostedBlurRadius provides appearance.blurRadius,
@@ -65,6 +81,12 @@ fun TalexTheme(
             content = content,
         )
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 private fun talexColorScheme(
