@@ -349,11 +349,13 @@ centre and the pill and FAB share the available width:
     (ADR-0050). One gesture spans the pill and the FAB so the finger can travel
     from a slot to an item and back. Touching the pill, changing route or
     opening the calculator closes the menu.
-  - **Fan-to-FAB handoff:** entering the FAB's bounds closes the fan immediately
-    even at the FAB's top edge (not only past the row's close gap), hands the
-    rest of the gesture to the speed-dial, and clears the plus ownership so
-    subsequent movement on the FAB cannot fall back to slot mode and leave an
-    open menu behind on release.
+  - **Fan/plus-to-FAB handoff:** entering the FAB's bounds closes any open fan
+    immediately even at the FAB's top edge (not only past the row's close gap),
+    whether the finger arrives from the fan, through the plus or directly from
+    the plus, and hands the rest of the gesture to the speed-dial. The gesture
+    stays in drag mode so no dock slot is highlighted underneath the open menu,
+    and the plus ownership cannot fall back to slot mode or leave an open menu
+    behind on release.
 
 ### 7.3 Auto-hide on scroll
 

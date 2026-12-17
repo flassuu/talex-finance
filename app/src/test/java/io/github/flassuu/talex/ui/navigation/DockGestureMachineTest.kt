@@ -494,6 +494,48 @@ class DockGestureMachineTest {
     }
 
     @Test
+    fun swipingFromThePlusDirectlyToTheFabOpensTheSpeedDialWithoutASlotHighlight() {
+        val machine = DockGestureMachine()
+        down(machine, point(onPlus = true))
+
+        val toFab = machine.onMove(
+            point(dx = 80f, dy = -20f, rootY = dockTop + 20f, onFab = true),
+            config,
+        )
+        assertTrue(toFab.any { it == DockEffect.OpenMenu })
+        assertFalse(toFab.opensFan())
+        assertTrue(toFab.any { it == DockEffect.DragOn })
+        assertEquals(DockMode.Menu, machine.mode)
+        assertNull(machine.hoveredSlot)
+        assertNull(machine.hoveredSector)
+    }
+
+    @Test
+    fun fanDroppedOntoThePlusThenOntoTheFabOpensTheSpeedDial() {
+        val machine = DockGestureMachine()
+        down(machine, point(onPlus = true))
+        machine.onMove(point(dy = -70f, onPlus = true), config)
+        assertTrue(machine.fanOpen)
+
+        val ontoPlus = machine.onMove(
+            point(dy = -15f, rootY = dockTop + 15f, onPlus = true),
+            config,
+        )
+        assertTrue(ontoPlus.closesFan())
+        assertEquals(DockMode.Plus, machine.mode)
+
+        val ontoFab = machine.onMove(
+            point(dx = 80f, dy = 5f, rootY = dockTop + 20f, onFab = true),
+            config,
+        )
+        assertTrue(ontoFab.any { it == DockEffect.OpenMenu })
+        assertTrue(ontoFab.any { it == DockEffect.DragOn })
+        assertEquals(DockMode.Menu, machine.mode)
+        assertNull(machine.hoveredSlot)
+        assertNull(machine.hoveredSector)
+    }
+
+    @Test
     fun draggingBackOntoTheFabReopensTheSpeedDialInsteadOfTheFan() {
         val machine = DockGestureMachine()
         down(machine, point(onFab = true))

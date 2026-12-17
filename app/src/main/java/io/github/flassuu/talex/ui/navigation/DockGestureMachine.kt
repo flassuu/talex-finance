@@ -206,7 +206,7 @@ internal class DockGestureMachine {
             (startedOnFab && !leftFabZone && !point.onPlusColumn)
         val crossedUp = !fabOwned &&
             point.rootY <= point.dockTopY - config.fanOpenGapPx
-        val flickUp = plusHovered && vertical && rise >= config.openThresholdPx
+        val flickUp = plusHovered && !point.onFab && vertical && rise >= config.openThresholdPx
         if (!saveReady && (mode != DockMode.Menu || leftFabZone || point.onPlusColumn) &&
             (crossedUp || flickUp)
         ) {
@@ -240,14 +240,11 @@ internal class DockGestureMachine {
 
             point.onFab -> {
                 leavePlus(this)
-                // A gesture that started on the plus belongs to the plus/fan: even
-                // if the finger drifts over the FAB (which is wider when it shows
-                // the active destination's label), it must not open the speed-dial.
-                if (!startedOnPlus) {
-                    enterMenu(point, this)
-                } else {
-                    mode = DockMode.Slots
-                }
+                // Every entry onto the FAB owns the speed-dial, including one
+                // from the plus or the fan. Keep the drag alive so the current
+                // dock slot is not highlighted underneath the open menu.
+                add(DockEffect.DragOn)
+                enterMenu(point, this)
             }
 
             point.onPill -> {
@@ -444,6 +441,8 @@ internal class DockGestureMachine {
             plusEntryY = null
             startedOnPlus = false
             out += DockEffect.HighlightPlus(false)
+            // The gesture becomes a speed-dial drag: no slot is highlighted.
+            out += DockEffect.DragOn
             enterMenu(point, out)
             return
         }
