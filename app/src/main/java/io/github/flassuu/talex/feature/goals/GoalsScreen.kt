@@ -205,7 +205,7 @@ fun GoalsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val sort = rememberListSort("goals", GoalSortOptions, GoalSort.NAME_ASC.key)
     val goals = remember(state.goals, sort.key) {
-        state.goals.sortedWith(GoalSort.comparator(sort.key))
+        state.goals.sortedWith(goalComparator(sort.key))
     }
 
     TalexScreen(
@@ -459,31 +459,6 @@ private fun GoalDialog(
             },
         ) {
             DatePicker(state = pickerState)
-        }
-    }
-}
-
-private enum class GoalSort(val key: String) {
-    NAME_ASC("name_asc"),
-    NAME_DESC("name_desc"),
-    PROGRESS_DESC("progress_desc"),
-    TARGET_DATE_ASC("target_date_asc"),
-    ;
-
-    companion object {
-        fun comparator(key: String): Comparator<Goal> = when (key) {
-            PROGRESS_DESC.key -> compareByDescending { goal ->
-                if (goal.targetAmount.amountMinor == 0L) {
-                    0.0
-                } else {
-                    goal.currentAmount.amountMinor.toDouble() / goal.targetAmount.amountMinor
-                }
-            }
-
-            TARGET_DATE_ASC.key -> compareBy<Goal> { it.targetDate == null }
-                .thenBy { it.targetDate ?: LocalDate.MAX }
-            NAME_DESC.key -> compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.name }
-            else -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }
         }
     }
 }

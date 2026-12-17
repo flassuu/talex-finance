@@ -262,16 +262,10 @@ fun BudgetsScreen(viewModel: BudgetsViewModel = hiltViewModel()) {
     val categoryById = state.categories.associateBy { it.id }
     val sort = rememberListSort("budgets", BudgetSortOptions, BudgetSort.NAME_ASC.key)
     val statuses = remember(state.statuses, sort.key, categoryById) {
-        val name: (BudgetStatus) -> String = { status ->
-            categoryById[status.budget.categoryId]?.name.orEmpty()
-        }
-        state.statuses.sortedWith(
-            when (sort.key) {
-                BudgetSort.SPENT_DESC.key -> compareByDescending { it.spent.amountMinor }
-                BudgetSort.PERCENT_DESC.key -> compareByDescending { it.percent }
-                BudgetSort.REMAINING_ASC.key -> compareBy { it.remaining.amountMinor }
-                else -> compareBy(String.CASE_INSENSITIVE_ORDER, name)
-            },
+        sortBudgetStatuses(
+            statuses = state.statuses,
+            sortKey = sort.key,
+            name = { status -> categoryById[status.budget.categoryId]?.name },
         )
     }
     val form = state.form
@@ -548,13 +542,6 @@ private fun BudgetDialog(
             onDismiss = { showPicker = false },
         )
     }
-}
-
-private enum class BudgetSort(val key: String) {
-    NAME_ASC("name_asc"),
-    SPENT_DESC("spent_desc"),
-    PERCENT_DESC("percent_desc"),
-    REMAINING_ASC("remaining_asc"),
 }
 
 private val BudgetSortOptions = listOf(

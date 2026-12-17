@@ -85,12 +85,15 @@ import io.github.flassuu.talex.domain.model.Category
 import io.github.flassuu.talex.domain.model.CategoryKind
 import io.github.flassuu.talex.domain.model.EntryType
 import io.github.flassuu.talex.domain.model.Frequency
+import io.github.flassuu.talex.domain.model.Rate
 import io.github.flassuu.talex.domain.model.RecurringInput
 import io.github.flassuu.talex.domain.model.RecurringRule
 import io.github.flassuu.talex.domain.repository.AccountRepository
 import io.github.flassuu.talex.domain.repository.CategoryRepository
 import io.github.flassuu.talex.data.preferences.CategoryColorPreferences
+import io.github.flassuu.talex.domain.repository.RateRepository
 import io.github.flassuu.talex.domain.repository.RecurringRepository
+import io.github.flassuu.talex.domain.repository.SettingsRepository
 import io.github.flassuu.talex.ui.component.EmptyStateCard
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.categoryDisplayName
@@ -127,6 +130,8 @@ class RecurringViewModel @Inject constructor(
     categoryRepository: CategoryRepository,
     private val colorPreferences: CategoryColorPreferences,
     private val undoBus: UndoBus,
+    settingsRepository: SettingsRepository,
+    rateRepository: RateRepository,
 ) : ViewModel() {
 
     data class FormState(
@@ -157,11 +162,13 @@ class RecurringViewModel @Inject constructor(
         val activeExpenseTotals: List<Money> = emptyList(),
         val activeIncomeTotals: List<Money> = emptyList(),
         val colors: Map<String, Long> = emptyMap(),
+        val baseCurrency: CurrencyCode = CurrencyCode.EUR,
+        val rates: List<Rate> = emptyList(),
     )
 
     private val local = MutableStateFlow(Local())
 
-    val uiState: StateFlow<UiState> = combine(
+    private val baseState = combine(
         recurringRepository.observeRules(),
         accountRepository.observeAccounts(),
         categoryRepository.observeCategories(),
@@ -189,6 +196,17 @@ class RecurringViewModel @Inject constructor(
                 .map { (currency, list) -> Money(list.sumOf { monthlyAmount(it) }, currency) }
                 .sortedBy { it.currency.value },
         )
+    }
+
+    private val market = combine(
+        settingsRepository.observeBaseCurrency(),
+        rateRepository.observeAll(),
+    ) { base, rates ->
+        (base ?: CurrencyCode.EUR) to rates
+    }
+
+    val uiState: StateFlow<UiState> = combine(baseState, market) { state, (base, rates) ->
+        state.copy(baseCurrency = base, rates = rates)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
     fun openCreate() {
@@ -313,15 +331,12 @@ class RecurringViewModel @Inject constructor(
 fun RecurringScreen(viewModel: RecurringViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val sort = rememberListSort("recurring", RecurringSortOptions, RecurringSort.NEXT_DUE_ASC.key)
-    val rules = remember(state.rules, sort.key) {
-        state.rules.sortedWith(
-            when (sort.key) {
-                RecurringSort.AMOUNT_DESC.key -> compareByDescending { it.amount.amountMinor }
-                RecurringSort.NAME_ASC.key ->
-                    compareBy(String.CASE_INSENSITIVE_ORDER) { it.description }
-                else -> compareBy<RecurringRule> { it.nextDueDate }
-                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.description }
-            },
+    val rules = remember(state.rules, sort.key, state.baseCurrency, state.rates) {
+        sortRecurringRules(
+            rules = state.rules,
+            sortKey = sort.key,
+            baseCurrency = state.baseCurrency,
+            rates = state.rates,
         )
     }
 
@@ -792,12 +807,6 @@ private fun frequencyLabel(frequency: Frequency): String = stringResource(
         Frequency.YEARLY -> R.string.frequency_yearly
     },
 )
-
-private enum class RecurringSort(val key: String) {
-    NEXT_DUE_ASC("next_due_asc"),
-    AMOUNT_DESC("amount_desc"),
-    NAME_ASC("name_asc"),
-}
 
 private val RecurringSortOptions = listOf(
     ListSortOption(RecurringSort.NEXT_DUE_ASC.key, R.string.sort_next_due),

@@ -686,6 +686,25 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
     with `"tnum"` values, and accessible TalkBack summaries.
   - The category donut, its legend dots and its share bars all use each
     category's own colour, so the screen matches the transaction list.
+- **List sorting (ADR-0058):**
+  - Transactions, accounts, categories, goals, budgets and recurring rules keep
+    their screen-specific option sets and persisted keys; transactions use the
+    filter sheet's sort section, the others the shared sort menu.
+  - Every comparator is deterministic (final tie-breaker by id), uses a
+    locale-aware case-insensitive `Collator` for names with blank values last,
+    and compares money in the active base currency using stored rates; a
+    missing rate places that item last.
+  - Transactions sort date groups newest/oldest, amounts by base-currency
+    magnitude, type in the canonical income/expense/transfer/refund order, and
+    account or full category path by display name (split lines included,
+    uncategorised last). Accounts keep their type-group order and sort by name
+    or base-currency balance inside each group. Categories keep Expense/Income
+    and parent groups; sorting orders parents and children, and unnecessary
+    first promotes a parent group when the parent or any child is marked.
+    Budgets sort by base-currency spent, progress or remaining; goals by exact
+    progress ratio or target date with undated last; recurring rules put active
+    items first, then next due date, and amount sorts by base-currency
+    magnitude. Filters and pickers reuse the same name comparator.
 
 ### 8.5 Settings and Appearance (Tomato Architecture)
 

@@ -24,6 +24,8 @@ All notable changes to Talex are documented here. The format follows
 - The animation speed slider now also scales the staggered tile and FAB-menu appearance delays, while the calculator caret blinks in real time and ignores the speed.
 - Navigation layout no longer flashes the default order before the persisted one when opened, and a way-over-limit drop flashes the counter red once, fades it out and shakes it horizontally with a reject haptic.
 - The Fan editor rebuilds its flat list on every drop so the Available placeholder returns after the last type moves into Sectors, letting types be dragged back to the lower list again.
+- List sorting matches its labels across transactions, accounts, categories, goals, budgets and recurring rules: locale-aware names, deterministic tie-breakers, base-currency amounts, magnitude amount sorts including recurring rules, canonical transaction type order, full category paths for splits, active-first recurring next-due order, and unnecessary-first category groups that consider children.
+- Account balances and recurring amounts in different currencies are compared in the base currency, and filter/picker lists use the same locale-aware name comparator.
 
 ## [0.9.1] - 2026-12-12
 

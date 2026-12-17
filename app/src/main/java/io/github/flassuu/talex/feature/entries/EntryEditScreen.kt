@@ -88,6 +88,8 @@ import io.github.flassuu.talex.core.money.MoneyFormat
 import io.github.flassuu.talex.domain.money.AmountCalculator
 import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
+import io.github.flassuu.talex.core.sort.collatorComparator
+import io.github.flassuu.talex.core.sort.localeCollator
 import io.github.flassuu.talex.core.undo.UndoBus
 import io.github.flassuu.talex.domain.model.Account
 import io.github.flassuu.talex.domain.model.Category
@@ -139,7 +141,6 @@ import java.math.RoundingMode
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
-import java.util.Locale
 import javax.inject.Inject
 import kotlin.math.abs
 
@@ -1498,14 +1499,16 @@ private fun CategoryPickerDialog(
 }
 
 private fun flattenCategories(categories: List<Category>): List<Pair<Category, Int>> {
+    val collator = localeCollator()
+    val byName = collatorComparator<Category>(collator) { it.name }.thenBy { it.id }
     val childrenByParent = categories.filter { it.parentId != null }.groupBy { it.parentId }
     val result = mutableListOf<Pair<Category, Int>>()
     categories.filter { it.parentId == null }
-        .sortedBy { it.name.lowercase(Locale.ROOT) }
+        .sortedWith(byName)
         .forEach { parent ->
             result.add(parent to 0)
             childrenByParent[parent.id]
-                ?.sortedBy { it.name.lowercase(Locale.ROOT) }
+                ?.sortedWith(byName)
                 ?.forEach { child -> result.add(child to 1) }
         }
     return result

@@ -369,29 +369,6 @@ fun CategoriesScreen(
     }
 }
 
-private data class CategoryGroupData(
-    val parent: Category,
-    val children: List<Category>,
-)
-
-private fun categoryGroups(
-    categories: List<Category>,
-    kind: CategoryKind,
-    sortKey: String = CategorySort.NAME_ASC.key,
-): List<CategoryGroupData> {
-    val ofKind = categories.filter { it.kind == kind }
-    val childrenByParent = ofKind.filter { it.parentId != null }.groupBy { it.parentId }
-    val comparator = CategorySort.comparator(sortKey)
-    return ofKind.filter { it.parentId == null }
-        .sortedWith(comparator)
-        .map { parent ->
-            CategoryGroupData(
-                parent = parent,
-                children = childrenByParent[parent.id].orEmpty().sortedWith(comparator),
-            )
-        }
-}
-
 @Composable
 private fun CategoryGroup(
     group: CategoryGroupData,
@@ -802,22 +779,6 @@ private fun ColorPalette(
 
 private fun contrastOn(color: Color): Color =
     if (color.luminance() > 0.5f) Color(0xE6000000) else Color(0xE6FFFFFF)
-
-private enum class CategorySort(val key: String) {
-    NAME_ASC("name_asc"),
-    NAME_DESC("name_desc"),
-    UNNECESSARY_FIRST("unnecessary_first"),
-    ;
-
-    companion object {
-        fun comparator(key: String): Comparator<Category> = when (key) {
-            NAME_DESC.key -> compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.name }
-            UNNECESSARY_FIRST.key -> compareByDescending<Category> { it.unnecessary }
-                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }
-            else -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }
-        }
-    }
-}
 
 private val CategorySortOptions = listOf(
     ListSortOption(CategorySort.NAME_ASC.key, R.string.sort_name_asc),

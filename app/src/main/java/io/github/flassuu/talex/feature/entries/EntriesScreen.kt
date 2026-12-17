@@ -83,14 +83,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.core.money.CurrencyCode
+import io.github.flassuu.talex.core.sort.collatorComparator
+import io.github.flassuu.talex.core.sort.localeCollator
 import io.github.flassuu.talex.ui.component.TalexMenu
 import io.github.flassuu.talex.domain.model.Account
 import io.github.flassuu.talex.domain.model.Category
 import io.github.flassuu.talex.domain.model.Entry
 import io.github.flassuu.talex.domain.model.EntryType
+import io.github.flassuu.talex.domain.model.Rate
 import io.github.flassuu.talex.domain.repository.AccountRepository
 import io.github.flassuu.talex.domain.repository.CategoryRepository
 import io.github.flassuu.talex.domain.repository.EntryRepository
+import io.github.flassuu.talex.domain.repository.RateRepository
+import io.github.flassuu.talex.domain.repository.SettingsRepository
 import io.github.flassuu.talex.data.preferences.CategoryColorPreferences
 import io.github.flassuu.talex.data.preferences.SortPreferences
 import io.github.flassuu.talex.ui.component.EmptyStateCard
@@ -117,23 +123,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
-import kotlin.math.abs
 import javax.inject.Inject
-
-enum class TransactionSort(val key: String) {
-    DATE_DESC("date_desc"),
-    DATE_ASC("date_asc"),
-    AMOUNT_DESC("amount_desc"),
-    AMOUNT_ASC("amount_asc"),
-    TYPE("type"),
-    ACCOUNT("account"),
-    CATEGORY("category"),
-    ;
-
-    companion object {
-        fun fromKey(key: String?): TransactionSort? = entries.firstOrNull { it.key == key }
-    }
-}
 
 private const val SORT_SCREEN = "transactions"
 
@@ -147,6 +137,8 @@ class EntriesViewModel @Inject constructor(
     categoryRepository: CategoryRepository,
     colorPreferences: CategoryColorPreferences,
     private val sortPreferences: SortPreferences,
+    settingsRepository: SettingsRepository,
+    rateRepository: RateRepository,
 ) : ViewModel() {
 
     private val categoryFilter = MutableStateFlow(savedStateHandle.get<String>("categoryId"))
@@ -184,6 +176,18 @@ class EntriesViewModel @Inject constructor(
         val accountId: String?,
     )
 
+    private data class SortEnv(
+        val baseCurrency: CurrencyCode,
+        val rates: List<Rate>,
+    )
+
+    private data class Inputs(
+        val controls: Controls,
+        val filters: Filters,
+        val overrides: Map<String, Long>,
+        val env: SortEnv,
+    )
+
     private val controls = combine(sort, query, categoryFilter) { currentSort, currentQuery, filterId ->
         Controls(currentSort, currentQuery, filterId)
     }
@@ -192,14 +196,31 @@ class EntriesViewModel @Inject constructor(
         Filters(p, t, a)
     }
 
+    private val sortEnv = combine(
+        settingsRepository.observeBaseCurrency(),
+        rateRepository.observeAll(),
+    ) { base, rates ->
+        SortEnv(baseCurrency = base ?: CurrencyCode.EUR, rates = rates)
+    }
+
+    private val inputs = combine(
+        controls,
+        filters,
+        colorPreferences.colors,
+        sortEnv,
+    ) { controls, filters, overrides, env ->
+        Inputs(controls, filters, overrides, env)
+    }
+
     val uiState: StateFlow<UiState> = combine(
         entryRepository.observeAllWithLines(),
         accountRepository.observeAccounts(),
         categoryRepository.observeCategories(),
-        combine(controls, filters, colorPreferences.colors) { c, f, colors -> Triple(c, f, colors) },
-    ) { entries, accounts, categories, (controls, filters, overrides) ->
-        val (currentSort, currentQuery, filterId) = controls
-        val (currentPeriod, currentType, currentAccount) = filters
+        inputs,
+    ) { entries, accounts, categories, inputs ->
+        val (currentSort, currentQuery, filterId) = inputs.controls
+        val (currentPeriod, currentType, currentAccount) = inputs.filters
+        val overrides = inputs.overrides
         val accountsById = accounts.associateBy { it.id }
         val categoryById = categories.associateBy { it.id }
         val colors = categories.associate {
@@ -248,21 +269,14 @@ class EntriesViewModel @Inject constructor(
                     entry.notes?.contains(needle, ignoreCase = true) == true
             }
         }
-        val sorted = when (currentSort) {
-            TransactionSort.DATE_DESC -> filtered.sortedWith(
-                compareByDescending<Entry> { it.date }.thenByDescending { it.id },
-            )
-
-            TransactionSort.DATE_ASC -> filtered.sortedWith(
-                compareBy<Entry> { it.date }.thenBy { it.id },
-            )
-
-            TransactionSort.AMOUNT_DESC -> filtered.sortedByDescending { abs(it.amount.amountMinor) }
-            TransactionSort.AMOUNT_ASC -> filtered.sortedBy { abs(it.amount.amountMinor) }
-            TransactionSort.TYPE -> filtered.sortedBy { it.type.name }
-            TransactionSort.ACCOUNT -> filtered.sortedBy { accountsById[it.accountId]?.name ?: "" }
-            TransactionSort.CATEGORY -> filtered.sortedBy { categoryName(it, categoryById) }
-        }
+        val sorted = sortTransactions(
+            entries = filtered,
+            sort = currentSort,
+            accounts = accountsById,
+            categories = categoryById,
+            baseCurrency = inputs.env.baseCurrency,
+            rates = inputs.env.rates,
+        )
         UiState(
             entries = sorted,
             accounts = accountsById,
@@ -310,10 +324,6 @@ class EntriesViewModel @Inject constructor(
         query.value = ""
     }
 
-    private fun categoryName(entry: Entry, categoryById: Map<String, Category>): String {
-        val id = entry.categoryId ?: entry.lines.firstOrNull()?.categoryId
-        return id?.let { categoryById[it]?.name } ?: ""
-    }
 }
 
 @Composable
@@ -696,9 +706,10 @@ private fun TransactionFilterBar(
                     }
 
                     FilterSheet.CATEGORY -> {
+                        val collator = localeCollator()
                         val options = listOf(null to stringResource(R.string.filter_all_categories)) +
                             state.categories.values
-                                .sortedBy { it.name.lowercase() }
+                                .sortedWith(collatorComparator(collator) { it.name })
                                 .map { it.id to categoryDisplayName(it) }
                         options.forEachIndexed { index, (id, label) ->
                             SegmentedListItem(
@@ -718,9 +729,10 @@ private fun TransactionFilterBar(
                     }
 
                     FilterSheet.ACCOUNT -> {
+                        val collator = localeCollator()
                         val options = listOf(null to stringResource(R.string.filter_all_accounts)) +
                             state.accounts.values
-                                .sortedBy { it.name.lowercase() }
+                                .sortedWith(collatorComparator(collator) { it.name })
                                 .map { it.id to it.name }
                         options.forEachIndexed { index, (id, label) ->
                             SegmentedListItem(

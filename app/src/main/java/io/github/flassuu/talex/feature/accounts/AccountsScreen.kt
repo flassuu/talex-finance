@@ -79,7 +79,9 @@ import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
 import io.github.flassuu.talex.domain.model.Account
 import io.github.flassuu.talex.domain.model.AccountType
+import io.github.flassuu.talex.domain.model.Rate
 import io.github.flassuu.talex.domain.repository.AccountRepository
+import io.github.flassuu.talex.domain.repository.RateRepository
 import io.github.flassuu.talex.domain.repository.SettingsRepository
 import io.github.flassuu.talex.domain.usecase.CreateAccountInput
 import io.github.flassuu.talex.domain.usecase.CreateAccountUseCase
@@ -111,6 +113,7 @@ import javax.inject.Inject
 class AccountsViewModel @Inject constructor(
     private val accountRepository: AccountRepository,
     private val settingsRepository: SettingsRepository,
+    private val rateRepository: RateRepository,
     private val createAccountUseCase: CreateAccountUseCase,
 ) : ViewModel() {
 
@@ -129,6 +132,8 @@ class AccountsViewModel @Inject constructor(
         val showArchived: Boolean = false,
         val form: FormState = FormState(),
         val saving: Boolean = false,
+        val baseCurrency: CurrencyCode = CurrencyCode.EUR,
+        val rates: List<Rate> = emptyList(),
     )
 
     private val createOpen = MutableStateFlow(false)
@@ -136,14 +141,30 @@ class AccountsViewModel @Inject constructor(
     private val form = MutableStateFlow(FormState())
     private val saving = MutableStateFlow(false)
 
-    val uiState: StateFlow<UiState> = combine(
+    private val accountData = combine(
         accountRepository.observeAccounts(),
+        settingsRepository.observeBaseCurrency(),
+        rateRepository.observeAll(),
+    ) { accounts, base, rates ->
+        Triple(accounts, base ?: CurrencyCode.EUR, rates)
+    }
+
+    val uiState: StateFlow<UiState> = combine(
+        accountData,
         createOpen,
         showArchived,
         form,
         saving,
-    ) { accounts, open, archivedVisible, formState, isSaving ->
-        UiState(accounts, open, archivedVisible, formState, isSaving)
+    ) { data, open, archivedVisible, formState, isSaving ->
+        UiState(
+            accounts = data.first,
+            createOpen = open,
+            showArchived = archivedVisible,
+            form = formState,
+            saving = isSaving,
+            baseCurrency = data.second,
+            rates = data.third,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
     fun openCreate() {
@@ -262,11 +283,14 @@ fun AccountsScreen(
                 )
             }
         } else {
+            val comparator = remember(sort.key, state.baseCurrency, state.rates) {
+                accountComparator(sort.key, state.baseCurrency, state.rates)
+            }
             val grouped = visibleAccounts
                 .groupBy { it.type }
                 .toList()
                 .sortedBy { accountTypeOrder.indexOf(it.first) }
-                .map { (type, accounts) -> type to accounts.sortedWith(AccountSort.comparator(sort.key)) }
+                .map { (type, accounts) -> type to accounts.sortedWith(comparator) }
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 contentPadding = dockContentPadding(vertical = 8.dp),
@@ -526,23 +550,6 @@ private fun AccountTypeSelector(selected: AccountType, onSelect: (AccountType) -
                     },
                 )
             }
-        }
-    }
-}
-
-private enum class AccountSort(val key: String) {
-    NAME_ASC("name_asc"),
-    NAME_DESC("name_desc"),
-    BALANCE_DESC("balance_desc"),
-    BALANCE_ASC("balance_asc"),
-    ;
-
-    companion object {
-        fun comparator(key: String): Comparator<Account> = when (key) {
-            BALANCE_DESC.key -> compareByDescending { it.balance.amountMinor }
-            BALANCE_ASC.key -> compareBy { it.balance.amountMinor }
-            NAME_DESC.key -> compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.name }
-            else -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }
         }
     }
 }
