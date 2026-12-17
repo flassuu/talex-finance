@@ -441,6 +441,59 @@ class DockGestureMachineTest {
     }
 
     @Test
+    fun enteringTheFabFromTheFanClosesTheFanAtItsTopEdgeAndOpensTheSpeedDial() {
+        val machine = DockGestureMachine()
+        down(machine, point(onPlus = true))
+        machine.onMove(point(dy = -70f, onPlus = true), config)
+
+        // The FAB's top edge is still inside the fan close gap; entering it must
+        // still close the fan and hand ownership to the speed-dial.
+        val toFab = machine.onMove(
+            point(dx = 80f, dy = -70f, rootY = dockTop + 2f, onFab = true),
+            config,
+        )
+        assertTrue(toFab.closesFan())
+        assertTrue(toFab.any { it == DockEffect.OpenMenu })
+        assertEquals(DockMode.Menu, machine.mode)
+        assertNull(machine.hoveredSector)
+
+        // Further movement on the FAB keeps menu ownership instead of falling
+        // back to Slots and leaving the open menu behind on release.
+        val stillOnFab = machine.onMove(
+            point(dx = 80f, dy = -50f, rootY = dockTop + 20f, onFab = true),
+            config,
+        )
+        assertFalse(stillOnFab.any { it == DockEffect.OpenMenu })
+        assertEquals(DockMode.Menu, machine.mode)
+
+        val effects = release(
+            machine,
+            point(dx = 80f, dy = -50f, rootY = dockTop + 20f, onFab = true),
+            menuOpen = true,
+            held = 300,
+        )
+        assertTrue(effects.any { it == DockEffect.CloseMenu })
+        assertEquals(DockMode.None, machine.mode)
+    }
+
+    @Test
+    fun leavingTheFabAfterEnteringFromTheFanClosesTheSpeedDial() {
+        val machine = DockGestureMachine()
+        down(machine, point(onPlus = true))
+        machine.onMove(point(dy = -70f, onPlus = true), config)
+        machine.onMove(point(dx = 80f, dy = -70f, rootY = dockTop + 30f, onFab = true), config)
+        assertEquals(DockMode.Menu, machine.mode)
+
+        val away = machine.onMove(
+            point(dx = 20f, dy = -10f, rootY = 990f, onPill = true, slot = 1),
+            config,
+        )
+        assertTrue(away.any { it == DockEffect.CloseMenu })
+        assertEquals(DockMode.Slots, machine.mode)
+        assertEquals(1, machine.hoveredSlot)
+    }
+
+    @Test
     fun draggingBackOntoTheFabReopensTheSpeedDialInsteadOfTheFan() {
         val machine = DockGestureMachine()
         down(machine, point(onFab = true))

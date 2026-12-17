@@ -434,21 +434,24 @@ internal class DockGestureMachine {
         config: DockGestureConfig,
         out: MutableList<DockEffect>,
     ) {
+        // Entering the FAB or the plus closes the fan immediately, even near the
+        // top edge of the dock row where the vertical close gap has not been
+        // crossed yet. The FAB then owns the speed-dial, so a fan opened from
+        // the plus must hand ownership over instead of keeping the plus flag.
+        if (point.onFab) {
+            closeFan(out)
+            plusHovered = false
+            plusEntryY = null
+            startedOnPlus = false
+            out += DockEffect.HighlightPlus(false)
+            enterMenu(point, out)
+            return
+        }
         if (point.rootY > point.dockTopY + config.fanCloseGapPx) {
             // Dropping back into the dock row closes the fan and resumes the row
             // gesture at the finger, so the fan pulls straight back into a slot
             // swipe or onto the add button without losing the touch.
-            fanOpen = false
-            hoveredSector = null
-            out += DockEffect.Fan(false)
-            out += DockEffect.HighlightSector(null)
-            if (point.onFab) {
-                plusHovered = false
-                plusEntryY = null
-                out += DockEffect.HighlightPlus(false)
-                enterMenu(point, out)
-                return
-            }
+            closeFan(out)
             if (point.onPlus) {
                 mode = DockMode.Plus
                 plusHovered = true
@@ -476,6 +479,14 @@ internal class DockGestureMachine {
             out += DockEffect.HighlightSector(index)
             if (index != null) out += DockEffect.Haptic(Feel.TickSoft)
         }
+    }
+
+    private fun closeFan(out: MutableList<DockEffect>) {
+        if (!fanOpen) return
+        fanOpen = false
+        hoveredSector = null
+        out += DockEffect.Fan(false)
+        out += DockEffect.HighlightSector(null)
     }
 
     private fun reset() {

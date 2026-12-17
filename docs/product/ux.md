@@ -338,8 +338,10 @@ centre and the pill and FAB share the available width:
     label (`titleSmall`), minimum height `48.dp`.
   - **Entrance and exit:** the items arrive one by one from the FAB upward on
     the M3 spatial spring (fade, half-height slide and `0.86f` scale) with a
-    `36 ms` stagger, and leave in the reverse order with the same stagger, so
-    the menu opens and closes as a sequence rather than a single block.
+    fixed short stagger (`22 ms`), and leave in the reverse order, so the menu
+    opens and closes as a sequence rather than a single block. Hover changes
+    never restart the stagger: hovering a waiting item reveals only that item
+    immediately while the other items keep their slots.
   - **Dual interaction:** tap toggles/selects; hold-and-slide enters drag-picker
     mode with root-coordinate hit-testing of the measured item bands, magnetic
     hover (`1.06f`), `Feel.TickSoft` on hover and `Feel.Tap` on release. A plain
@@ -347,6 +349,11 @@ centre and the pill and FAB share the available width:
     (ADR-0050). One gesture spans the pill and the FAB so the finger can travel
     from a slot to an item and back. Touching the pill, changing route or
     opening the calculator closes the menu.
+  - **Fan-to-FAB handoff:** entering the FAB's bounds closes the fan immediately
+    even at the FAB's top edge (not only past the row's close gap), hands the
+    rest of the gesture to the speed-dial, and clears the plus ownership so
+    subsequent movement on the FAB cannot fall back to slot mode and leave an
+    open menu behind on release.
 
 ### 7.3 Auto-hide on scroll
 

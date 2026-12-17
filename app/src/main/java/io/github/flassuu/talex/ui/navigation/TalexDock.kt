@@ -526,20 +526,24 @@ fun TalexFloatingDock(
                             var shown by remember(overflowIndex, overflow.size) {
                                 mutableStateOf(false)
                             }
-                            LaunchedEffect(
-                                menuState.isOpen,
-                                menuState.hoveredIndex,
-                                overflow.size,
-                            ) {
+                            LaunchedEffect(menuState.isOpen, overflow.size) {
                                 if (!menuState.isOpen) {
                                     shown = false
-                                } else if (menuState.hoveredIndex == overflowIndex) {
-                                    // Hovering an item that is still waiting for
-                                    // its turn shows it at once.
-                                    shown = true
                                 } else {
                                     // Same fixed speed and stagger as the fan tiles.
+                                    // Hover changes must not restart this delay.
                                     motionScaledDelay(((overflow.lastIndex - overflowIndex) * 22).toLong())
+                                    shown = true
+                                }
+                            }
+                            LaunchedEffect(
+                                menuState.isOpen,
+                                menuState.hoveredIndex == overflowIndex,
+                            ) {
+                                // Hovering an item that is still waiting for its
+                                // turn shows it at once; it stays revealed for the
+                                // rest of the open menu.
+                                if (menuState.isOpen && menuState.hoveredIndex == overflowIndex) {
                                     shown = true
                                 }
                             }
