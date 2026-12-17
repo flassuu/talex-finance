@@ -25,6 +25,7 @@ All notable changes to Talex are documented here. The format follows
 
 ### Fixed
 
+- Opening the FAB menu by tap, swipe or hold now moves the highlight off the active dock slot onto the open FAB, and closing the menu restores the slot highlight.
 - Calculator handle flings use the release velocity to choose the snap point: a flick down collapses an expanded panel to compact, a flick up expands it, and catching the handle mid-spring stops the old animation.
 - The animation speed slider now also scales the staggered tile and FAB-menu appearance delays, while the calculator caret blinks in real time and ignores the speed.
 - Navigation layout no longer flashes the default order before the persisted one when opened, and a way-over-limit drop flashes the counter red once, fades it out and shakes it horizontally with a reject haptic.

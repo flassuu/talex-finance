@@ -20,6 +20,48 @@ class FabMenuStateTest {
     }
 
     @Test
+    fun openingTheFabMenuMovesTheHighlightOffTheActiveSlot() {
+        // Opening by tap or hold leaves no drag target, so the menu itself must
+        // clear the active slot's highlight and hand focus to the FAB.
+        assertEquals(
+            -1,
+            dockVisualIndex(
+                fanOpen = false,
+                menuOpen = true,
+                dragActive = false,
+                dragTarget = null,
+                entryFocused = false,
+                activeIndex = 1,
+            ),
+        )
+        // Closing the menu restores the active slot.
+        assertEquals(
+            1,
+            dockVisualIndex(
+                fanOpen = false,
+                menuOpen = false,
+                dragActive = false,
+                dragTarget = null,
+                entryFocused = false,
+                activeIndex = 1,
+            ),
+        )
+        // While swiping across the pill with the menu closed the finger still
+        // owns the highlight.
+        assertEquals(
+            2,
+            dockVisualIndex(
+                fanOpen = false,
+                menuOpen = false,
+                dragActive = true,
+                dragTarget = 2,
+                entryFocused = false,
+                activeIndex = 0,
+            ),
+        )
+    }
+
+    @Test
     fun slotLayoutFindsTheSlotUnderTheFinger() {
         val layout = DockSlotLayout(
             listOf(

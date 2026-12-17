@@ -336,6 +336,9 @@ centre and the pill and FAB share the available width:
     closes the menu on an outside tap.
   - **Each item:** frosted pill (`18.dp` corners, `26.dp` when hovered), icon +
     label (`titleSmall`), minimum height `48.dp`.
+  - **Highlight ownership:** opening the speed-dial by tap, swipe or hold clears
+    the active pill slot's highlight and gives the focus to the FAB, which pops
+    up slightly while open; closing the menu restores the slot highlight.
   - **Entrance and exit:** the items arrive one by one from the FAB upward on
     the M3 spatial spring (fade, half-height slide and `0.86f` scale) with a
     fixed short stagger (`22 ms`), and leave in the reverse order, so the menu

@@ -363,13 +363,16 @@ fun TalexFloatingDock(
     )
     // While dragging, `dragTarget == null` means "no slot highlighted" (over the
     // add button, the FAB or the fan). The open fan takes the whole dock's focus:
-    // no section is highlighted and the plus itself expands.
-    val visualIndex = when {
-        fan.isOpen -> -1
-        dragActive -> dragTarget ?: -1
-        entryFocused -> -1
-        else -> activeIndex
-    }
+    // no section is highlighted and the plus itself expands. The open overflow
+    // menu hands the highlight to the FAB the same way.
+    val visualIndex = dockVisualIndex(
+        fanOpen = fan.isOpen,
+        menuOpen = menuState.isOpen,
+        dragActive = dragActive,
+        dragTarget = dragTarget,
+        entryFocused = entryFocused,
+        activeIndex = activeIndex,
+    )
 
     LaunchedEffect(menuState.isOpen) {
         if (!menuState.isOpen) geometry.bands.clear()
@@ -883,6 +886,25 @@ fun TalexFloatingDock(
     }
 }
 
+/**
+ * Which pill slot owns the highlight. While the fan or the overflow menu is
+ * open no slot is highlighted: the highlight lives on the plus or the FAB.
+ * Returns `-1` for "no slot".
+ */
+internal fun dockVisualIndex(
+    fanOpen: Boolean,
+    menuOpen: Boolean,
+    dragActive: Boolean,
+    dragTarget: Int?,
+    entryFocused: Boolean,
+    activeIndex: Int,
+): Int = when {
+    fanOpen || menuOpen -> -1
+    dragActive -> dragTarget ?: -1
+    entryFocused -> -1
+    else -> activeIndex
+}
+
 @Composable
 private fun slotWeight(selected: Boolean): Float {
     val weight by animateFloatAsState(
@@ -1139,6 +1161,13 @@ private fun FabIsland(
         animationSpec = TalexMotion.SpatialFast,
         label = "fabRotation",
     )
+    // The open FAB takes the highlight from the pill: it pops up a little on
+    // both tap and slide entry while no dock slot stays highlighted.
+    val highlightScale by animateFloatAsState(
+        targetValue = if (menuState.isOpen) 1.06f else 1f,
+        animationSpec = TalexMotion.SpatialFast,
+        label = "fabHighlightScale",
+    )
     val tint = MaterialTheme.colorScheme.primary.copy(
         alpha = (LocalFrostedTintAlpha.current + 0.2f).coerceAtMost(1f),
     )
@@ -1146,6 +1175,10 @@ private fun FabIsland(
 
     Row(
         modifier = modifier
+            .graphicsLayer {
+                scaleX = highlightScale
+                scaleY = highlightScale
+            }
             .heightIn(min = 64.dp)
             .animateContentSize()
             .clip(RoundedCornerShape(corner))
