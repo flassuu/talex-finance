@@ -34,8 +34,10 @@ amounts inverted the apparent expense order, and ties could reorder unpredictabl
 - **Transactions:** date options group by day; type uses the canonical filter
   order (income, expense, transfer, refund, adjustment, opening); account and
   category compare locale-aware display names, with split categories joined
-  from all lines and uncategorised entries last. Ties fall back to date newest
-  and id.
+  from all lines and uncategorised entries last; labels compare their sorted
+  names with unlabelled entries last. Ties fall back to date newest and id.
+  Transaction periods include all time, week, month, year, a custom date range
+  and a single day.
 - **Accounts:** fixed type groups keep their order; name and balance sort only
   inside each group. Balances compare in base currency.
 - **Categories:** Expense and Income sections and parent groups stay fixed;

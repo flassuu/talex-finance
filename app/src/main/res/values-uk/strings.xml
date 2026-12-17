@@ -191,6 +191,7 @@
     <string name="sort_type">Тип</string>
     <string name="sort_account">Рахунок</string>
     <string name="sort_category">Категорія</string>
+    <string name="sort_label">Мітка</string>
     <string name="filtered_by">Фільтр</string>
     <string name="clear_filter">Скинути</string>
     <string name="view_transactions">Переглянути</string>
@@ -924,8 +925,14 @@
     <string name="filter_category">Категорія</string>
     <string name="filter_account">Рахунок</string>
     <string name="filter_all_time">Увесь час</string>
+    <string name="filter_this_week">Цей тиждень</string>
     <string name="filter_this_month">Цей місяць</string>
     <string name="filter_this_year">Цей рік</string>
+    <string name="filter_custom_period">Власний період</string>
+    <string name="filter_single_day">Один день</string>
+    <string name="filter_custom_start_title">Дата початку</string>
+    <string name="filter_custom_end_title">Дата завершення</string>
+    <string name="filter_day_title">Виберіть день</string>
     <string name="filter_all_types">Усі типи</string>
     <string name="filter_all_categories">Усі категорії</string>
     <string name="filter_all_accounts">Усі рахунки</string>

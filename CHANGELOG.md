@@ -26,6 +26,7 @@ All notable changes to Talex are documented here. The format follows
 - The Fan editor rebuilds its flat list on every drop so the Available placeholder returns after the last type moves into Sectors, letting types be dragged back to the lower list again.
 - List sorting matches its labels across transactions, accounts, categories, goals, budgets and recurring rules: locale-aware names, deterministic tie-breakers, base-currency amounts, magnitude amount sorts including recurring rules, canonical transaction type order, full category paths for splits, active-first recurring next-due order, and unnecessary-first category groups that consider children.
 - Account balances and recurring amounts in different currencies are compared in the base currency, and filter/picker lists use the same locale-aware name comparator.
+- Transaction filters add This week, Custom period (start/end pickers) and Single day, move the Sort pill to the end of the filter row, tint active pills and selected filter rows with a muted primary color, and add Label sorting with labels shown in the row subtitle.
 
 ## [0.9.1] - 2026-12-12
 

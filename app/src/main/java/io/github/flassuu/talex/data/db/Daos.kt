@@ -282,6 +282,14 @@ interface LabelDao {
         """,
     )
     suspend fun allEntryLabels(): List<EntryLabelName>
+
+    @Query(
+        """
+        SELECT et.entry_id AS entry_id, t.name AS name FROM entry_labels et
+        INNER JOIN labels t ON t.id = et.label_id
+        """,
+    )
+    fun observeAllEntryLabels(): Flow<List<EntryLabelName>>
 }
 
 @Dao

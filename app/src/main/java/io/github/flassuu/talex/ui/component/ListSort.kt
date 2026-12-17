@@ -6,6 +6,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.IconButton
@@ -84,16 +85,19 @@ fun SortMenuButton(
             ) {
                 TalexSegmentedGroup {
                     state.options.forEachIndexed { index, option ->
+                        val selected = state.key == option.key
                         SegmentedListItem(
                             title = stringResource(option.labelRes),
                             index = index,
                             count = state.options.size,
+                            selected = selected,
                             showChevron = false,
-                            trailingContent = if (state.key == option.key) {
+                            trailingContent = if (selected) {
                                 {
                                     Icon(
                                         imageVector = Icons.Outlined.Check,
                                         contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(20.dp),
                                     )
                                 }

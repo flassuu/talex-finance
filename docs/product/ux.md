@@ -652,12 +652,17 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
 
 - **Transactions (`EntriesScreen`):**
   - Expandable/frosted search and filter bar in the top app bar (search query +
-    category/account/type filter chips).
+    time, type, category, account and sort pills, with Sort last). Active pills
+    and the selected row in a filter sheet use a muted primary tint; inactive
+    pills stay neutral.
+  - The time sheet offers All time, This week, This month, This year, Custom
+    period (start and end date pickers) and Single day (one date picker); the
+    pill shows the chosen range or day.
   - Transactions are grouped by calendar date into **segmented card stacks**
     (`2.dp` gap between entries of the same day, `16.dp` between days) with a
     sticky or bold date header and daily net total.
   - Each row shows a category icon tile (`40.dp`, the category's colour and
-    assigned icon), description + category/account subtitle, tags, and
+    assigned icon), description + category/account/labels subtitle, and
     right-aligned signed amount (`tnum`, emerald/primary for income, `onSurface`
     for expense, muted badge for transfer and refund).
 - **Accounts & Assets (`AccountsScreen`, `AssetsScreen`, `AccountDetailScreen`):**
@@ -695,10 +700,12 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
     and compares money in the active base currency using stored rates; a
     missing rate places that item last.
   - Transactions sort date groups newest/oldest, amounts by base-currency
-    magnitude, type in the canonical income/expense/transfer/refund order, and
+    magnitude, type in the canonical income/expense/transfer/refund order,
     account or full category path by display name (split lines included,
-    uncategorised last). Accounts keep their type-group order and sort by name
-    or base-currency balance inside each group. Categories keep Expense/Income
+    uncategorised last), and labels by locale-aware label name with unlabelled
+    entries last; multiple labels order by their sorted joined names. Accounts
+    keep their type-group order and sort by name or base-currency balance inside
+    each group. Categories keep Expense/Income
     and parent groups; sorting orders parents and children, and unnecessary
     first promotes a parent group when the parent or any child is marked.
     Budgets sort by base-currency spent, progress or remaining; goals by exact

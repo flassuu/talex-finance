@@ -198,6 +198,7 @@
     <string name="sort_type">Typ</string>
     <string name="sort_account">Konto</string>
     <string name="sort_category">Kategorie</string>
+    <string name="sort_label">Label</string>
     <string name="filtered_by">Gefiltert nach</string>
     <string name="clear_filter">Zurücksetzen</string>
     <string name="view_transactions">Ansehen</string>
@@ -905,8 +906,14 @@
     <string name="filter_category">Kategorie</string>
     <string name="filter_account">Konto</string>
     <string name="filter_all_time">Gesamter Zeitraum</string>
+    <string name="filter_this_week">Diese Woche</string>
     <string name="filter_this_month">Dieser Monat</string>
     <string name="filter_this_year">Dieses Jahr</string>
+    <string name="filter_custom_period">Benutzerdefinierter Zeitraum</string>
+    <string name="filter_single_day">Einzelner Tag</string>
+    <string name="filter_custom_start_title">Startdatum</string>
+    <string name="filter_custom_end_title">Enddatum</string>
+    <string name="filter_day_title">Tag auswählen</string>
     <string name="filter_all_types">Alle Typen</string>
     <string name="filter_all_categories">Alle Kategorien</string>
     <string name="filter_all_accounts">Alle Konten</string>

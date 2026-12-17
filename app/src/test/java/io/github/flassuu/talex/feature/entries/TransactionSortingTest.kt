@@ -93,11 +93,13 @@ class TransactionSortingTest {
         entries: List<Entry>,
         sort: TransactionSort,
         locale: Locale = Locale.ENGLISH,
+        labels: Map<String, List<String>> = emptyMap(),
     ) = sortTransactions(
         entries = entries,
         sort = sort,
         accounts = accounts,
         categories = categories,
+        labelsByEntry = labels,
         baseCurrency = euro,
         rates = rate,
         locale = locale,
@@ -157,6 +159,25 @@ class TransactionSortingTest {
         assertEquals(
             listOf("restaurant", "split", "transport", "none"),
             sort(entries, TransactionSort.CATEGORY),
+        )
+    }
+
+    @Test
+    fun labelSortUsesLocaleCollatorAndPutsUnlabelledLast() {
+        val entries = listOf(
+            entry("z", date = LocalDate.of(2026, 1, 1)),
+            entry("a", date = LocalDate.of(2026, 1, 2)),
+            entry("none", date = LocalDate.of(2026, 1, 3)),
+            entry("multi", date = LocalDate.of(2026, 1, 4)),
+        )
+        val labels = mapOf(
+            "z" to listOf("Zebra"),
+            "a" to listOf("Äpfel"),
+            "multi" to listOf("Beta", "Alpha"),
+        )
+        assertEquals(
+            listOf("multi", "a", "z", "none"),
+            sort(entries, TransactionSort.LABEL, Locale.GERMAN, labels),
         )
     }
 

@@ -22,6 +22,7 @@ enum class TransactionSort(val key: String) {
     TYPE("type"),
     ACCOUNT("account"),
     CATEGORY("category"),
+    LABEL("label"),
     ;
 
     companion object {
@@ -48,6 +49,7 @@ internal fun sortTransactions(
     sort: TransactionSort,
     accounts: Map<String, Account>,
     categories: Map<String, Category>,
+    labelsByEntry: Map<String, List<String>> = emptyMap(),
     baseCurrency: CurrencyCode,
     rates: List<Rate>,
     locale: Locale = Locale.getDefault(),
@@ -84,6 +86,20 @@ internal fun sortTransactions(
 
         TransactionSort.CATEGORY -> {
             val paths = entries.associate { it.id to categoryPath(it, categories, collator) }
+            collatorComparator<Entry>(collator) { paths[it.id] }
+                .thenByDescending { it.date }
+                .thenByDescending { it.id }
+        }
+
+        TransactionSort.LABEL -> {
+            val paths = entries.associate { entry ->
+                entry.id to labelsByEntry[entry.id]
+                    .orEmpty()
+                    .filter { it.isNotBlank() }
+                    .sortedWith(collator)
+                    .takeIf { it.isNotEmpty() }
+                    ?.joinToString(" · ")
+            }
             collatorComparator<Entry>(collator) { paths[it.id] }
                 .thenByDescending { it.date }
                 .thenByDescending { it.id }

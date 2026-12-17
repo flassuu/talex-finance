@@ -139,6 +139,7 @@ fun SegmentedListItem(
     leadingContent: (@Composable () -> Unit)? = null,
     trailingText: String? = null,
     trailingContent: (@Composable () -> Unit)? = null,
+    selected: Boolean = false,
     onClick: (() -> Unit)? = null,
     showChevron: Boolean = onClick != null,
 ) {
@@ -158,7 +159,13 @@ fun SegmentedListItem(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .background(
+                if (selected) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainer
+                },
+            )
             .then(if (onClick != null) Modifier.hoverable(interaction) else Modifier)
             .then(
                 if (onClick != null) {
@@ -185,7 +192,11 @@ fun SegmentedListItem(
             Icon(
                 imageVector = leadingIcon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
                 modifier = Modifier.size(22.dp),
             )
             Spacer(Modifier.width(14.dp))
@@ -194,6 +205,11 @@ fun SegmentedListItem(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -215,7 +231,11 @@ fun SegmentedListItem(
             Text(
                 text = trailingText,
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
             )
         }
         if (showChevron && onClick != null) {

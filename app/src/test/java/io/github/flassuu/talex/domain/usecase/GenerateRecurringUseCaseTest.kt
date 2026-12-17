@@ -196,6 +196,7 @@ class GenerateRecurringUseCaseTest {
 
         override suspend fun delete(id: String): Outcome<Unit> = Outcome.Success(Unit)
         override suspend fun labelsForEntry(id: String): List<Label> = emptyList()
+        override fun observeLabelsByEntry(): Flow<Map<String, List<String>>> = flowOf(emptyMap())
 
         override suspend fun existsForRulePeriod(ruleId: String, period: String): Boolean =
             (ruleId to period) in existing

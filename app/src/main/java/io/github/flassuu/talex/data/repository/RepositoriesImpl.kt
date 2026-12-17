@@ -1196,6 +1196,13 @@ class EntryRepositoryImpl @Inject constructor(
     override suspend fun labelsForEntry(id: String): List<Label> =
         provider.get()?.labelDao()?.getForEntry(id)?.map { it.toDomain() } ?: emptyList()
 
+    override fun observeLabelsByEntry(): Flow<Map<String, List<String>>> {
+        val database = provider.get() ?: return flowOf(emptyMap())
+        return database.labelDao().observeAllEntryLabels()
+            .map { rows -> rows.groupBy({ it.entryId }, { it.name }) }
+            .catch { emit(emptyMap()) }
+    }
+
     override suspend fun existsForRulePeriod(ruleId: String, period: String): Boolean =
         (provider.get()?.entryDao()?.countForRulePeriod(ruleId, period) ?: 0) > 0
 }

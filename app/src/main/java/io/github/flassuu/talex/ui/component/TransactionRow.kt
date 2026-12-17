@@ -55,6 +55,7 @@ fun TalexTransactionRow(
     index: Int,
     count: Int,
     modifier: Modifier = Modifier,
+    labels: List<String> = emptyList(),
 ) {
     val typeLabel = entryTypeLabel(entry.type)
     val categoryLabel = category?.let { categoryDisplayName(it) }
@@ -137,6 +138,10 @@ fun TalexTransactionRow(
                     categoryLabel?.let {
                         if (isNotEmpty()) append(" · ")
                         append(it)
+                    }
+                    if (labels.isNotEmpty()) {
+                        if (isNotEmpty()) append(" · ")
+                        append(labels.joinToString(", "))
                     }
                 }
                 if (subtitle.isNotEmpty()) {

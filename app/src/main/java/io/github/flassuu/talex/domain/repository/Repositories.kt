@@ -96,6 +96,9 @@ interface EntryRepository {
 
     suspend fun labelsForEntry(id: String): List<Label>
 
+    /** Label names keyed by entry id, observed for list display and sorting. */
+    fun observeLabelsByEntry(): Flow<Map<String, List<String>>>
+
     suspend fun existsForRulePeriod(ruleId: String, period: String): Boolean
 }
 
