@@ -743,7 +743,6 @@ fun OverviewScreen(
     val haptics = LocalTalexHaptics.current
     var monthSwitcherOpen by remember { mutableStateOf(false) }
     var monthPickerOpen by remember { mutableStateOf(false) }
-    var spendingAsDonut by rememberSaveable { mutableStateOf(false) }
     val locale = Locale.getDefault()
     val monthShort = remember(selectedMonth, locale) {
         selectedMonth.format(DateTimeFormatter.ofPattern("LLL yyyy", locale))
@@ -825,8 +824,6 @@ fun OverviewScreen(
                         haptics = haptics,
                         selectedMonth = selectedMonth,
                         monthShort = monthShort,
-                        spendingAsDonut = spendingAsDonut,
-                        onSpendingModeChange = { spendingAsDonut = it },
                         onOpenRoute = onOpenRoute,
                     )
                 }
@@ -1010,8 +1007,6 @@ private fun OverviewBlockContent(
     haptics: TalexHaptics?,
     selectedMonth: YearMonth,
     monthShort: String,
-    spendingAsDonut: Boolean,
-    onSpendingModeChange: (Boolean) -> Unit,
     onOpenRoute: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1054,11 +1049,6 @@ private fun OverviewBlockContent(
             monthExpenses = state.monthExpenses,
             monthIncome = state.monthIncome,
             monthShort = monthShort,
-            showDonut = spendingAsDonut,
-            onModeChange = { donut ->
-                haptics?.perform(Feel.ToggleOn)
-                onSpendingModeChange(donut)
-            },
             onOpen = { onOpenRoute(Routes.REPORTS) },
             modifier = modifier,
         )
@@ -1157,7 +1147,7 @@ private fun OverviewTile(
                 if (trailing != null) {
                     Text(
                         text = trailing,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                     )
@@ -1180,7 +1170,7 @@ private fun OverviewTile(
 private fun OverviewEmptyText(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.bodySmall,
+        style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
@@ -2416,7 +2406,7 @@ private fun CashFlowBars(months: List<Pair<Long, Long>>, month: YearMonth) {
     }
 }
 
-/** Spending tile: ranked categories and the donut share one card and one toggle. */
+/** Spending tile: the donut of the selected month's expenses or income. */
 @Composable
 private fun SpendingTile(
     categories: List<OverviewViewModel.CategoryTotal>,
@@ -2424,8 +2414,6 @@ private fun SpendingTile(
     monthExpenses: Money,
     monthIncome: Money,
     monthShort: String,
-    showDonut: Boolean,
-    onModeChange: (Boolean) -> Unit,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -2440,151 +2428,25 @@ private fun SpendingTile(
     ) {
         TalexSegmentedPicker(
             options = listOf(false, true),
-            selected = showDonut,
-            label = { donut ->
+            selected = donutIncome,
+            label = { income ->
                 stringResource(
-                    if (donut) R.string.overview_spending_donut else R.string.overview_spending_list,
+                    if (income) R.string.reports_income else R.string.reports_expenses,
                 )
             },
-            onSelect = onModeChange,
+            onSelect = { income ->
+                haptics?.perform(Feel.ToggleOn)
+                donutIncome = income
+            },
         )
-        if (showDonut) {
-            TalexSegmentedPicker(
-                options = listOf(false, true),
-                selected = donutIncome,
-                label = { income ->
-                    stringResource(
-                        if (income) R.string.reports_income else R.string.reports_expenses,
-                    )
-                },
-                onSelect = { income ->
-                    haptics?.perform(Feel.ToggleOn)
-                    donutIncome = income
-                },
-            )
-            SpendingDonutContent(
-                categories = if (donutIncome) incomeCategories else categories,
-                total = if (donutIncome) monthIncome else monthExpenses,
-                monthShort = monthShort,
-                emptyText = stringResource(
-                    if (donutIncome) R.string.overview_income_empty else R.string.top_categories_empty,
-                ),
-            )
-        } else {
-            SpendingList(
-                categories = categories,
-                monthExpenses = monthExpenses,
-            )
-        }
-    }
-}
-
-@Composable
-private fun SpendingList(
-    categories: List<OverviewViewModel.CategoryTotal>,
-    monthExpenses: Money,
-) {
-    if (categories.isEmpty()) {
-        OverviewEmptyText(stringResource(R.string.top_categories_empty))
-    } else {
-        val totalMinor = monthExpenses.amountMinor.takeIf { it > 0L }
-            ?: categories.sumOf { it.amount.amountMinor.coerceAtLeast(0L) }.coerceAtLeast(1L)
-        TalexSegmentedGroup {
-            categories.forEachIndexed { index, total ->
-                val share = total.amount.amountMinor.coerceAtLeast(0L).toFloat() / totalMinor.toFloat()
-                CategoryRow(
-                    total = total,
-                    share = share,
-                    index = index,
-                    count = categories.size,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CategoryRow(
-    total: OverviewViewModel.CategoryTotal,
-    share: Float,
-    index: Int,
-    count: Int,
-) {
-    val barColor = if (total.color != 0L) {
-        Color(total.color)
-    } else {
-        MaterialTheme.colorScheme.primary
-    }
-    val icon = talexIconVector(total.category.icon)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(segmentShape(index, count))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(barColor.copy(alpha = 0.20f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = barColor,
-                    modifier = Modifier.size(18.dp),
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(12.dp)
-                        .clip(CircleShape)
-                        .background(barColor),
-                )
-            }
-        }
-        Spacer(Modifier.width(10.dp))
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = categoryDisplayName(total.category),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = formatMoney(total.amount),
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    modifier = Modifier.padding(start = 8.dp).amountSemantics(),
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                LinearProgressIndicator(
-                    progress = { share.coerceIn(0f, 1f) },
-                    modifier = Modifier.weight(1f).height(6.dp).clip(CircleShape),
-                    color = barColor,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                    drawStopIndicator = {},
-                    gapSize = 0.dp,
-                )
-                Text(
-                    text = formatSharePercent(share.toDouble()),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-        }
+        SpendingDonutContent(
+            categories = if (donutIncome) incomeCategories else categories,
+            total = if (donutIncome) monthIncome else monthExpenses,
+            monthShort = monthShort,
+            emptyText = stringResource(
+                if (donutIncome) R.string.overview_income_empty else R.string.top_categories_empty,
+            ),
+        )
     }
 }
 
@@ -2655,7 +2517,7 @@ private fun SpendingDonutContent(
                 ) {
                     Text(
                         text = monthShort,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                     )
@@ -2687,14 +2549,14 @@ private fun SpendingDonutContent(
                         )
                         Text(
                             text = slice.name,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f).padding(start = 6.dp),
                         )
                         Text(
                             text = formatSharePercent(slice.amountMinor.toDouble() / totalMinor),
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                         )

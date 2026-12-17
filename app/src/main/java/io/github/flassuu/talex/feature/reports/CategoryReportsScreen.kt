@@ -5,6 +5,7 @@ import androidx.compose.ui.unit.sp
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -23,16 +26,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -40,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.data.preferences.CategoryColorPreferences
 import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.domain.ledger.refundFactor
@@ -67,6 +75,7 @@ import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.amountSemantics
 import io.github.flassuu.talex.ui.component.formatMoney
 import io.github.flassuu.talex.ui.component.segmentShape
+import io.github.flassuu.talex.ui.component.talexIconVector
 import io.github.flassuu.talex.ui.motion.TalexMotion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -75,6 +84,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
 import kotlin.math.abs
 import kotlin.math.roundToLong
@@ -97,6 +108,7 @@ class CategoryReportsViewModel @Inject constructor(
     accountRepository: AccountRepository,
     settingsRepository: SettingsRepository,
     rateRepository: RateRepository,
+    colorPreferences: CategoryColorPreferences,
 ) : ViewModel() {
 
     data class UiState(
@@ -105,6 +117,7 @@ class CategoryReportsViewModel @Inject constructor(
         val ranking: List<CategoryRankItem> = emptyList(),
         val detail: CategoryDetail? = null,
         val base: CurrencyCode = CurrencyCode.EUR,
+        val colors: Map<String, Long> = emptyMap(),
     )
 
     private data class Local(
@@ -133,10 +146,14 @@ class CategoryReportsViewModel @Inject constructor(
         local,
         ledgerData,
         baseData,
-    ) { state, (entries, categories), (base, rates) ->
+        colorPreferences.colors,
+    ) { state, (entries, categories), (base, rates), overrides ->
         val refunds = refundsByOriginal(entries)
         val ranking = computeRanking(entries, categories, rates, base, state.period, state.kind, refunds)
         val selected = state.selectedId?.let { id -> categories.firstOrNull { it.id == id } }
+        val colors = categories.associate { category ->
+            category.id to (overrides[category.id] ?: colorPreferences.defaultFor(category.id))
+        }
         UiState(
             period = state.period,
             kind = state.kind,
@@ -145,6 +162,7 @@ class CategoryReportsViewModel @Inject constructor(
                 computeDetail(it, entries, categories, rates, base, state.period, state.kind, refunds)
             },
             base = base,
+            colors = colors,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
@@ -197,7 +215,7 @@ private fun computeRanking(
                 rates,
                 entry.date,
             ) ?: return@forEach
-            val signed = if (kind == CategoryKind.EXPENSE) -converted else converted
+            val signed = abs(converted)
             totals[topId] = (totals[topId] ?: 0L) + (signed * factor).roundToLong()
             counts.getOrPut(topId) { mutableSetOf() }.add(entry.id)
         }
@@ -235,7 +253,7 @@ private fun computeDetail(
                 rates,
                 entry.date,
             ) ?: return@forEach
-            val signed = if (kind == CategoryKind.EXPENSE) -converted else converted
+            val signed = abs(converted)
             val month = YearMonth.from(entry.date)
             byMonth[month] = (byMonth[month] ?: 0L) + (signed * factor).roundToLong()
             entryCount.add(entry.id)
@@ -290,6 +308,8 @@ fun CategoryReportsScreen(viewModel: CategoryReportsViewModel = hiltViewModel())
             }
 
             if (detail != null) {
+                val categoryColor = categoryColor(state.colors[detail.category.id])
+                val detailTotal = abs(detail.total.amountMinor).coerceAtLeast(1L)
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = dockContentPadding(vertical = 8.dp),
@@ -302,13 +322,31 @@ fun CategoryReportsScreen(viewModel: CategoryReportsViewModel = hiltViewModel())
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    CategoryColorTile(
+                                        category = detail.category,
+                                        color = categoryColor,
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = categoryDisplayName(detail.category),
+                                            style = MaterialTheme.typography.titleMedium,
+                                        )
+                                        Text(
+                                            text = pluralStringResource(
+                                                R.plurals.reports_transactions_count,
+                                                detail.count,
+                                                detail.count,
+                                            ),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(8.dp))
                                 Text(
-                                    text = categoryDisplayName(detail.category),
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = formatMoney(detail.total),
+                                    text = formatMoney(detail.total.abs()),
                                     style = MaterialTheme.typography.displaySmall,
                                     maxLines = 1,
                                     modifier = Modifier.amountSemantics(),
@@ -318,55 +356,59 @@ fun CategoryReportsScreen(viewModel: CategoryReportsViewModel = hiltViewModel())
                                         stepSize = 1.sp,
                                     ),
                                 )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = pluralStringResource(
-                                        R.plurals.reports_transactions_count,
-                                        detail.count,
-                                        detail.count,
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
                             }
                         }
                     }
                     item {
                         Text(
                             text = stringResource(R.string.reports_month_series),
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                         )
                     }
-                    val maxMonth = detail.series.maxOfOrNull { abs(it.amount.amountMinor) }?.coerceAtLeast(1L) ?: 1L
+                    val maxMonth = detail.series.maxOfOrNull { abs(it.amount.amountMinor) }
+                        ?.coerceAtLeast(1L) ?: 1L
                     itemsIndexed(detail.series, key = { _, point -> point.month }) { index, point ->
+                        val absAmount = abs(point.amount.amountMinor)
                         val fraction by animateFloatAsState(
-                            targetValue = abs(point.amount.amountMinor).toFloat() / maxMonth,
+                            targetValue = absAmount.toFloat() / maxMonth,
                             animationSpec = TalexMotion.SpatialDefault,
                             label = "reportMonth",
                         )
+                        val share = absAmount.toFloat() / detailTotal.toFloat()
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = segmentShape(index, detail.series.size),
                             color = MaterialTheme.colorScheme.surfaceContainer,
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                                Row(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
                                     Text(
-                                        text = point.month.toString(),
+                                        text = reportMonthLabel(point.month),
                                         modifier = Modifier.weight(1f),
                                         style = MaterialTheme.typography.bodyMedium,
                                     )
                                     Text(
-                                        text = formatMoney(point.amount),
+                                        text = reportSharePercent(share.toDouble()),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(end = 8.dp),
+                                    )
+                                    Text(
+                                        text = formatMoney(point.amount.abs()),
                                         style = MaterialTheme.typography.bodyMedium.copy(
                                             fontFeatureSettings = "tnum",
                                         ),
+                                        modifier = Modifier.amountSemantics(),
                                     )
                                 }
                                 Spacer(Modifier.height(6.dp))
                                 CategoryShareBar(
                                     fraction = fraction,
+                                    color = categoryColor,
                                     modifier = Modifier.fillMaxWidth().height(12.dp).clip(CircleShape),
                                 )
                             }
@@ -374,6 +416,7 @@ fun CategoryReportsScreen(viewModel: CategoryReportsViewModel = hiltViewModel())
                     }
                 }
             } else {
+                val total = state.ranking.sumOf { abs(it.amount.amountMinor) }.coerceAtLeast(1L)
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = dockContentPadding(vertical = 8.dp),
@@ -383,7 +426,7 @@ fun CategoryReportsScreen(viewModel: CategoryReportsViewModel = hiltViewModel())
                         item {
                             Box(
                                 modifier = Modifier.fillParentMaxSize().padding(24.dp),
-                                contentAlignment = androidx.compose.ui.Alignment.Center,
+                                contentAlignment = Alignment.Center,
                             ) {
                                 EmptyStateCard(
                                     icon = Icons.Rounded.Category,
@@ -394,6 +437,13 @@ fun CategoryReportsScreen(viewModel: CategoryReportsViewModel = hiltViewModel())
                         }
                     } else {
                         itemsIndexed(state.ranking, key = { _, item -> item.category.id }) { index, item ->
+                            val categoryColor = categoryColor(state.colors[item.category.id])
+                            val share = abs(item.amount.amountMinor).toFloat() / total.toFloat()
+                            val fraction by animateFloatAsState(
+                                targetValue = share,
+                                animationSpec = TalexMotion.SpatialDefault,
+                                label = "reportShare",
+                            )
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -402,31 +452,69 @@ fun CategoryReportsScreen(viewModel: CategoryReportsViewModel = hiltViewModel())
                                 color = MaterialTheme.colorScheme.surfaceContainer,
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = categoryDisplayName(item.category),
-                                            style = MaterialTheme.typography.bodyLarge,
-                                        )
+                                    CategoryColorTile(
+                                        category = item.category,
+                                        color = categoryColor,
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = categoryDisplayName(item.category),
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            Text(
+                                                text = formatMoney(item.amount.abs()),
+                                                style = MaterialTheme.typography.titleMedium.copy(
+                                                    fontFeatureSettings = "tnum",
+                                                ),
+                                                maxLines = 1,
+                                                modifier = Modifier
+                                                    .padding(start = 8.dp)
+                                                    .amountSemantics(),
+                                            )
+                                        }
                                         Text(
                                             text = pluralStringResource(
                                                 R.plurals.reports_transactions_count,
                                                 item.count,
                                                 item.count,
                                             ),
-                                            style = MaterialTheme.typography.bodySmall,
+                                            style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            LinearProgressIndicator(
+                                                progress = { fraction.coerceIn(0f, 1f) },
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(8.dp)
+                                                    .clip(CircleShape),
+                                                color = categoryColor,
+                                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                                drawStopIndicator = {},
+                                                gapSize = 0.dp,
+                                            )
+                                            Text(
+                                                text = reportSharePercent(share.toDouble()),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                modifier = Modifier.padding(start = 8.dp),
+                                            )
+                                        }
                                     }
-                                    Text(
-                                        text = formatMoney(item.amount),
-                                        style = MaterialTheme.typography.titleMedium.copy(
-                                            fontFeatureSettings = "tnum",
-                                        ),
-                                        modifier = Modifier.amountSemantics(),
-                                    )
                                 }
                             }
                         }
@@ -436,3 +524,51 @@ fun CategoryReportsScreen(viewModel: CategoryReportsViewModel = hiltViewModel())
         }
     }
 }
+
+@Composable
+private fun categoryColor(argb: Long?): Color =
+    if (argb != null && argb != 0L) Color(argb) else MaterialTheme.colorScheme.primary
+
+@Composable
+private fun CategoryColorTile(
+    category: Category,
+    color: Color,
+) {
+    val icon = talexIconVector(category.icon)
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(color.copy(alpha = 0.20f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(18.dp),
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(12.dp)
+                    .clip(CircleShape)
+                    .background(color),
+            )
+        }
+    }
+}
+
+private fun reportMonthLabel(month: YearMonth): String {
+    val locale = Locale.getDefault()
+    val label = month.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale))
+    return label.replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
+}
+
+private fun reportSharePercent(share: Double): String =
+    if (share > 0.0 && share < 0.1) {
+        String.format(Locale.getDefault(), "%.1f%%", share * 100)
+    } else {
+        String.format(Locale.getDefault(), "%.0f%%", share * 100)
+    }

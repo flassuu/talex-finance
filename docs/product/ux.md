@@ -573,16 +573,13 @@ visual hierarchy (D-043):
      each with a signed percentage delta against the previous month, a savings
      rate pill and six paired month bars; the header shows the selected month and
      opens Transactions.
-   - **Spending:** the ranked categories and the donut share one tile with an
-     in-card `List / Donut` segmented toggle. The list shows the top five expense
-     categories in a segmented stack: each row has a 36 dp category-tint tile with
-     the category icon (or a colour dot), the name and amount, a slim category
-     colour share bar and the share percentage; percentages always appear for the
-     selected month, even while it is still running. The donut fills about half
-     the card width (`weight 1.15`) with a narrower legend (`weight 0.85`) showing
-     the colour dot, name and percentage; inside the donut mode a second
-     `Expenses / Income` toggle switches the ring and legend between the month's
-     expense and income category splits. The header shows the selected month and
+   - **Spending:** the tile is the donut only, with an `Expenses / Income` toggle
+     above it that switches the ring and legend between the month's expense and
+     income category splits. The donut fills about half the card width (`weight
+     1.15`) with a narrower legend (`weight 0.85`) showing the colour dot, name
+     and percentage; the centre shows the selected month and the split total.
+     Percentages always appear for the selected month, even while it is still
+     running, with one decimal below 10%. The header shows the selected month and
      opens Category Reports.
    - **Investments:** total plus up to three investment accounts with balances;
      the header shows the account count and opens Accounts.
@@ -826,6 +823,12 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
     with `"tnum"` values, and accessible TalkBack summaries.
   - The category donut, its legend dots and its share bars all use each
     category's own colour, so the screen matches the transaction list.
+  - Category Reports rows carry the same category-tint 36 dp icon tile (icon or
+    colour dot), name, amount, transaction count, slim category-colour share bar
+    and share percentage; the detail view adds the category tile to its header
+    and paints the monthly series bars with the category colour and a share
+    percentage. All Reports text is at least `bodyMedium` (14 sp), matching the
+    capital risk rows.
   - Analytics, Category reports, Insights, Budgets progress and the Overview
     flow/spending statistics use only non-archived accounts with **Analytics
     balance** enabled; the Overview capital metrics (net worth, capital split,

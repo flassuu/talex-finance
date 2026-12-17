@@ -850,8 +850,6 @@
     <string name="overview_block_goals">Ziele</string>
     <string name="overview_block_assets">Vermögenswerte und Verbindlichkeiten</string>
     <string name="overview_block_subscriptions">Abos</string>
-    <string name="overview_spending_list">Liste</string>
-    <string name="overview_spending_donut">Ring</string>
     <string name="overview_delta_vs_last_month">%1$s ggü. Vormonat</string>
     <string name="overview_total">Gesamt</string>
     <string name="overview_saved">Gespart</string>

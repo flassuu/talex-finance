@@ -851,8 +851,6 @@
     <string name="overview_block_goals">Goals</string>
     <string name="overview_block_assets">Assets and liabilities</string>
     <string name="overview_block_subscriptions">Subscriptions</string>
-    <string name="overview_spending_list">List</string>
-    <string name="overview_spending_donut">Donut</string>
     <string name="overview_delta_vs_last_month">%1$s vs last month</string>
     <string name="overview_total">Total</string>
     <string name="overview_saved">Saved</string>

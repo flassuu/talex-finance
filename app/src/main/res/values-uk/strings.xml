@@ -821,8 +821,6 @@
     <string name="overview_block_goals">Цілі</string>
     <string name="overview_block_assets">Активи та зобов’язання</string>
     <string name="overview_block_subscriptions">Підписки</string>
-    <string name="overview_spending_list">Список</string>
-    <string name="overview_spending_donut">Кільце</string>
     <string name="overview_delta_vs_last_month">%1$s до минулого місяця</string>
     <string name="overview_total">Разом</string>
     <string name="overview_saved">Накопичено</string>
