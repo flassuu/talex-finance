@@ -1168,10 +1168,20 @@ private fun FabIsland(
         animationSpec = TalexMotion.SpatialFast,
         label = "fabHighlightScale",
     )
-    val tint = MaterialTheme.colorScheme.primary.copy(
-        alpha = (LocalFrostedTintAlpha.current + 0.2f).coerceAtMost(1f),
-    )
-    val iconTint = MaterialTheme.colorScheme.onPrimary
+    val tint = if (menuState.isOpen) {
+        MaterialTheme.colorScheme.primary.copy(
+            alpha = (LocalFrostedTintAlpha.current + 0.2f).coerceAtMost(1f),
+        )
+    } else {
+        MaterialTheme.colorScheme.secondaryContainer.copy(
+            alpha = (LocalFrostedTintAlpha.current + 0.13f).coerceAtMost(1f),
+        )
+    }
+    val iconTint = if (menuState.isOpen) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    }
 
     Row(
         modifier = modifier
