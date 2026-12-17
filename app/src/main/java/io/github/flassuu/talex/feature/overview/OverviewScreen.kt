@@ -1,4 +1,10 @@
 package io.github.flassuu.talex.feature.overview
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
@@ -41,6 +47,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -48,7 +55,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -102,6 +111,7 @@ import androidx.compose.ui.semantics.semantics
 import io.github.flassuu.talex.ui.component.LocalAmountsHidden
 import io.github.flassuu.talex.ui.component.TalexActionsCapsule
 import io.github.flassuu.talex.ui.component.TalexCapsuleAction
+import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.ui.component.TalexSheet
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.amountSemantics
@@ -117,6 +127,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
+import java.time.Month
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -602,6 +613,8 @@ fun OverviewScreen(
     val selectedMonth by viewModel.month.collectAsStateWithLifecycle()
     val amountsHidden by privacy.hidden.collectAsStateWithLifecycle()
     val haptics = LocalTalexHaptics.current
+    var monthSwitcherOpen by remember { mutableStateOf(false) }
+    var monthPickerOpen by remember { mutableStateOf(false) }
 
     TalexScreen(
         title = stringResource(R.string.overview_title),
@@ -614,6 +627,11 @@ fun OverviewScreen(
             }
             TalexActionsCapsule(
                 actions = listOf(
+                    TalexCapsuleAction(
+                        icon = Icons.Outlined.CalendarMonth,
+                        contentDescription = stringResource(R.string.overview_month_picker_title),
+                        onClick = { monthSwitcherOpen = !monthSwitcherOpen },
+                    ),
                     TalexCapsuleAction(
                         icon = if (amountsHidden) Icons.Outlined.VisibilityOff
                         else Icons.Outlined.Visibility,
@@ -634,12 +652,21 @@ fun OverviewScreen(
     ) { padding ->
         val visible = layout.visible
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-        OverviewMonthStepper(
-            month = selectedMonth,
-            canGoNext = selectedMonth < YearMonth.now(),
-            onPrevious = { viewModel.setMonth(selectedMonth.minusMonths(1)) },
-            onNext = { viewModel.setMonth(selectedMonth.plusMonths(1)) },
-        )
+        AnimatedVisibility(
+            visible = monthSwitcherOpen,
+            enter = expandVertically(animationSpec = tween(180)) +
+                fadeIn(animationSpec = tween(140)),
+            exit = shrinkVertically(animationSpec = tween(140)) +
+                fadeOut(animationSpec = tween(100)),
+        ) {
+            OverviewMonthStepper(
+                month = selectedMonth,
+                canGoNext = selectedMonth < YearMonth.now(),
+                onPrevious = { viewModel.setMonth(selectedMonth.minusMonths(1)) },
+                onNext = { viewModel.setMonth(selectedMonth.plusMonths(1)) },
+                onMonthClick = { monthPickerOpen = true },
+            )
+        }
         if (visible.isEmpty()) {
             Column(
                 modifier = Modifier.fillMaxWidth().weight(1f).padding(24.dp),
@@ -670,6 +697,13 @@ fun OverviewScreen(
         }
     }
 
+    if (monthPickerOpen) {
+        OverviewMonthPickerDialog(
+            selected = selectedMonth,
+            onSelect = viewModel::setMonth,
+            onDismiss = { monthPickerOpen = false },
+        )
+    }
 }
 
 @Composable
@@ -678,33 +712,156 @@ private fun OverviewMonthStepper(
     canGoNext: Boolean,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
+    onMonthClick: () -> Unit,
 ) {
     val formatter = remember { DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault()) }
     val label = month.format(formatter)
         .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
+    val shape = RoundedCornerShape(16.dp)
+    val background = MaterialTheme.colorScheme.surfaceContainer
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onPrevious) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(shape)
+                .background(background)
+                .clickable(onClick = onPrevious),
+            contentAlignment = Alignment.Center,
+        ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
                 contentDescription = stringResource(R.string.period_previous),
             )
         }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.weight(1f),
-        )
-        IconButton(onClick = onNext, enabled = canGoNext) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp)
+                .clip(shape)
+                .background(background)
+                .clickable(onClick = onMonthClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(shape)
+                .background(background)
+                .clickable(enabled = canGoNext, onClick = onNext),
+            contentAlignment = Alignment.Center,
+        ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                 contentDescription = stringResource(R.string.period_next),
             )
         }
     }
+}
+
+@Composable
+private fun OverviewMonthPickerDialog(
+    selected: YearMonth,
+    onSelect: (YearMonth) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val today = YearMonth.now()
+    var year by remember(selected) { mutableStateOf(selected.year) }
+    val locale = Locale.getDefault()
+    TalexDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel_action))
+            }
+        },
+        title = { Text(stringResource(R.string.overview_month_picker_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = { year -= 1 }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                            contentDescription = stringResource(R.string.period_previous),
+                        )
+                    }
+                    Text(
+                        text = year.toString(),
+                        style = MaterialTheme.typography.titleMedium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(
+                        onClick = { year += 1 },
+                        enabled = year < today.year,
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            contentDescription = stringResource(R.string.period_next),
+                        )
+                    }
+                }
+                Month.entries.chunked(3).forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        row.forEach { month ->
+                            val candidate = YearMonth.of(year, month)
+                            val enabled = candidate <= today
+                            val active = candidate == selected
+                            Surface(
+                                onClick = {
+                                    onSelect(candidate)
+                                    onDismiss()
+                                },
+                                enabled = enabled,
+                                modifier = Modifier.weight(1f).height(44.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (active) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
+                            ) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = month.getDisplayName(
+                                            java.time.format.TextStyle.SHORT,
+                                            locale,
+                                        ).replaceFirstChar {
+                                            if (it.isLowerCase()) it.titlecase(locale) else it.toString()
+                                        },
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = when {
+                                            active -> MaterialTheme.colorScheme.primary
+                                            !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                            else -> MaterialTheme.colorScheme.onSurface
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    )
 }
 
 /** One Overview block, kept independent so the order and visibility are pure UI. */

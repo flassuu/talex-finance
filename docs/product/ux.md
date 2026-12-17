@@ -490,8 +490,15 @@ visual hierarchy (D-043):
 1. **Top bar:** expressive `Overview` title (`headlineLarge` ExtraBold) on the
    left; a **Search history** shortcut and the shared three-dot action capsule
    on the right. The capsule holds:
+   - **Month switcher** (`CalendarMonth`) toggling the month panel with the
+     same expand-and-fade logic as the transaction filter bar;
    - **Hide/Show amounts** (`Visibility` / `VisibilityOff`, `Feel.ToggleOn/Off`);
    - **Edit layout** shortcut (opens the Overview layout editor directly).
+   The month panel uses the transaction date-field look (`surfaceContainer`
+   16 dp rounded boxes): previous/next month buttons and a centred month button.
+   Tapping the month opens a month picker dialog with a year stepper and a
+   3-column month grid; future months are disabled and the selected month uses
+   the muted primary tint.
 2. **Insights entry point:** alerts, advice, motivation and forecasts live on a
    dedicated **Insights** screen reached from the dock or the FAB menu. The
    Overview stays a pure capital dashboard and no longer renders a banner or an
@@ -839,7 +846,7 @@ Accessibility is a release requirement (Phase 7.7):
    Pure Black (AMOLED) themes.
 3. **TalkBack and Amount Privacy (`LocalAmountsHidden`):**
    - When `amountsHidden` is active, `formatMoney` masks the visual string
-     (`★★★★★`) **and** replaces the accessibility `contentDescription` with a
+     (`*****`) **and** replaces the accessibility `contentDescription` with a
      localized `"Amount hidden"` label so TalkBack never speaks hidden balances
      aloud.
    - Canvas charts (Overview sparkline, Analytics bar/line/donut charts) expose a
