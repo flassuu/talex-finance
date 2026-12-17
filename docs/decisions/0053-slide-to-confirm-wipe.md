@@ -1,6 +1,6 @@
 # ADR-0053 – Slide-to-confirm wipe guard
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0065
 - **Date:** 2026-12-12
 - **Deciders:** project owner
 - **Related questions:** none open

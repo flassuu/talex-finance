@@ -520,6 +520,13 @@ visual hierarchy (D-043):
    Tapping the month opens a month picker dialog with a year stepper and a
    3-column month grid; future months are disabled and the selected month uses
    the muted primary tint.
+   - **Search morph:** tapping the magnifier fades and scales the Overview content
+     away and stretches the magnifier into a full-width search pill on the top bar
+     (the action capsule fades and slides out), then opens Transactions in search
+     with the keyboard up.
+   - Transactions applies the same morph in place: the pill stretches from the
+     magnifier while the Sort button travels left with it and stops at the same
+     16 dp content inset, keeping the bar balanced.
 2. **Insights entry point:** alerts, advice, motivation and forecasts live on a
    dedicated **Insights** screen reached from the dock or the FAB menu. The
    Overview stays a pure capital dashboard and no longer renders a banner or an
@@ -850,13 +857,22 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
     and a tap that opens the entry or transfer editor; valuation accounts show
     their valuation history in the same rows.
 - **Budgets & Goals (`BudgetsScreen`, `GoalsScreen`, `GoalDetailScreen`):**
-  - Shared expressive `PeriodSelector` pill bar (`< Month Year >`).
+  - Shared month stepper from Overview (`TalexMonthStepper` / `TalexMonthPickerDialog`)
+    shown permanently on Budgets and Category Reports: square previous/next
+    buttons around the month label and a year/month grid dialog; future months are
+    disabled.
   - Rounded thick progress bars (`12.dp` height, `CircleShape` track and indicator
     with `4.dp` gap) that animate fill width via `SpatialDefault`. Over-budget
     bars shift to `error` with an explicit `+X over` badge.
 - **Analytics & Category Reports (`AnalyticsScreen`, `CategoryReportsScreen`,
   `RecurringScreen`):**
-  - Shared `PeriodSelector` (`Month / Year / Custom`).
+  - Shared `PeriodSelector` (`Month / Year / Custom`); Category Reports uses the
+    always-visible Overview month stepper instead.
+  - The Accounts Total balance hero and the Assets net worth card share
+    `BalanceHeroCard`: the same gradient, border, autosized amount and title row;
+    the Total balance choose action is a circular tonal button with an eye icon
+    only, and account-type subtotals convert mixed currencies to the base currency
+    instead of disappearing.
   - Each chart lives in a `20.dp` tonal container with a bold metric headline
     (`displaySmall` `tnum`, Tomato Stats style) above the Canvas chart, a legend
     with `"tnum"` values, and accessible TalkBack summaries.
@@ -984,18 +1000,22 @@ same segmented style as the rest of Settings:
 - **Encrypted snapshot (`.talex`):** the complete-database backup and restore
   (ADR-0028), presented first as a tonal card with a lock badge and two wide
   actions: the filled `Export backup` and the outlined `Restore backup`.
-- **CSV:** one dataset list with an export and an import action per row:
-  transactions, accounts, categories, budgets, goals, goal contributions, labels
-  and one merged settings file (ADR-0047, ADR-0052). Each row carries a leading
-  dataset icon and two tonal action buttons. The transaction file keeps its
-  interactive column mapping and preview; the other datasets validate the whole
-  file, upsert by id and show an import report with skipped rows. A clear
-  plaintext warning sits above the list.
-- **Danger zone:** an error-tinted card with a warning badge and three
-  slide-to-confirm rows. The round handle tracks the finger, the arrow crossfades
-  into a check when the row completes, a completed row stays completed, and
-  `Delete all data` unlocks only when all three rows are complete (ADR-0053).
-  The action never runs silently.
+- **CSV:** one dataset list with an export and an import action per row, in a
+  tight segmented stack: budgets, goals (targets and contributions in one file),
+  transactions, accounts, categories, labels and the shortened `App settings`
+  row (ADR-0047, ADR-0052, ADR-0066). Each row carries a leading dataset icon and
+  two tonal action buttons. The transaction file keeps its interactive column
+  mapping and preview; the other datasets validate the whole file, upsert by id
+  and show an import report with skipped rows. A clear plaintext warning sits
+  above the list.
+- **Danger zone:** a red tonal `Delete all data` button opens a dialog with a
+  warning badge, three slide-to-confirm rows and a press-and-hold confirmation
+  (ADR-0065, superseding ADR-0053). Opening the dialog plays a strong double
+  warning haptic. Releasing a slide in the middle springs the handle back to the
+  start; completing one plays `Feel.Confirm`. The final button fills over five
+  seconds while held with rising haptic intensity, and releasing early resets it;
+  the wipe runs only after the fill completes. Closing the dialog clears all
+  confirmations.
 
 ### 8.7 Feedback and undo
 
@@ -1008,9 +1028,10 @@ same segmented style as the rest of Settings:
   of queuing behind it. It sits a fixed gap above the dock while the dock is
   visible and follows the dock down when a scroll hides it, so its bottom offset
   splits between the dock height and the navigation bar inset.
-- **Calculator window:** the calculator floats above every dialog; on Android 12
-  and later the system blurs the content behind its window so it still reads as
-  frosted, with the tonal panel as the fallback.
+- **Calculator window:** the calculator floats above every dialog in an opaque
+  `surfaceContainerHigh` panel, matching the regular overlay; when it opens,
+  the dialog lifts by the covered part of its height (capped to free space) so
+  the calculator never hides its content.
 
 ---
 

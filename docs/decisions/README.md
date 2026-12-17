@@ -127,7 +127,7 @@ These are established by the project brief and are binding until superseded.
 | [ADR-0050](0050-dock-gesture-machine.md) | One dock gesture state machine | Accepted; fan entry and exit superseded by ADR-0051 |
 | [ADR-0051](0051-fan-dock-boundary.md) | The fan boundary is the dock row's top edge | Accepted; supersedes the fan entry and exit rules of ADR-0050 |
 | [ADR-0052](0052-merged-settings-export.md) | One settings-and-preferences CSV export | Accepted |
-| [ADR-0053](0053-slide-to-confirm-wipe.md) | Slide-to-confirm wipe guard | Accepted; supersedes the guard mechanics of ADR-0045 |
+| [ADR-0053](0053-slide-to-confirm-wipe.md) | Slide-to-confirm wipe guard | Superseded by ADR-0065; supersedes the guard mechanics of ADR-0045 |
 | [ADR-0054](0054-fan-tiles-and-lifted-plus.md) | Fan tiles anchor on a lifted plus | Accepted; tile geometry and lift motion superseded by ADR-0055 |
 | [ADR-0055](0055-fan-tiles-and-finger-lift.md) | Fan tiles follow the finger with a constant gap | Accepted; supersedes the tile geometry and lift motion of ADR-0054 |
 | [ADR-0056](0056-dock-enabled-on-form.md) | The dock stays enabled on the transaction form | Accepted; supersedes the form lock of ADR-0055 |
@@ -139,6 +139,8 @@ These are established by the project brief and are binding until superseded.
 | [ADR-0062](0062-skip-passphrase-and-demo-unlock.md) | Skip passphrase setting and demo auto-unlock | Accepted; extends ADR-0030 and ADR-0031 |
 | [ADR-0063](0063-analytics-balance-scope.md) | Analytics balance governs every metric except Total balance | Accepted; supersedes the capital-metric exception of ADR-0060 |
 | [ADR-0064](0064-money-form-field-order.md) | Canonical money-form field order and rate-backed currency pickers | Accepted |
+| [ADR-0065](0065-wipe-dialog-hold-to-confirm.md) | Danger zone dialog with press-and-hold confirmation | Accepted; supersedes the guard mechanics of ADR-0053 |
+| [ADR-0066](0066-combined-goals-csv.md) | Combined goals CSV and reordered dataset list | Accepted; refines ADR-0047 for the goals file |
 
 ## Open decisions
 
