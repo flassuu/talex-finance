@@ -15,23 +15,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -362,7 +357,6 @@ fun TalexPickerField(
 }
 
 /** A frosted/tonal bottom-sheet picker shared by accounts, categories and refunds. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun <T> TalexPickerSheet(
     title: String,
@@ -376,61 +370,45 @@ fun <T> TalexPickerSheet(
     leadingContent: (@Composable (T) -> Unit)? = null,
     trailingContent: (@Composable (T) -> Unit)? = null,
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    TalexSheet(
+        onDismiss = onDismiss,
+        title = title,
+        scrollable = true,
     ) {
-        Column(
-            modifier = Modifier
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 16.dp),
-        ) {
+        if (items.isEmpty() && emptyText != null) {
             Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(vertical = 8.dp),
+                text = emptyText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 12.dp),
             )
-            if (items.isEmpty() && emptyText != null) {
-                Text(
-                    text = emptyText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 12.dp),
-                )
-            } else {
-                TalexSegmentedGroup(
-                    modifier = Modifier
-                        .heightIn(max = 480.dp)
-                        .verticalScroll(rememberScrollState()),
-                ) {
-                    items.forEachIndexed { index, item ->
-                        SegmentedListItem(
-                            title = label(item),
-                            index = index,
-                            count = items.size,
-                            leadingContent = leadingContent?.let { content -> { content(item) } },
-                            trailingContent = trailingContent?.let { content -> { content(item) } }
-                                ?: if (isSelected(item)) {
-                                    {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Check,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
-                            showChevron = false,
-                            onClick = if (isEnabled(item)) {
-                                { onSelect(item) }
+        } else {
+            TalexSegmentedGroup {
+                items.forEachIndexed { index, item ->
+                    SegmentedListItem(
+                        title = label(item),
+                        index = index,
+                        count = items.size,
+                        leadingContent = leadingContent?.let { content -> { content(item) } },
+                        trailingContent = trailingContent?.let { content -> { content(item) } }
+                            ?: if (isSelected(item)) {
+                                {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Check,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
                             } else {
                                 null
                             },
-                        )
-                    }
+                        showChevron = false,
+                        onClick = if (isEnabled(item)) {
+                            { onSelect(item) }
+                        } else {
+                            null
+                        },
+                    )
                 }
             }
         }

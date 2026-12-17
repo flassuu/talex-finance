@@ -1,5 +1,6 @@
 package io.github.flassuu.talex.feature.labels
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -49,7 +50,10 @@ import io.github.flassuu.talex.ui.component.errorMessage
 import io.github.flassuu.talex.ui.component.talexIconVector
 
 @Composable
-fun LabelsScreen(viewModel: LabelsViewModel = hiltViewModel()) {
+fun LabelsScreen(
+    onOpenTransactions: (labelName: String) -> Unit = {},
+    viewModel: LabelsViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val hostState = remember { SnackbarHostState() }
     val messageText = state.message?.let { message ->
@@ -69,6 +73,7 @@ fun LabelsScreen(viewModel: LabelsViewModel = hiltViewModel()) {
                 icon = Icons.Outlined.Add,
                 contentDescription = stringResource(R.string.add_action_title),
                 onClick = viewModel::startCreate,
+                showBackground = true,
             )
         },
         snackbarHost = { TalexSnackbarHost(hostState) },
@@ -97,6 +102,7 @@ fun LabelsScreen(viewModel: LabelsViewModel = hiltViewModel()) {
             ) {
                 items(state.labels, key = { it.id }) { label ->
                     ListItem(
+                        modifier = Modifier.clickable { onOpenTransactions(label.name) },
                         leadingContent = {
                             val glyph = talexIconVector(label.icon)
                             if (glyph != null) {

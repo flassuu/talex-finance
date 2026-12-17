@@ -1,5 +1,6 @@
 package io.github.flassuu.talex.ui.navigation
 
+import android.net.Uri
 import io.github.flassuu.talex.core.navigation.RouteKeys
 
 object Routes {
@@ -8,6 +9,7 @@ object Routes {
     const val TRANSACTIONS = RouteKeys.TRANSACTIONS
     const val TRANSACTIONS_SEARCH = "transactions_search"
     const val TRANSACTIONS_FILTERED = "transactions_filtered/{categoryId}"
+    const val TRANSACTIONS_BY_LABEL = "transactions_label?label={label}"
     const val ACCOUNTS = RouteKeys.ACCOUNTS
     const val ACCOUNT_DETAIL = "accounts/{accountId}"
     const val ENTRY_NEW = "entry_new/{type}"
@@ -40,6 +42,8 @@ object Routes {
     fun accountDetail(accountId: String): String = "accounts/$accountId"
 
     fun transactionsFiltered(categoryId: String): String = "transactions_filtered/$categoryId"
+
+    fun transactionsByLabel(label: String): String = "transactions_label?label=${Uri.encode(label)}"
 
     fun entryNew(type: String): String = "entry_new/$type"
 

@@ -349,6 +349,7 @@ fun RecurringScreen(viewModel: RecurringViewModel = hiltViewModel()) {
                 icon = Icons.Outlined.Add,
                 contentDescription = stringResource(R.string.add_recurring),
                 onClick = viewModel::openCreate,
+                showBackground = true,
             )
         },
     ) { padding ->

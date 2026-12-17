@@ -203,6 +203,7 @@ fun AssetsScreen(
                     icon = Icons.Outlined.Add,
                     contentDescription = stringResource(R.string.add_valuation),
                     onClick = viewModel::openValuation,
+                    showBackground = true,
                 )
             }
         },

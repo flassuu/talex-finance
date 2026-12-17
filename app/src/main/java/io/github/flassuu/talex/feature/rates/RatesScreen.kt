@@ -91,6 +91,7 @@ fun RatesScreen(viewModel: RatesViewModel = hiltViewModel()) {
                 contentDescription = stringResource(R.string.rates_update_action),
                 onClick = viewModel::refresh,
                 enabled = !state.busy,
+                showBackground = true,
             )
         },
     ) { padding ->

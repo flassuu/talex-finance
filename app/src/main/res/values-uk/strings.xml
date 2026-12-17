@@ -191,7 +191,14 @@
     <string name="sort_type">Тип</string>
     <string name="sort_account">Рахунок</string>
     <string name="sort_category">Категорія</string>
-    <string name="sort_label">Мітка</string>
+    <string name="sort_order_newest">Порядок: спочатку нові</string>
+    <string name="sort_order_oldest">Порядок: спочатку старі</string>
+    <string name="sort_order_high_to_low">Порядок: від більшого</string>
+    <string name="sort_order_low_to_high">Порядок: від меншого</string>
+    <string name="sort_order_type">Порядок: тип</string>
+    <string name="sort_order_accounts">Порядок: рахунки</string>
+    <string name="sort_order_categories">Порядок: категорії</string>
+    <string name="sort_order_labels">Порядок: мітки</string>
     <string name="filtered_by">Фільтр</string>
     <string name="clear_filter">Скинути</string>
     <string name="view_transactions">Переглянути</string>
@@ -938,6 +945,10 @@
     <string name="filter_all_types">Усі типи</string>
     <string name="filter_all_categories">Усі категорії</string>
     <string name="filter_all_accounts">Усі рахунки</string>
+    <string name="filter_label">Мітка</string>
+    <string name="filter_all_labels">Усі мітки</string>
+    <string name="select_all">Вибрати все</string>
+    <string name="deselect_all">Скасувати вибір</string>
     <string name="sort_and_filters">Сортування й фільтри</string>
     <string name="overview_block_donut">Розподіл витрат</string>
     <string name="overview_donut_other">Інше</string>

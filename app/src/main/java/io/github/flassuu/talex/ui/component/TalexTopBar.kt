@@ -32,9 +32,9 @@ import dev.chrisbanes.haze.HazeState
 import io.github.flassuu.talex.ui.theme.frostedGlass
 
 /**
- * A circular top-bar action with the shared muted background, so every
- * trailing button keeps the same 48 dp footprint and circle edge as the
- * three-dot actions capsule.
+ * A circular top-bar action. Only the rightmost action passes
+ * [showBackground] so just the outer edge carries the muted circle, aligned to
+ * the trailing content margin; the circle is 46 dp inside the 48 dp touch target.
  */
 @Composable
 fun TalexTopBarActionButton(
@@ -43,12 +43,17 @@ fun TalexTopBarActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    showBackground: Boolean = false,
 ) {
+    val tint = if (enabled) {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    }
     Box(
         modifier = modifier
             .size(48.dp)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(
                 enabled = enabled,
                 role = Role.Button,
@@ -56,16 +61,30 @@ fun TalexTopBarActionButton(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = if (enabled) {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            } else {
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-            },
-            modifier = Modifier.size(24.dp),
-        )
+        if (showBackground) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = contentDescription,
+                    tint = tint,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        } else {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(24.dp),
+            )
+        }
     }
 }
 

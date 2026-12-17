@@ -216,6 +216,7 @@ fun GoalsScreen(
                 icon = Icons.Outlined.Add,
                 contentDescription = stringResource(R.string.add_goal),
                 onClick = viewModel::openCreate,
+                showBackground = true,
             )
         },
     ) { padding ->

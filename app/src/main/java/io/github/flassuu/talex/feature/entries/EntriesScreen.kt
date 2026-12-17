@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.SouthWest
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Undo
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
@@ -91,12 +92,14 @@ import io.github.flassuu.talex.core.sort.localeCollator
 import io.github.flassuu.talex.ui.component.TalexMenu
 import io.github.flassuu.talex.domain.model.Account
 import io.github.flassuu.talex.domain.model.Category
+import io.github.flassuu.talex.domain.model.CategoryKind
 import io.github.flassuu.talex.domain.model.Entry
 import io.github.flassuu.talex.domain.model.EntryType
 import io.github.flassuu.talex.domain.model.Rate
 import io.github.flassuu.talex.domain.repository.AccountRepository
 import io.github.flassuu.talex.domain.repository.CategoryRepository
 import io.github.flassuu.talex.domain.repository.EntryRepository
+import io.github.flassuu.talex.domain.repository.LabelRepository
 import io.github.flassuu.talex.domain.repository.RateRepository
 import io.github.flassuu.talex.domain.repository.SettingsRepository
 import io.github.flassuu.talex.data.preferences.CategoryColorPreferences
@@ -107,6 +110,7 @@ import io.github.flassuu.talex.ui.component.SegmentedListItem
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.TalexTopBarActionButton
 import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
+import io.github.flassuu.talex.ui.component.TalexSegmentedPicker
 import io.github.flassuu.talex.ui.component.TalexSheet
 import io.github.flassuu.talex.ui.component.TalexTransactionRow
 import io.github.flassuu.talex.ui.component.entryCategoryColor
@@ -140,13 +144,16 @@ class EntriesViewModel @Inject constructor(
     entryRepository: EntryRepository,
     accountRepository: AccountRepository,
     categoryRepository: CategoryRepository,
+    labelRepository: LabelRepository,
     colorPreferences: CategoryColorPreferences,
     private val sortPreferences: SortPreferences,
     settingsRepository: SettingsRepository,
     rateRepository: RateRepository,
 ) : ViewModel() {
 
-    private val categoryFilter = MutableStateFlow(savedStateHandle.get<String>("categoryId"))
+    private val categoryFilter = MutableStateFlow(
+        savedStateHandle.get<String>("categoryId")?.let { setOf(it) } ?: emptySet(),
+    )
     private val sort = MutableStateFlow(
         TransactionSort.fromKey(sortPreferences.get(SORT_SCREEN, TransactionSort.DATE_DESC.key))
             ?: TransactionSort.DATE_DESC,
@@ -156,15 +163,21 @@ class EntriesViewModel @Inject constructor(
     private val customRange = MutableStateFlow<Pair<LocalDate, LocalDate>?>(null)
     private val selectedDay = MutableStateFlow<LocalDate?>(null)
     private val typeFilter = MutableStateFlow<EntryType?>(null)
-    private val accountFilter = MutableStateFlow<String?>(null)
+    private val accountFilter = MutableStateFlow<Set<String>>(emptySet())
+    private val labelFilter = MutableStateFlow(
+        savedStateHandle.get<String>("label")
+            ?.takeIf { it.isNotBlank() }
+            ?.let { setOf(it) }
+            ?: emptySet(),
+    )
 
     data class UiState(
         val entries: List<Entry> = emptyList(),
         val accounts: Map<String, Account> = emptyMap(),
         val categories: Map<String, Category> = emptyMap(),
         val labels: Map<String, List<String>> = emptyMap(),
+        val allLabels: List<String> = emptyList(),
         val sort: TransactionSort = TransactionSort.DATE_DESC,
-        val filterCategory: Category? = null,
         val searchQuery: String = "",
         val colors: Map<String, Long> = emptyMap(),
         val period: TransactionPeriod = TransactionPeriod.ALL,
@@ -172,19 +185,30 @@ class EntriesViewModel @Inject constructor(
         val customEnd: LocalDate? = null,
         val selectedDay: LocalDate? = null,
         val typeFilter: EntryType? = null,
-        val filterAccount: Account? = null,
+        val selectedCategoryIds: Set<String> = emptySet(),
+        val selectedAccountIds: Set<String> = emptySet(),
+        val selectedLabelNames: Set<String> = emptySet(),
     )
 
     private data class Controls(
         val sort: TransactionSort,
         val query: String,
-        val categoryId: String?,
+    )
+
+    private data class SelectionFilters(
+        val period: TransactionPeriod,
+        val type: EntryType?,
+        val categoryIds: Set<String>,
+        val accountIds: Set<String>,
+        val labelNames: Set<String>,
     )
 
     private data class Filters(
         val period: TransactionPeriod,
         val type: EntryType?,
-        val accountId: String?,
+        val categoryIds: Set<String>,
+        val accountIds: Set<String>,
+        val labelNames: Set<String>,
         val customStart: LocalDate?,
         val customEnd: LocalDate?,
         val day: LocalDate?,
@@ -202,21 +226,31 @@ class EntriesViewModel @Inject constructor(
         val env: SortEnv,
     )
 
-    private val controls = combine(sort, query, categoryFilter) { currentSort, currentQuery, filterId ->
-        Controls(currentSort, currentQuery, filterId)
+    private val controls = combine(sort, query) { currentSort, currentQuery ->
+        Controls(currentSort, currentQuery)
+    }
+
+    private val selectionFilters = combine(
+        period,
+        typeFilter,
+        categoryFilter,
+        accountFilter,
+        labelFilter,
+    ) { p, t, categories, accounts, labels ->
+        SelectionFilters(p, t, categories, accounts, labels)
     }
 
     private val filters = combine(
-        period,
-        typeFilter,
-        accountFilter,
+        selectionFilters,
         customRange,
         selectedDay,
-    ) { p, t, a, range, day ->
+    ) { selection, range, day ->
         Filters(
-            period = p,
-            type = t,
-            accountId = a,
+            period = selection.period,
+            type = selection.type,
+            categoryIds = selection.categoryIds,
+            accountIds = selection.accountIds,
+            labelNames = selection.labelNames,
             customStart = range?.first,
             customEnd = range?.second,
             day = day,
@@ -242,7 +276,14 @@ class EntriesViewModel @Inject constructor(
     private val entriesWithLabels = combine(
         entryRepository.observeAllWithLines(),
         entryRepository.observeLabelsByEntry(),
-    ) { entries, labels -> entries to labels }
+        labelRepository.observeLabels(),
+    ) { entries, labels, allLabels ->
+        Triple(
+            entries,
+            labels,
+            allLabels.map { it.name }.sortedWith(localeCollator()),
+        )
+    }
 
     val uiState: StateFlow<UiState> = combine(
         entriesWithLabels,
@@ -252,16 +293,21 @@ class EntriesViewModel @Inject constructor(
     ) { entryData, accounts, categories, inputs ->
         val entries = entryData.first
         val labelsByEntry = entryData.second
-        val (currentSort, currentQuery, filterId) = inputs.controls
-        val (currentPeriod, currentType, currentAccount) = inputs.filters
+        val allLabels = entryData.third
+        val (currentSort, currentQuery) = inputs.controls
+        val currentFilters = inputs.filters
         val overrides = inputs.overrides
         val accountsById = accounts.associateBy { it.id }
         val categoryById = categories.associateBy { it.id }
         val colors = categories.associate {
             it.id to (overrides[it.id] ?: colorPreferences.defaultFor(it.id))
         }
-        val filterIds = filterId?.let { id ->
-            setOf(id) + categories.filter { it.parentId == id }.map { it.id }
+        val filterIds = if (currentFilters.categoryIds.isEmpty()) {
+            null
+        } else {
+            currentFilters.categoryIds.flatMap { id ->
+                listOf(id) + categories.filter { it.parentId == id }.map { it.id }
+            }.toSet()
         }
         val categoryFiltered = if (filterIds == null) {
             entries
@@ -271,7 +317,7 @@ class EntriesViewModel @Inject constructor(
                     entry.lines.any { it.categoryId in filterIds }
             }
         }
-        val periodFiltered = when (currentPeriod) {
+        val periodFiltered = when (currentFilters.period) {
             TransactionPeriod.ALL -> categoryFiltered
             TransactionPeriod.THIS_WEEK -> {
                 val start = LocalDate.now().with(
@@ -288,8 +334,8 @@ class EntriesViewModel @Inject constructor(
                 categoryFiltered.filter { !it.date.isBefore(start) }
             }
             TransactionPeriod.CUSTOM -> {
-                val start = inputs.filters.customStart
-                val end = inputs.filters.customEnd
+                val start = currentFilters.customStart
+                val end = currentFilters.customEnd
                 if (start == null || end == null) {
                     categoryFiltered
                 } else {
@@ -297,26 +343,36 @@ class EntriesViewModel @Inject constructor(
                 }
             }
             TransactionPeriod.SINGLE_DAY -> {
-                val day = inputs.filters.day
+                val day = currentFilters.day
                 if (day == null) categoryFiltered else categoryFiltered.filter { it.date == day }
             }
         }
-        val typeFiltered = if (currentType == null) {
+        val typeFiltered = if (currentFilters.type == null) {
             periodFiltered
         } else {
-            periodFiltered.filter { it.type == currentType }
+            periodFiltered.filter { it.type == currentFilters.type }
         }
-        val accountFiltered = if (currentAccount == null) {
+        val accountFiltered = if (currentFilters.accountIds.isEmpty()) {
             typeFiltered
         } else {
-            typeFiltered.filter { it.accountId == currentAccount }
+            typeFiltered.filter { it.accountId in currentFilters.accountIds }
+        }
+        val labelFiltered = if (currentFilters.labelNames.isEmpty()) {
+            accountFiltered
+        } else {
+            accountFiltered.filter { entry ->
+                val entryLabels = labelsByEntry[entry.id].orEmpty()
+                entryLabels.any { label ->
+                    currentFilters.labelNames.any { it.equals(label, ignoreCase = true) }
+                }
+            }
         }
         // Full-history search by description, payee and notes (case-insensitive).
         val filtered = if (currentQuery.isBlank()) {
-            accountFiltered
+            labelFiltered
         } else {
             val needle = currentQuery.trim()
-            accountFiltered.filter { entry ->
+            labelFiltered.filter { entry ->
                 entry.description.contains(needle, ignoreCase = true) ||
                     entry.payee?.contains(needle, ignoreCase = true) == true ||
                     entry.notes?.contains(needle, ignoreCase = true) == true
@@ -336,16 +392,18 @@ class EntriesViewModel @Inject constructor(
             accounts = accountsById,
             categories = categoryById,
             labels = labelsByEntry,
+            allLabels = allLabels,
             sort = currentSort,
-            filterCategory = filterId?.let { categoryById[it] },
             searchQuery = currentQuery,
             colors = colors,
-            period = currentPeriod,
-            customStart = inputs.filters.customStart,
-            customEnd = inputs.filters.customEnd,
-            selectedDay = inputs.filters.day,
-            typeFilter = currentType,
-            filterAccount = currentAccount?.let { accountsById[it] },
+            period = currentFilters.period,
+            customStart = currentFilters.customStart,
+            customEnd = currentFilters.customEnd,
+            selectedDay = currentFilters.day,
+            typeFilter = currentFilters.type,
+            selectedCategoryIds = currentFilters.categoryIds,
+            selectedAccountIds = currentFilters.accountIds,
+            selectedLabelNames = currentFilters.labelNames,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
@@ -367,12 +425,16 @@ class EntriesViewModel @Inject constructor(
         typeFilter.value = value
     }
 
-    fun setAccountFilter(value: String?) {
+    fun setCategorySelection(value: Set<String>) {
+        categoryFilter.value = value
+    }
+
+    fun setAccountSelection(value: Set<String>) {
         accountFilter.value = value
     }
 
-    fun setCategoryFilter(value: String?) {
-        categoryFilter.value = value
+    fun setLabelSelection(value: Set<String>) {
+        labelFilter.value = value
     }
 
     fun setSort(value: TransactionSort) {
@@ -381,7 +443,13 @@ class EntriesViewModel @Inject constructor(
     }
 
     fun clearFilter() {
-        categoryFilter.value = null
+        categoryFilter.value = emptySet()
+    }
+
+    fun clearFilters() {
+        categoryFilter.value = emptySet()
+        accountFilter.value = emptySet()
+        labelFilter.value = emptySet()
     }
 
     fun setQuery(value: String) {
@@ -398,10 +466,11 @@ class EntriesViewModel @Inject constructor(
 fun TransactionsScreen(
     onOpenEntry: (String) -> Unit,
     startSearch: Boolean = false,
+    startFilterBarOpen: Boolean = false,
     viewModel: EntriesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var sortMenuOpen by remember { mutableStateOf(false) }
+    var sortMenuOpen by rememberSaveable { mutableStateOf(startFilterBarOpen) }
     var searchOpen by rememberSaveable { mutableStateOf(startSearch) }
     val focusRequester = remember { FocusRequester() }
 
@@ -440,6 +509,7 @@ fun TransactionsScreen(
                     icon = Icons.Outlined.Search,
                     contentDescription = stringResource(R.string.search_hint),
                     onClick = { searchOpen = true },
+                    showBackground = true,
                 )
             }
         },
@@ -459,8 +529,9 @@ fun TransactionsScreen(
                     onCustomPeriod = viewModel::setCustomPeriod,
                     onDay = viewModel::setDay,
                     onType = viewModel::setTypeFilter,
-                    onCategory = viewModel::setCategoryFilter,
-                    onAccount = viewModel::setAccountFilter,
+                    onCategorySelection = viewModel::setCategorySelection,
+                    onAccountSelection = viewModel::setAccountSelection,
+                    onLabelSelection = viewModel::setLabelSelection,
                 )
             }
             if (state.entries.isEmpty()) {
@@ -478,12 +549,24 @@ fun TransactionsScreen(
                             if (state.searchQuery.isBlank()) R.string.transactions_empty_hint
                             else R.string.search_empty_hint,
                         ),
-                        actionLabel = if (state.filterCategory != null) {
+                        actionLabel = if (
+                            state.selectedCategoryIds.isNotEmpty() ||
+                            state.selectedAccountIds.isNotEmpty() ||
+                            state.selectedLabelNames.isNotEmpty()
+                        ) {
                             stringResource(R.string.clear_filter)
                         } else {
                             null
                         },
-                        onAction = if (state.filterCategory != null) viewModel::clearFilter else null,
+                        onAction = if (
+                            state.selectedCategoryIds.isNotEmpty() ||
+                            state.selectedAccountIds.isNotEmpty() ||
+                            state.selectedLabelNames.isNotEmpty()
+                        ) {
+                            viewModel::clearFilters
+                        } else {
+                            null
+                        },
                     )
                 }
             } else {
@@ -496,8 +579,12 @@ fun TransactionsScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = dockContentPadding(vertical = 8.dp),
                 ) {
-                    state.filterCategory?.let { category ->
+                    if (state.selectedCategoryIds.isNotEmpty()) {
                         item(key = "filter") {
+                            val categoryNames = state.selectedCategoryIds
+                                .mapNotNull { id -> state.categories[id]?.let { categoryDisplayName(it) } }
+                                .sorted()
+                                .joinToString(", ")
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -505,12 +592,14 @@ fun TransactionsScreen(
                                 Surface(
                                     shape = CircleShape,
                                     color = MaterialTheme.colorScheme.secondaryContainer,
+                                    modifier = Modifier.weight(1f, fill = false),
                                 ) {
                                     Text(
-                                        text = stringResource(R.string.filtered_by) + ": " +
-                                            categoryDisplayName(category),
+                                        text = stringResource(R.string.filtered_by) + ": " + categoryNames,
                                         style = MaterialTheme.typography.labelLarge,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                     )
                                 }
@@ -625,18 +714,28 @@ private fun SearchTopBar(
 }
 
 @Composable
-private fun sortLabel(sort: TransactionSort): String = stringResource(
-    when (sort) {
-        TransactionSort.DATE_DESC -> R.string.sort_date_desc
-        TransactionSort.DATE_ASC -> R.string.sort_date_asc
-        TransactionSort.AMOUNT_DESC -> R.string.sort_amount_desc
-        TransactionSort.AMOUNT_ASC -> R.string.sort_amount_asc
-        TransactionSort.TYPE -> R.string.sort_type
-        TransactionSort.ACCOUNT -> R.string.sort_account
-        TransactionSort.CATEGORY -> R.string.sort_category
-        TransactionSort.LABEL -> R.string.sort_label
-    },
-)
+private fun transactionSortLabel(sort: TransactionSort, menu: Boolean = false): String {
+    val label = stringResource(
+        when (sort) {
+            TransactionSort.DATE_DESC -> R.string.sort_order_newest
+            TransactionSort.DATE_ASC -> R.string.sort_order_oldest
+            TransactionSort.AMOUNT_DESC -> R.string.sort_order_high_to_low
+            TransactionSort.AMOUNT_ASC -> R.string.sort_order_low_to_high
+            TransactionSort.TYPE -> R.string.sort_order_type
+            TransactionSort.ACCOUNT -> R.string.sort_order_accounts
+            TransactionSort.CATEGORY -> R.string.sort_order_categories
+            TransactionSort.LABEL -> R.string.sort_order_labels
+        },
+    )
+    return if (menu) capitalizeAfterColon(label) else label
+}
+
+private fun capitalizeAfterColon(text: String): String {
+    val index = text.indexOf(": ")
+    if (index < 0 || index + 2 >= text.length) return text
+    val start = index + 2
+    return text.substring(0, start) + text[start].titlecase() + text.substring(start + 1)
+}
 
 /** The compact filter row above the transaction list (Phase 9.4). */
 @Composable
@@ -647,10 +746,12 @@ private fun TransactionFilterBar(
     onCustomPeriod: (LocalDate, LocalDate) -> Unit,
     onDay: (LocalDate) -> Unit,
     onType: (EntryType?) -> Unit,
-    onCategory: (String?) -> Unit,
-    onAccount: (String?) -> Unit,
+    onCategorySelection: (Set<String>) -> Unit,
+    onAccountSelection: (Set<String>) -> Unit,
+    onLabelSelection: (Set<String>) -> Unit,
 ) {
     var sheet by remember { mutableStateOf<FilterSheet?>(null) }
+    var categoryKind by remember { mutableStateOf(CategoryKind.EXPENSE) }
     var customStartPicker by remember { mutableStateOf(false) }
     var customEndPicker by remember { mutableStateOf(false) }
     var dayPicker by remember { mutableStateOf(false) }
@@ -681,10 +782,23 @@ private fun TransactionFilterBar(
     }
     val typeLabel = state.typeFilter?.let { entryTypeLabel(it) }
         ?: stringResource(R.string.filter_all_types)
-    val categoryLabel = state.filterCategory?.let { categoryDisplayName(it) }
-        ?: stringResource(R.string.filter_all_categories)
-    val accountLabel = state.filterAccount?.name
-        ?: stringResource(R.string.filter_all_accounts)
+    val categoryLabel = when (state.selectedCategoryIds.size) {
+        0 -> stringResource(R.string.filter_all_categories)
+        1 -> state.categories[state.selectedCategoryIds.first()]?.let { categoryDisplayName(it) }
+            ?: stringResource(R.string.filter_all_categories)
+        else -> stringResource(R.string.filter_category) + " (${state.selectedCategoryIds.size})"
+    }
+    val accountLabel = when (state.selectedAccountIds.size) {
+        0 -> stringResource(R.string.filter_all_accounts)
+        1 -> state.accounts[state.selectedAccountIds.first()]?.name
+            ?: stringResource(R.string.filter_all_accounts)
+        else -> stringResource(R.string.filter_account) + " (${state.selectedAccountIds.size})"
+    }
+    val labelLabel = when (state.selectedLabelNames.size) {
+        0 -> stringResource(R.string.filter_all_labels)
+        1 -> state.selectedLabelNames.first()
+        else -> stringResource(R.string.filter_label) + " (${state.selectedLabelNames.size})"
+    }
 
     LazyRow(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
@@ -705,18 +819,29 @@ private fun TransactionFilterBar(
         item {
             FilterPill(
                 label = categoryLabel,
-                active = state.filterCategory != null,
-            ) { sheet = FilterSheet.CATEGORY }
+                active = state.selectedCategoryIds.isNotEmpty(),
+            ) {
+                categoryKind = state.selectedCategoryIds
+                    .firstNotNullOfOrNull { state.categories[it]?.kind }
+                    ?: CategoryKind.EXPENSE
+                sheet = FilterSheet.CATEGORY
+            }
         }
         item {
             FilterPill(
                 label = accountLabel,
-                active = state.filterAccount != null,
+                active = state.selectedAccountIds.isNotEmpty(),
             ) { sheet = FilterSheet.ACCOUNT }
         }
         item {
             FilterPill(
-                label = sortLabel(state.sort),
+                label = labelLabel,
+                active = state.selectedLabelNames.isNotEmpty(),
+            ) { sheet = FilterSheet.LABEL }
+        }
+        item {
+            FilterPill(
+                label = transactionSortLabel(state.sort),
                 active = state.sort != TransactionSort.DATE_DESC,
             ) { sheet = FilterSheet.SORT }
         }
@@ -729,15 +854,86 @@ private fun TransactionFilterBar(
             FilterSheet.TYPE -> stringResource(R.string.filter_type)
             FilterSheet.CATEGORY -> stringResource(R.string.filter_category)
             FilterSheet.ACCOUNT -> stringResource(R.string.filter_account)
+            FilterSheet.LABEL -> stringResource(R.string.filter_label)
         }
-        TalexSheet(onDismiss = { sheet = null }, title = title, fullHeight = false) {
+        val headerAction: (@Composable () -> Unit)? = when (current) {
+            FilterSheet.CATEGORY -> {
+                val ids = state.categories.values
+                    .filter { it.kind == categoryKind }
+                    .map { it.id }
+                    .toSet()
+                val allSelected = ids.isNotEmpty() && state.selectedCategoryIds.containsAll(ids)
+                val action: @Composable () -> Unit = {
+                    SheetSelectAllButton(allSelected) {
+                        onCategorySelection(
+                            if (allSelected) state.selectedCategoryIds - ids
+                            else state.selectedCategoryIds + ids,
+                        )
+                    }
+                }
+                action
+            }
+            FilterSheet.ACCOUNT -> {
+                val ids = state.accounts.keys
+                val allSelected = ids.isNotEmpty() && state.selectedAccountIds.containsAll(ids)
+                val action: @Composable () -> Unit = {
+                    SheetSelectAllButton(allSelected) {
+                        onAccountSelection(
+                            if (allSelected) state.selectedAccountIds - ids
+                            else state.selectedAccountIds + ids,
+                        )
+                    }
+                }
+                action
+            }
+            FilterSheet.LABEL -> {
+                val ids = state.allLabels.toSet()
+                val allSelected = ids.isNotEmpty() && state.selectedLabelNames.containsAll(ids)
+                val action: @Composable () -> Unit = {
+                    SheetSelectAllButton(allSelected) {
+                        onLabelSelection(
+                            if (allSelected) state.selectedLabelNames - ids
+                            else state.selectedLabelNames + ids,
+                        )
+                    }
+                }
+                action
+            }
+            else -> null
+        }
+        TalexSheet(
+            onDismiss = { sheet = null },
+            title = title,
+            fullHeight = false,
+            headerAction = headerAction,
+            headerContent = if (current == FilterSheet.CATEGORY) {
+                {
+                    TalexSegmentedPicker(
+                        options = listOf(CategoryKind.EXPENSE, CategoryKind.INCOME),
+                        selected = categoryKind,
+                        label = { kind ->
+                            stringResource(
+                                if (kind == CategoryKind.EXPENSE) R.string.reports_expenses
+                                else R.string.reports_income,
+                            )
+                        },
+                        onSelect = { categoryKind = it },
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
+            } else {
+                null
+            },
+            scrollable = true,
+            scrollHeight = if (current == FilterSheet.CATEGORY) 380.dp else null,
+        ) {
             TalexSegmentedGroup {
                 when (current) {
                     FilterSheet.SORT -> {
                         TransactionSort.entries.forEachIndexed { index, option ->
                             val selected = state.sort == option
                             SegmentedListItem(
-                                title = sortLabel(option),
+                                title = transactionSortLabel(option, menu = true),
                                 index = index,
                                 count = TransactionSort.entries.size,
                                 selected = selected,
@@ -841,31 +1037,33 @@ private fun TransactionFilterBar(
 
                     FilterSheet.CATEGORY -> {
                         val collator = localeCollator()
-                        val options = listOf(null to stringResource(R.string.filter_all_categories)) +
-                            state.categories.values
-                                .sortedWith(collatorComparator(collator) { it.name })
-                                .map { it.id to categoryDisplayName(it) }
-                        options.forEachIndexed { index, (id, label) ->
-                            val selected = state.filterCategory?.id == id
+                        val options = state.categories.values
+                            .filter { it.kind == categoryKind }
+                            .sortedWith(collatorComparator(collator) { it.name })
+                        options.forEachIndexed { index, category ->
+                            val selected = category.id in state.selectedCategoryIds
                             SegmentedListItem(
-                                title = label,
+                                title = categoryDisplayName(category),
                                 index = index,
                                 count = options.size,
                                 selected = selected,
-                                trailingContent = if (selected) {
-                                    {
-                                        Icon(
-                                            Icons.Outlined.Check,
-                                            null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
-                                } else null,
+                                leadingContent = {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(Color(state.colors[category.id] ?: 0xFFBDBDBD)),
+                                    )
+                                },
+                                trailingContent = {
+                                    Checkbox(checked = selected, onCheckedChange = null)
+                                },
                                 showChevron = false,
                                 onClick = {
-                                    onCategory(id)
-                                    sheet = null
+                                    onCategorySelection(
+                                        if (selected) state.selectedCategoryIds - category.id
+                                        else state.selectedCategoryIds + category.id,
+                                    )
                                 },
                             )
                         }
@@ -873,33 +1071,64 @@ private fun TransactionFilterBar(
 
                     FilterSheet.ACCOUNT -> {
                         val collator = localeCollator()
-                        val options = listOf(null to stringResource(R.string.filter_all_accounts)) +
-                            state.accounts.values
-                                .sortedWith(collatorComparator(collator) { it.name })
-                                .map { it.id to it.name }
-                        options.forEachIndexed { index, (id, label) ->
-                            val selected = state.filterAccount?.id == id
+                        val options = state.accounts.values
+                            .sortedWith(collatorComparator(collator) { it.name })
+                        options.forEachIndexed { index, account ->
+                            val selected = account.id in state.selectedAccountIds
                             SegmentedListItem(
-                                title = label,
+                                title = account.name,
                                 index = index,
                                 count = options.size,
                                 selected = selected,
-                                trailingContent = if (selected) {
-                                    {
-                                        Icon(
-                                            Icons.Outlined.Check,
-                                            null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
-                                } else null,
+                                trailingContent = {
+                                    Checkbox(checked = selected, onCheckedChange = null)
+                                },
                                 showChevron = false,
                                 onClick = {
-                                    onAccount(id)
-                                    sheet = null
+                                    onAccountSelection(
+                                        if (selected) state.selectedAccountIds - account.id
+                                        else state.selectedAccountIds + account.id,
+                                    )
                                 },
                             )
+                        }
+                    }
+
+                    FilterSheet.LABEL -> {
+                        if (state.allLabels.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.labels_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(16.dp),
+                            )
+                        } else {
+                            state.allLabels.forEachIndexed { index, labelName ->
+                                val selected = state.selectedLabelNames.any {
+                                    it.equals(labelName, ignoreCase = true)
+                                }
+                                SegmentedListItem(
+                                    title = labelName,
+                                    index = index,
+                                    count = state.allLabels.size,
+                                    selected = selected,
+                                    trailingContent = {
+                                        Checkbox(checked = selected, onCheckedChange = null)
+                                    },
+                                    showChevron = false,
+                                    onClick = {
+                                        onLabelSelection(
+                                            if (selected) {
+                                                state.selectedLabelNames.filterNot {
+                                                    it.equals(labelName, ignoreCase = true)
+                                                }.toSet()
+                                            } else {
+                                                state.selectedLabelNames + labelName
+                                            },
+                                        )
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -990,7 +1219,18 @@ private fun TransactionDatePickerDialog(
     }
 }
 
-private enum class FilterSheet { SORT, PERIOD, TYPE, CATEGORY, ACCOUNT }
+private enum class FilterSheet { SORT, PERIOD, TYPE, CATEGORY, ACCOUNT, LABEL }
+
+@Composable
+private fun SheetSelectAllButton(allSelected: Boolean, onClick: () -> Unit) {
+    TextButton(onClick = onClick) {
+        Text(
+            stringResource(
+                if (allSelected) R.string.deselect_all else R.string.select_all,
+            ),
+        )
+    }
+}
 
 @Composable
 private fun FilterPill(

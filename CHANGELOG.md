@@ -10,8 +10,12 @@ All notable changes to Talex are documented here. The format follows
 
 - Appearance, Security, Insights, Backup and restore, Currency, Language and About now share one settings style: the same section headings, grouped cards and `titleMedium` card titles; Dynamic color sits below the color scheme, and the animation speed card matches the other cards.
 - Overview moves Hide/Show amounts and an Edit layout shortcut into the shared three-dot action capsule; the capsule rotates its three-dot icon 90 degrees counterclockwise, collapses after an action, and is shared with the entry form and account detail. The overflow FAB uses the neutral `secondaryContainer` tint when closed and switches to primary when open.
-- Every trailing top-bar action across the app now uses the same 48 dp `surfaceContainer` circle and 4 dp spacing, including search, sort, add, refresh and archived visibility, with the standard 12 dp trailing inset so the rightmost circle edge lines up with the content tiles.
+- Trailing top-bar actions keep a shared 48 dp touch target and 4 dp spacing, but only the rightmost action paints the muted `surfaceContainer` circle; the circle is 46 dp inside the touch target and sits on the standard 12 dp trailing inset so its edge lines up with the content tiles. Conditional actions move the circle to whichever action is rightmost.
 - Back-arrow buttons are removed from settings sub-screens, account and goal details, reports detail, base currency, the entry form and transaction search; large headers place the title and subtitle on the same row as the three-dot capsule and start content higher, while system back handles return (including closing search).
+- Transaction sort labels now start with `Order:` (`Order: newest`, `Order: high to low`, `Order: accounts`, `Order: categories`, `Order: labels`, and so on); the filter pill keeps the second part lowercase while the sort sheet capitalizes it.
+- Transaction filters add multi-select sheets with checkboxes and a `Select all`/`Deselect all` header action for categories, accounts and labels, plus a Label filter pill and an Expenses/Income segmented switch in the category sheet.
+- The entry form label field autocompletes existing labels with prefix matches first and creates a missing label immediately so it appears on the Labels screen and in filters; the initial form load preserves collected labels and colors so suggestions are available right away.
+- Tapping a label on the Labels screen opens Transactions with the filter bar open and only that label selected.
 - Hidden amounts now display five asterisks (`*****`) instead of bullets or stars, and the Overview/Layouts entry uses a house icon in the Overview menu, the Layouts hub and the Settings hub.
 - Overview adds a calendar action to the three-dot capsule that shows or hides the month switcher with the transaction filter-bar animation; the panel uses the date-field surface style, and tapping the month opens a year/month calendar picker. The eye action now comes before the calendar action, and every three-dot menu button keeps its grey circular background in both closed and open states. The Overview capsule has a 12 dp trailing inset so its right edge aligns with the content tiles.
 - The FAB speed-dial stagger no longer restarts on every hover change while swiping, so items reveal smoothly one after another instead of appearing in pauses and batches.
@@ -27,6 +31,7 @@ All notable changes to Talex are documented here. The format follows
 
 ### Fixed
 
+- Large filter and picker sheets now open expanded with a fixed header and scrollable list, so long account, category, refund and label lists scroll smoothly without jumping.
 - Opening the FAB menu by tap, swipe or hold now moves the highlight off the active dock slot onto the open FAB, and closing the menu restores the slot highlight.
 - Calculator handle flings use the release velocity to choose the snap point: a flick down collapses an expanded panel to compact, a flick up expands it, and catching the handle mid-spring stops the old animation.
 - The animation speed slider now also scales the staggered tile and FAB-menu appearance delays, while the calculator caret blinks in real time and ignores the speed.

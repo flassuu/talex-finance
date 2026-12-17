@@ -502,10 +502,11 @@ visual hierarchy (D-043):
 
 1. **Top bar:** expressive `Overview` title (`headlineLarge` ExtraBold) on the
    left; a **Search history** shortcut and the shared three-dot action capsule
-   on the right. Both actions use the shared 48 dp circular
-   `surfaceContainer` backing, spaced 4 dp apart, with the standard 12 dp
-   trailing inset so the rightmost circle's edge lines up with the content
-   tiles. The capsule holds:
+   on the right. Only the rightmost action carries the muted circle; the
+   search icon sits on the shared 48 dp touch target without a backing. The
+   rightmost circle is 46 dp inside the 48 dp touch target and sits on the
+   standard 12 dp trailing inset so its edge lines up with the content tiles.
+   The capsule holds:
    - **Hide/Show amounts** (`Visibility` / `VisibilityOff`, `Feel.ToggleOn/Off`);
    - **Month switcher** (`CalendarMonth`) toggling the month panel with the
      same expand-and-fade logic as the transaction filter bar;
@@ -660,13 +661,13 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
      and folds the capsule, and five quiet seconds collapse it automatically.
      Card overflow buttons (`TalexMoreMenuButton`) keep the same always-visible
      circular backing in `surfaceContainerHigh`.
-   - Every other trailing top-bar action uses the shared
-     `TalexTopBarActionButton`: a 48 dp `surfaceContainer` circle with the same
-     `onSurfaceVariant` icon and 4 dp spacing, including search, sort, add,
-     refresh and archived visibility. `TalexTopBar` wraps its actions with the
-     12 dp trailing inset, so the rightmost circle edge always lines up with
-     the content margin on every screen, including when the action before it is
-     conditional.
+   - Trailing top-bar actions use the shared `TalexTopBarActionButton`: a
+     48 dp touch target with an `onSurfaceVariant` icon and 4 dp spacing.
+     Only the rightmost action in a top bar paints the muted `surfaceContainer`
+     circle, 46 dp inside that touch target, so its right edge always lines up
+     with the content margin on every screen. Non-rightmost actions stay bare;
+     when a conditional action is hidden, the circle moves to the new rightmost
+     action.
    - On the entry form the capsule holds `Save`, the refund action when it
      applies and `Delete`.
    - Once the form holds a positive amount and a category (or a refund target or
@@ -690,9 +691,25 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
 
 - **Transactions (`EntriesScreen`):**
   - Expandable/frosted search and filter bar in the top app bar (search query +
-    time, type, category, account and sort pills, with Sort last). Active pills
-    and the selected row in a filter sheet use a muted primary tint; inactive
-    pills stay neutral.
+    time, type, category, account, label and order pills, with Order last).
+    Active pills and the selected row in a filter sheet use a muted primary
+    tint; inactive pills stay neutral.
+  - The order pill reads `Order: newest`, `Order: high to low`,
+    `Order: accounts`, `Order: categories`, `Order: labels` and similar, with
+    the second part in sentence case; the sort sheet capitalises that part
+    (`Order: Newest`, `Order: High to low`, `Order: Accounts`, …).
+  - Category, account and label filters are multi-select sheets with a header
+    action on the title row that reads `Select all` and flips to `Deselect all`
+    when every visible item is selected; each row has a checkbox and stays open
+    while toggling. The category sheet carries the same Expenses/Income
+    segmented switch as the calculator and reports pickers and keeps it fixed
+    above the scrolling list. An empty selection shows every item.
+  - Large filter and picker sheets open straight to their expanded state with a
+    fixed title/header and a scrollable list, so long account, category,
+    refund and label lists scroll down smoothly without the sheet jumping.
+  - Tapping a label on the Labels screen opens Transactions with the filter bar
+    open and only that label selected; the label filter pill shows it as active
+    and can be cleared from the sheet or the empty-state Clear action.
   - The time sheet offers All time, This week, This month, This year, Custom
     period (start and end date pickers) and Single day (one date picker); the
     pill shows the chosen range or day.
@@ -703,6 +720,12 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
     assigned icon), description + category/account/labels subtitle, and
     right-aligned signed amount (`tnum`, emerald/primary for income, `onSurface`
     for expense, muted badge for transfer and refund).
+  - The entry form label field autocompletes existing labels as you type
+    (prefix matches first) and adds a chosen suggestion as a chip. Adding a
+    label that does not exist yet creates it in the label store immediately, so
+    it appears on the Labels screen and in label filters without waiting for the
+    entry to be saved. The form preserves the observed label suggestions and
+    category colours while its initial data loads.
 - **Accounts & Assets (`AccountsScreen`, `AssetsScreen`, `AccountDetailScreen`):**
   - Grouped by role/type into segmented stacks with group subtotals.
   - Each account row shows a type icon (checking, savings, cash, card, investment,
@@ -767,7 +790,9 @@ view:
        - **Layouts** (*Overview, navigation, fan and calculator*, house icon) -> opens `LayoutsSettingsScreen`, which lists **Overview** (`OverviewLayoutScreen`, house icon), **Navigation** (`NavigationSettingsScreen`), **Quick-add fan** (`FanSettingsScreen`) and **Calculator** (`CalculatorSettingsScreen`).
        - **Currency & Rates** (*Base currency, Exchange rates, Auto-refresh*) -> opens `RatesScreen` / `ChangeBaseCurrencyScreen`.
        - **Categories** (*Create, edit, unnecessary flag, archive*) -> opens `CategoriesScreen`.
-       - **Labels** (*Rename and delete labels*) -> opens `LabelsScreen`.
+       - **Labels** (*Rename and delete labels*) -> opens `LabelsScreen`; tapping
+         a label opens Transactions filtered to that label with the filter bar
+         already open.
      - **Group 2 – Protection & Insights:**
        - **Security & Privacy** (*Master passphrase, Biometric unlock, Auto-lock timeout, Hide amounts, Allow screenshots*) -> opens `SecuritySettingsScreen`.
        - **Alerts & Insights** (*Proactive signals and thresholds*) -> opens `InsightsSettingsScreen`.

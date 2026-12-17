@@ -309,15 +309,19 @@ class EntryEditViewModel @Inject constructor(
                     lines = if (initialSplit) listOf(LineState(), LineState()) else emptyList(),
                 )
             }
-            _uiState.value = UiState(
-                accounts = accounts,
-                categories = categories,
-                form = form,
-                editing = entry != null,
-                originalType = entry?.type,
-                loading = false,
-                refundCandidates = candidates,
-            )
+            _uiState.update { current ->
+                UiState(
+                    accounts = accounts,
+                    categories = categories,
+                    form = form,
+                    editing = entry != null,
+                    originalType = entry?.type,
+                    loading = false,
+                    refundCandidates = candidates,
+                    existingLabels = current.existingLabels,
+                    colors = current.colors,
+                )
+            }
         }
     }
 
@@ -395,11 +399,38 @@ class EntryEditViewModel @Inject constructor(
     fun addLabelValue(value: String) {
         val label = value.trim()
         if (label.isEmpty()) return
+        val existing = _uiState.value.existingLabels.firstOrNull {
+            it.equals(label, ignoreCase = true)
+        }
+        val candidate = existing ?: label
         updateForm { form ->
-            if (form.labels.any { it.equals(label, ignoreCase = true) }) {
+            if (form.labels.any { it.equals(candidate, ignoreCase = true) }) {
                 form.copy(labelInput = "")
             } else {
-                form.copy(labels = form.labels + label, labelInput = "")
+                form.copy(labels = form.labels + candidate, labelInput = "")
+            }
+        }
+        if (existing == null) {
+            // A brand-new label joins the label list right away, so it is
+            // available on the Labels screen and for autocomplete immediately.
+            viewModelScope.launch {
+                when (val result = labelRepository.findOrCreate(label)) {
+                    is Outcome.Success -> {
+                        val storedName = result.value.name
+                        _uiState.update { state ->
+                            state.copy(
+                                existingLabels = (state.existingLabels + storedName)
+                                    .distinctBy { it.lowercase() },
+                                form = state.form.copy(
+                                    labels = state.form.labels.map {
+                                        if (it.equals(label, ignoreCase = true)) storedName else it
+                                    },
+                                ),
+                            )
+                        }
+                    }
+                    is Outcome.Failure -> Unit
+                }
             }
         }
     }
@@ -1117,9 +1148,17 @@ fun EntryEditScreen(
                 if (query.isEmpty()) {
                     emptyList()
                 } else {
+                    val collator = localeCollator()
                     state.existingLabels
                         .filter { it.contains(query, ignoreCase = true) }
                         .filter { candidate -> form.labels.none { it.equals(candidate, ignoreCase = true) } }
+                        .sortedWith { a, b ->
+                            val prefix = compareValues(
+                                if (a.startsWith(query, ignoreCase = true)) 0 else 1,
+                                if (b.startsWith(query, ignoreCase = true)) 0 else 1,
+                            )
+                            if (prefix != 0) prefix else collator.compare(a, b)
+                        }
                         .take(5)
                 }
             }

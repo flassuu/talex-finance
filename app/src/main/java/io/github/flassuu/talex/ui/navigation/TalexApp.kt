@@ -232,8 +232,10 @@ private fun MainShell(
     // screens: opening the account editor from Accounts keeps Accounts active.
     var activeSection by remember { mutableStateOf(Routes.OVERVIEW) }
     LaunchedEffect(currentRoute) {
-        if (currentRoute != null && isTopLevelRoute(currentRoute)) {
-            activeSection = currentRoute
+        when {
+            currentRoute == Routes.TRANSACTIONS_FILTERED ||
+                currentRoute == Routes.TRANSACTIONS_BY_LABEL -> activeSection = Routes.TRANSACTIONS
+            currentRoute != null && isTopLevelRoute(currentRoute) -> activeSection = currentRoute
         }
     }
 
@@ -371,6 +373,22 @@ private fun MainShell(
                         },
                     )
                 }
+                composable(
+                    route = Routes.TRANSACTIONS_BY_LABEL,
+                    arguments = listOf(
+                        navArgument("label") {
+                            type = NavType.StringType
+                            defaultValue = ""
+                        },
+                    ),
+                ) {
+                    TransactionsScreen(
+                        startFilterBarOpen = true,
+                        onOpenEntry = { entryId ->
+                            navController.navigate(Routes.entryEdit(entryId))
+                        },
+                    )
+                }
                 composable(Routes.CATEGORIES) {
                     CategoriesScreen(
                         onViewTransactions = { categoryId ->
@@ -482,7 +500,13 @@ private fun MainShell(
                 composable(Routes.CHANGE_BASE_CURRENCY) {
                     ChangeBaseCurrencyScreen(onBack = { navController.popBackStack() })
                 }
-                composable(Routes.LABELS) { LabelsScreen() }
+                composable(Routes.LABELS) {
+                    LabelsScreen(
+                        onOpenTransactions = { label ->
+                            navController.navigate(Routes.transactionsByLabel(label))
+                        },
+                    )
+                }
             }
         }
         TalexFloatingDock(

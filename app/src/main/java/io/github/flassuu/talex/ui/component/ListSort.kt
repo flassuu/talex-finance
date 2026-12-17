@@ -68,6 +68,7 @@ fun rememberListSort(
 fun SortMenuButton(
     state: ListSortState,
     modifier: Modifier = Modifier,
+    showBackground: Boolean = false,
 ) {
     var open by remember { mutableStateOf(false) }
     Box(modifier = modifier) {
@@ -75,6 +76,7 @@ fun SortMenuButton(
             icon = Icons.Outlined.Sort,
             contentDescription = stringResource(R.string.sort_action),
             onClick = { open = true },
+            showBackground = showBackground,
         )
         if (open) {
             TalexSheet(

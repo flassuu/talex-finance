@@ -264,6 +264,7 @@ fun AccountsScreen(
                 icon = Icons.Outlined.Add,
                 contentDescription = stringResource(R.string.add_account),
                 onClick = viewModel::openCreate,
+                showBackground = true,
             )
         },
     ) { padding ->

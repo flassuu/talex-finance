@@ -198,7 +198,14 @@
     <string name="sort_type">Typ</string>
     <string name="sort_account">Konto</string>
     <string name="sort_category">Kategorie</string>
-    <string name="sort_label">Label</string>
+    <string name="sort_order_newest">Reihenfolge: neueste</string>
+    <string name="sort_order_oldest">Reihenfolge: älteste</string>
+    <string name="sort_order_high_to_low">Reihenfolge: hoch zu niedrig</string>
+    <string name="sort_order_low_to_high">Reihenfolge: niedrig zu hoch</string>
+    <string name="sort_order_type">Reihenfolge: Typ</string>
+    <string name="sort_order_accounts">Reihenfolge: Konten</string>
+    <string name="sort_order_categories">Reihenfolge: Kategorien</string>
+    <string name="sort_order_labels">Reihenfolge: Labels</string>
     <string name="filtered_by">Gefiltert nach</string>
     <string name="clear_filter">Zurücksetzen</string>
     <string name="view_transactions">Ansehen</string>
@@ -919,6 +926,10 @@
     <string name="filter_all_types">Alle Typen</string>
     <string name="filter_all_categories">Alle Kategorien</string>
     <string name="filter_all_accounts">Alle Konten</string>
+    <string name="filter_label">Label</string>
+    <string name="filter_all_labels">Alle Labels</string>
+    <string name="select_all">Alle auswählen</string>
+    <string name="deselect_all">Auswahl aufheben</string>
     <string name="sort_and_filters">Sortierung und Filter</string>
     <string name="overview_block_donut">Ausgabenaufteilung</string>
     <string name="overview_donut_other">Sonstiges</string>

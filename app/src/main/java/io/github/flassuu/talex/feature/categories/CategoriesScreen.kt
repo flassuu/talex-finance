@@ -309,7 +309,7 @@ fun CategoriesScreen(
 
     TalexScreen(
         title = stringResource(R.string.categories_title),
-        actions = { SortMenuButton(sort) },
+        actions = { SortMenuButton(sort, showBackground = true) },
         snackbarHost = { TalexSnackbarHost(snackbarHostState) },
     ) { padding ->
         LazyColumn(

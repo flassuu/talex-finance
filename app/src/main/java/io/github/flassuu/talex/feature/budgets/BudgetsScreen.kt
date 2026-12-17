@@ -291,12 +291,13 @@ fun BudgetsScreen(viewModel: BudgetsViewModel = hiltViewModel()) {
         title = stringResource(R.string.budgets_title),
         snackbarHost = { TalexSnackbarHost(snackbarHostState) },
         actions = {
-            SortMenuButton(sort)
+            SortMenuButton(sort, showBackground = !editable)
             if (editable) {
                 TalexTopBarActionButton(
                     icon = Icons.Outlined.Add,
                     contentDescription = stringResource(R.string.add_budget),
                     onClick = viewModel::openCreate,
+                    showBackground = true,
                 )
             }
         },
