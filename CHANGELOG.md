@@ -8,6 +8,7 @@ All notable changes to Talex are documented here. The format follows
 
 ### Changed
 
+- Capital split rows become neutral cards with the tinted rectangle moved to the amount on the left and a neutral share bar on the right; the order is Works, Idle, Lost.
 - Capital split now stacks all three rows in one column: Works, Lost and Idle each take the full width with the title above, the amount on the left and the share bar on the right.
 - Appearance, Security, Insights, Backup and restore, Currency, Language and About now share one settings style: the same section headings, grouped cards and `titleMedium` card titles; Dynamic color sits below the color scheme, and the animation speed card matches the other cards.
 - Overview moves Hide/Show amounts and an Edit layout shortcut into the shared three-dot action capsule; the capsule rotates its three-dot icon 90 degrees counterclockwise, collapses after an action, and is shared with the entry form and account detail. The overflow FAB uses the neutral `secondaryContainer` tint when closed and switches to primary when open.

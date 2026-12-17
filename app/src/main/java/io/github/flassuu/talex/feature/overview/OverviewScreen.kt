@@ -2125,14 +2125,6 @@ private fun CapitalTrio(
                 onClick = { onOpenRoute(Routes.ASSETS) },
             )
             CapitalSplitRow(
-                title = stringResource(R.string.capital_lost),
-                value = formatMoney(state.lost),
-                share = lostShare,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                onClick = { onOpenRoute(Routes.RECURRING) },
-            )
-            CapitalSplitRow(
                 title = stringResource(R.string.capital_idle),
                 value = formatMoney(state.idle),
                 share = idleShare,
@@ -2140,11 +2132,19 @@ private fun CapitalTrio(
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 onClick = { onOpenRoute(Routes.ACCOUNTS) },
             )
+            CapitalSplitRow(
+                title = stringResource(R.string.capital_lost),
+                value = formatMoney(state.lost),
+                share = lostShare,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                onClick = { onOpenRoute(Routes.RECURRING) },
+            )
         }
     }
 }
 
-/** One full-width Capital split row: title above, amount left and share bar right. */
+/** One full-width Capital split row: title above, tinted amount box left and neutral share bar right. */
 @Composable
 private fun CapitalSplitRow(
     title: String,
@@ -2167,38 +2167,46 @@ private fun CapitalSplitRow(
             .fillMaxWidth()
             .then(clickModifier)
             .clip(RoundedCornerShape(20.dp))
-            .background(containerColor)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            color = contentColor,
+            color = MaterialTheme.colorScheme.onSurface,
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge,
-                color = contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).amountSemantics(),
-                autoSize = TextAutoSize.StepBased(
-                    minFontSize = 14.sp,
-                    maxFontSize = 22.sp,
-                    stepSize = 1.sp,
-                ),
-            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(containerColor)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = contentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().amountSemantics(),
+                    autoSize = TextAutoSize.StepBased(
+                        minFontSize = 14.sp,
+                        maxFontSize = 22.sp,
+                        stepSize = 1.sp,
+                    ),
+                )
+            }
             Spacer(Modifier.width(12.dp))
             LinearProgressIndicator(
                 progress = { visibleShare },
                 modifier = Modifier.weight(1f).height(8.dp).clip(CircleShape),
-                color = contentColor,
-                trackColor = contentColor.copy(alpha = 0.2f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 drawStopIndicator = {},
                 gapSize = 0.dp,
             )
