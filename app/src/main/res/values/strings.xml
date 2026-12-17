@@ -641,6 +641,8 @@
     <string name="lock_timeout_5m">5 min</string>
     <string name="lock_timeout_15m">15 min</string>
     <string name="lock_timeout_never">Never</string>
+    <string name="settings_skip_passphrase">Skip passphrase</string>
+    <string name="settings_skip_passphrase_hint">Open straight into the app without the lock screen. The database key stays in the Android Keystore on this device.</string>
     <string name="settings_biometric_title">Biometric unlock</string>
     <string name="settings_biometric_hint">Use a fingerprint or face to unlock the database.</string>
     <string name="settings_privacy_title">Privacy</string>

@@ -652,6 +652,8 @@
     <string name="lock_timeout_5m">5 хв</string>
     <string name="lock_timeout_15m">15 хв</string>
     <string name="lock_timeout_never">Ніколи</string>
+    <string name="settings_skip_passphrase">Пропускати пароль</string>
+    <string name="settings_skip_passphrase_hint">Відкривати застосунок одразу без екрана входу. Ключ бази зберігається в Android Keystore на цьому пристрої.</string>
     <string name="settings_biometric_title">Біометричний вхід</string>
     <string name="settings_biometric_hint">Використовуйте відбиток пальця або обличчя для розблокування.</string>
     <string name="settings_privacy_title">Приватність</string>

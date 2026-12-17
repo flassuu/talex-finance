@@ -1,5 +1,6 @@
 package io.github.flassuu.talex.ui.navigation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.outlined.NorthEast
 import androidx.compose.material.icons.outlined.SouthWest
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -137,6 +139,7 @@ import kotlinx.coroutines.flow.collectLatest
 @Composable
 fun TalexApp(viewModel: AppViewModel = hiltViewModel()) {
     val lockState by viewModel.lockState.collectAsStateWithLifecycle()
+    val autoUnlocking by viewModel.autoUnlocking.collectAsStateWithLifecycle()
     val summary by viewModel.recurringSummary.collectAsStateWithLifecycle()
     val setup by viewModel.navigationSetup.collectAsStateWithLifecycle()
     val fanSectors by viewModel.fanSectors.collectAsStateWithLifecycle()
@@ -154,7 +157,18 @@ fun TalexApp(viewModel: AppViewModel = hiltViewModel()) {
 
     when (lockState) {
         LockState.NOT_INITIALIZED -> SetupScreen()
-        LockState.LOCKED -> UnlockScreen()
+        LockState.LOCKED -> if (autoUnlocking) {
+            // Demo and skip-passphrase profiles open straight into the app; the
+            // brief load screen avoids flashing the passphrase prompt.
+            Box(
+                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator()
+            }
+        } else {
+            UnlockScreen()
+        }
         LockState.UNLOCKED -> {
             val privacy: PrivacyViewModel = hiltViewModel()
             val amountsHidden by privacy.hidden.collectAsStateWithLifecycle()

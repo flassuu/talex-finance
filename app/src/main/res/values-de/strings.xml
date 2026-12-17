@@ -640,6 +640,8 @@
     <string name="lock_timeout_5m">5 Min.</string>
     <string name="lock_timeout_15m">15 Min.</string>
     <string name="lock_timeout_never">Nie</string>
+    <string name="settings_skip_passphrase">Passphrase überspringen</string>
+    <string name="settings_skip_passphrase_hint">Die App direkt ohne Sperrbildschirm öffnen. Der Datenbankschlüssel bleibt im Android Keystore auf diesem Gerät.</string>
     <string name="settings_biometric_title">Biometrische Entsperrung</string>
     <string name="settings_biometric_hint">Nutze Fingerabdruck oder Gesicht, um die Datenbank zu entsperren.</string>
     <string name="settings_privacy_title">Datenschutz</string>

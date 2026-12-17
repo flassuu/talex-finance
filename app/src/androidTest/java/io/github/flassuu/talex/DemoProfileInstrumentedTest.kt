@@ -20,6 +20,7 @@ import io.github.flassuu.talex.data.security.BiometricKeyStore
 import io.github.flassuu.talex.data.security.DatabaseFactory
 import io.github.flassuu.talex.data.security.DatabaseFileStore
 import io.github.flassuu.talex.data.security.DemoProfileStore
+import io.github.flassuu.talex.data.security.SkipPassphraseStore
 import io.github.flassuu.talex.data.session.AppSessionManager
 import io.github.flassuu.talex.data.session.LockState
 import io.github.flassuu.talex.domain.usecase.SaveEntryUseCase
@@ -54,6 +55,7 @@ class DemoProfileInstrumentedTest {
         provider = provider,
         biometricKeyStore = BiometricKeyStore(context),
         demoStore = DemoProfileStore(context),
+        skipPassphraseStore = SkipPassphraseStore(context),
     )
 
     private val accounts = AccountRepositoryImpl(provider)

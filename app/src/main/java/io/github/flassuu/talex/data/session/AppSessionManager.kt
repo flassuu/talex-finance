@@ -16,6 +16,7 @@ import io.github.flassuu.talex.data.security.DatabaseFileStore
 import io.github.flassuu.talex.data.security.DemoProfileStore
 import io.github.flassuu.talex.data.security.KdfMetadata
 import io.github.flassuu.talex.data.security.SecurityPreferences
+import io.github.flassuu.talex.data.security.SkipPassphraseStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -50,6 +51,7 @@ class AppSessionManager @Inject constructor(
     private val provider: DatabaseProvider,
     private val biometricKeyStore: BiometricKeyStore,
     private val demoStore: DemoProfileStore,
+    private val skipPassphraseStore: SkipPassphraseStore,
 ) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -73,6 +75,7 @@ class AppSessionManager @Inject constructor(
             fileStore.writeMetadata(metadata)
             try {
                 openInto(key)
+                if (isSkipPassphraseEnabled()) skipPassphraseStore.store(key.copyOf())
             } catch (t: Throwable) {
                 fileStore.deleteMetadata()
                 throw t
@@ -98,6 +101,7 @@ class AppSessionManager @Inject constructor(
             ) {
                 biometricKeyStore.store(key.copyOf())
             }
+            if (isSkipPassphraseEnabled()) skipPassphraseStore.store(key.copyOf())
             _state.value = LockState.UNLOCKED
             Outcome.Success(Unit)
         } catch (t: Throwable) {
@@ -111,10 +115,44 @@ class AppSessionManager @Inject constructor(
         try {
             openInto(key)
             confirmRekey()
+            if (isSkipPassphraseEnabled()) skipPassphraseStore.store(key.copyOf())
             _state.value = LockState.UNLOCKED
             Outcome.Success(Unit)
         } catch (t: Throwable) {
             Outcome.Failure(AppError.CRYPTO_FAILED)
+        }
+    }
+
+    fun isSkipPassphraseEnabled(): Boolean = SecurityPreferences.isSkipPassphraseEnabled(context)
+
+    fun hasStoredSkipKey(): Boolean = skipPassphraseStore.hasStoredKey()
+
+    /** Enables opening the app without the lock screen; needs the open session key. */
+    fun enableSkipPassphrase(): Boolean {
+        val key = currentKey ?: return false
+        val stored = skipPassphraseStore.store(key.copyOf())
+        if (stored) SecurityPreferences.setSkipPassphraseEnabled(context, true)
+        return stored
+    }
+
+    fun disableSkipPassphrase() {
+        skipPassphraseStore.clear()
+        SecurityPreferences.setSkipPassphraseEnabled(context, false)
+    }
+
+    /** Drops a stale wrapped key without turning the convenience setting off. */
+    fun clearStoredSkipKey() {
+        skipPassphraseStore.clear()
+    }
+
+    /** Cold-start unlock from the Keystore-wrapped key when skip-passphrase is on. */
+    suspend fun unlockWithStoredKey(): Outcome<Unit> = withContext(Dispatchers.Default) {
+        val key = skipPassphraseStore.load()
+            ?: return@withContext Outcome.Failure(AppError.CRYPTO_FAILED)
+        try {
+            unlockWithKey(key)
+        } finally {
+            key.fill(0)
         }
     }
 
@@ -163,7 +201,11 @@ class AppSessionManager @Inject constructor(
      * key and swapping it in (ADR-0029). The app locks afterwards so the user
      * proves the new passphrase and every data flow binds to the new file.
      */
-    suspend fun changePassphrase(current: CharArray, new: CharArray): Outcome<Unit> =
+    suspend fun changePassphrase(
+        current: CharArray,
+        new: CharArray,
+        clearDemoOnSuccess: Boolean = false,
+    ): Outcome<Unit> =
         withContext(Dispatchers.Default) {
             var newKey: ByteArray? = null
             try {
@@ -198,6 +240,8 @@ class AppSessionManager @Inject constructor(
                 fileStore.rekeyBackupFile.delete()
                 fileStore.rekeyOldMetadataFile.delete()
                 if (restoreBiometric) biometricKeyStore.store(keyToOpen.copyOf())
+                if (isSkipPassphraseEnabled()) skipPassphraseStore.store(keyToOpen.copyOf())
+                if (clearDemoOnSuccess) demoStore.clear()
                 // Locking proves the new passphrase and rebinds every data flow.
                 lock()
                 Outcome.Success(Unit)
@@ -215,11 +259,11 @@ class AppSessionManager @Inject constructor(
             }
         }
 
-    fun isDemoProfile(): Boolean = demoStore.isActive()
+    fun isDemoProfile(): Boolean = demoStore.hasProfile()
 
     /** Creates the demo profile with an app-managed passphrase (ADR-0031). */
     suspend fun setupDemo(): Outcome<Unit> = withContext(Dispatchers.Default) {
-        if (demoStore.isActive()) return@withContext Outcome.Success(Unit)
+        if (demoStore.hasProfile()) return@withContext Outcome.Success(Unit)
         val passphrase = generateDemoPassphrase()
         when (val result = setup(passphrase.toCharArray())) {
             is Outcome.Failure -> result
@@ -248,9 +292,7 @@ class AppSessionManager @Inject constructor(
     /** Converts the demo into a real profile: rekey to the new passphrase, drop the demo key. */
     suspend fun changeDemoPassphrase(new: CharArray): Outcome<Unit> {
         val current = demoStore.passphrase() ?: return Outcome.Failure(AppError.CRYPTO_FAILED)
-        val result = changePassphrase(current, new)
-        if (result is Outcome.Success) demoStore.clear()
-        return result
+        return changePassphrase(current, new, clearDemoOnSuccess = true)
     }
 
     suspend fun deleteDemo(): Outcome<Unit> = withContext(Dispatchers.IO) {
@@ -274,6 +316,8 @@ class AppSessionManager @Inject constructor(
         currentKey = null
         fileStore.deleteAll()
         demoStore.clear()
+        skipPassphraseStore.clear()
+        SecurityPreferences.setSkipPassphraseEnabled(context, false)
         _state.value = LockState.NOT_INITIALIZED
     }
 
@@ -382,6 +426,9 @@ class AppSessionManager @Inject constructor(
                 fileStore.writeMetadata(metadata)
                 // The old wrapped key belongs to the previous database; drop it.
                 biometricKeyStore.clear()
+                clearStoredSkipKey()
+                // A restored backup is a real profile with its own passphrase.
+                demoStore.clear()
                 // Force a fresh unlock so every data flow re-binds to the restored file.
                 val oldKey = currentKey
                 currentKey = null

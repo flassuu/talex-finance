@@ -736,6 +736,12 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
   expressive biometric trigger button. Successful unlock plays `Feel.Confirm`; a
   wrong passphrase plays `Feel.Reject` and shakes the input horizontally with a
   damped spring.Respects full system bar and IME insets on API 26–35+.
+- **No-prompt profiles:** the demo profile never shows the unlock screen: it
+  opens directly on cold start and after any background timeout (a neutral
+  loading surface fills the brief decrypt gap). Real profiles with **Settings ▸
+  Security ▸ Skip passphrase** enabled also open straight into the app and do not
+  auto-lock; the wrapped key lives in the Android Keystore on the device
+  (ADR-0062).
 - **Onboarding wizard:** 4-step progressive card flow (`Passphrase -> Base
   Currency -> First Account -> Starter Categories`) with an animated segmented
   progress pill at the top and a prominent "Explore Demo Profile" card on step 0
@@ -876,7 +882,7 @@ view:
          a label opens Transactions filtered to that label with the filter bar
          already open.
      - **Group 2 – Protection & Insights:**
-       - **Security & Privacy** (*Master passphrase, Biometric unlock, Auto-lock timeout, Hide amounts, Allow screenshots*) -> opens `SecuritySettingsScreen`.
+       - **Security & Privacy** (*Master passphrase, Biometric unlock, Auto-lock timeout, Skip passphrase, Hide amounts, Allow screenshots*) -> opens `SecuritySettingsScreen`.
        - **Alerts & Insights** (*Proactive signals and thresholds*) -> opens `InsightsSettingsScreen`.
        - **Backup & Portability** (*Encrypted `.talex` snapshot, Restore, CSV import/export*) -> opens `BackupSettingsScreen`.
      - **Group 3 – System:**

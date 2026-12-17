@@ -35,6 +35,7 @@ All notable changes to Talex are documented here. The format follows
 
 ### Added
 
+- Security gains a `Skip passphrase` switch for real profiles: when on, the database key is wrapped by an app-private Android Keystore key, the app opens straight into the shell on cold start and does not auto-lock in the background; the switch clears on wipe, resets on restore and re-wraps on passphrase change (ADR-0062).
 - Appearance is grouped into Colors, Effects, Interface and Motion sections, and a new animation speed slider (0.75× to 2.5×, default 1×) scales every animation in the app.
 - A Layouts hub in Settings gathers Overview, Navigation, Quick-add fan and Calculator layout; the Calculator screen offers Normal or Reversed digit rows, a Smaller or Larger opening size, and auto-open on new transactions. The choices live in plaintext `talex.calculator` preferences and in the settings export (ADR-0057).
 - Every Overview tile opens its owning screen: the hero opens Accounts, Works opens Assets, Idle opens Accounts, Lost opens Recurring, Cash flow opens Transactions, Spending opens Category Reports, Investments and Assets open their screens, Budgets and Goals open their lists, Subscriptions opens Recurring and Insights opens the Insights feed.
@@ -42,6 +43,7 @@ All notable changes to Talex are documented here. The format follows
 
 ### Fixed
 
+- The demo profile never shows the unlock screen: background timeouts no longer lock it, auto-unlock runs on every lock/cold start, and a loading surface replaces the brief passphrase-screen flash; a lost demo key falls back to first-run setup instead of blocking the vault (ADR-0062).
 - The Activity window background follows the active theme behind the transparent system bars, so changing the language no longer leaves gray strips at the top and bottom after recreation.
 - Large filter and picker sheets now open expanded with a fixed header and scrollable list, so long account, category, refund and label lists scroll smoothly without jumping.
 - Opening the FAB menu by tap, swipe or hold now moves the highlight off the active dock slot onto the open FAB, and closing the menu restores the slot highlight.

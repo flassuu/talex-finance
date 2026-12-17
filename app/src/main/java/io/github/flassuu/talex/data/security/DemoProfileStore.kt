@@ -27,10 +27,12 @@ class DemoProfileStore @Inject constructor(
 
     private val keyStore: KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
 
+    /** True when the demo profile record exists, even if the Keystore key was lost. */
+    fun hasProfile(): Boolean =
+        prefs.contains(KEY_CIPHERTEXT) && prefs.contains(KEY_IV)
+
     fun isActive(): Boolean =
-        prefs.contains(KEY_CIPHERTEXT) &&
-            prefs.contains(KEY_IV) &&
-            runCatching { keyStore.containsAlias(ALIAS) }.getOrDefault(false)
+        hasProfile() && runCatching { keyStore.containsAlias(ALIAS) }.getOrDefault(false)
 
     fun activate(passphrase: String): Boolean = runCatching {
         val secretKey = getOrCreateKey()

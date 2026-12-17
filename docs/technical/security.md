@@ -51,9 +51,9 @@ All controls below are provisional until implemented and tested.
 | Area | Direction |
 |---|---|
 | Database encryption | SQLCipher; the database key is derived from the master passphrase via a memory-hard KDF. |
-| Key storage | The passphrase is never stored; optional Keystore-protected key material enables biometric unlock. |
+| Key storage | The passphrase is never stored in plaintext; optional Keystore-protected key material enables biometric unlock, skip-passphrase opening and the demo profile (ADR-0030, ADR-0031, ADR-0062). |
 | Authentication | Master passphrase; AndroidX Biometric as a local convenience (ADR-0004). |
-| App switching | Re-lock after the configurable timeout (immediately, 30 s, 1 min, 5 min, 15 min; default 1 min) and on process restart (ADR-0030). |
+| App switching | Re-lock after the configurable timeout (immediately, 30 s, 1 min, 5 min, 15 min; default 1 min) and on process restart (ADR-0030); the demo profile and the opt-in `Skip passphrase` setting open directly without the lock screen (ADR-0062). |
 | Screenshots | `FLAG_SECURE` is on by default in release; an "Allow screenshots" switch lets the user opt out. |
 | Android backup | Exclude the database and key material from automatic system backup; user backups are explicit file copies. |
 | Logging | Redact amounts, identifiers and keys; disable verbose logs in release. |
@@ -83,7 +83,17 @@ the decision can be taken before the database is opened.
 The demo profile (ADR-0031) is a normal encrypted database whose passphrase is
 generated randomly and wrapped by an app-private Keystore key without user
 authentication. It contains synthetic data only; Settings can convert it to a
-real profile or delete it.
+real profile or delete it. Demo sessions never auto-lock in the background and
+auto-unlock on every cold start; if the Keystore-wrapped copy is lost, the app
+falls back to first-run setup rather than leaving the user on an unlock screen
+they cannot satisfy (ADR-0062).
+
+For real profiles, Settings ▸ Security offers a `Skip passphrase` switch
+(ADR-0062). When enabled, a copy of the current database key is wrapped by an
+app-private Android Keystore key, the app opens directly on cold start and does
+not auto-lock in the background. Turning the switch off, wiping data or
+restoring a backup clears the wrapped key; changing the passphrase replaces it.
+The master passphrase remains the recovery path if the wrapped copy is lost.
 
 A short PIN is not acceptable as the root secret: the portable file can be
 attacked offline, regardless of the KDF. A PIN may only be a local quick-unlock

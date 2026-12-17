@@ -20,6 +20,7 @@ import io.github.flassuu.talex.domain.usecase.RecurringGeneration
 import io.github.flassuu.talex.domain.usecase.SeedCategoriesUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -27,7 +28,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class AppViewModel @Inject constructor(
-    session: AppSessionManager,
+    private val session: AppSessionManager,
     private val seedCategories: SeedCategoriesUseCase,
     private val generateRecurring: GenerateRecurringUseCase,
     private val autoRefreshRates: AutoRefreshRatesUseCase,
@@ -55,31 +56,64 @@ class AppViewModel @Inject constructor(
     private val _recurringSummary = MutableStateFlow<RecurringGeneration?>(null)
     val recurringSummary: StateFlow<RecurringGeneration?> = _recurringSummary.asStateFlow()
 
+    /** True while the demo or skip-passphrase profile is opening without a prompt. */
+    private val _autoUnlocking = MutableStateFlow(false)
+    val autoUnlocking: StateFlow<Boolean> = _autoUnlocking.asStateFlow()
+
+    private var autoUnlockJob: Job? = null
+
     init {
-        // The demo profile opens without a passphrase (ADR-0031); if its key is
-        // gone, drop it and fall back to first-run setup.
-        viewModelScope.launch {
-            if (session.state.value == LockState.LOCKED && session.isDemoProfile()) {
-                if (session.unlockDemo() is Outcome.Failure) {
-                    session.deleteDemo()
-                }
-            }
-        }
-        // Runs once per unlock: seeds defaults (idempotent) and creates due
-        // recurring entries before the user works with the data.
+        autoUnlockIfConfigured()
+        // Runs on every lock/unlock: the demo profile and skip-passphrase mode
+        // always open without the passphrase screen (ADR-0031, ADR-0062), while
+        // defaults and due recurring entries are seeded on every unlock.
         viewModelScope.launch {
             session.state.collect { state ->
                 _isDemo.value = session.isDemoProfile()
-                if (state == LockState.UNLOCKED) {
-                    seedCategories()
-                    val result = generateRecurring(LocalDate.now())
-                    if (result.created.isNotEmpty() || result.skipped.isNotEmpty()) {
-                        _recurringSummary.value = result
+                when (state) {
+                    LockState.LOCKED -> autoUnlockIfConfigured()
+                    LockState.UNLOCKED -> {
+                        seedCategories()
+                        val result = generateRecurring(LocalDate.now())
+                        if (result.created.isNotEmpty() || result.skipped.isNotEmpty()) {
+                            _recurringSummary.value = result
+                        }
+                        // Opt-in scheduled rate refresh; it does nothing when the
+                        // schedule is manual or the interval is not due (ADR-0037).
+                        launch { autoRefreshRates() }
                     }
-                    // Opt-in scheduled rate refresh; it does nothing when the
-                    // schedule is manual or the interval is not due (ADR-0037).
-                    launch { autoRefreshRates() }
+                    LockState.NOT_INITIALIZED -> Unit
                 }
+            }
+        }
+    }
+
+    private fun autoUnlockIfConfigured() {
+        if (session.state.value != LockState.LOCKED) return
+        if (autoUnlockJob?.isActive == true) return
+        val demo = session.isDemoProfile()
+        val skip = session.isSkipPassphraseEnabled() && session.hasStoredSkipKey()
+        if (!demo && !skip) return
+        _autoUnlocking.value = true
+        autoUnlockJob = viewModelScope.launch {
+            try {
+                val result = if (demo) {
+                    session.unlockDemo()
+                } else {
+                    session.unlockWithStoredKey()
+                }
+                if (result is Outcome.Failure) {
+                    if (demo) {
+                        // The demo key is gone; fall back to first-run setup.
+                        session.deleteDemo()
+                    } else {
+                        // The wrapped key no longer opens this database; ask the
+                        // user once for the passphrase (the setting stays on).
+                        session.clearStoredSkipKey()
+                    }
+                }
+            } finally {
+                _autoUnlocking.value = false
             }
         }
     }

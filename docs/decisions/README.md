@@ -136,6 +136,7 @@ These are established by the project brief and are binding until superseded.
 | [ADR-0059](0059-overview-tile-system.md) | Overview tile system | Accepted; extends ADR-0043 with the tile system and the merged spending block |
 | [ADR-0060](0060-account-balance-flags.md) | Account inclusion flags for Total balance and analytics | Accepted |
 | [ADR-0061](0061-overview-net-worth-scopes.md) | Net worth chart scopes and shared block icons | Accepted; extends ADR-0059 with the hero scopes and the block icon mapping |
+| [ADR-0062](0062-skip-passphrase-and-demo-unlock.md) | Skip passphrase setting and demo auto-unlock | Accepted; extends ADR-0030 and ADR-0031 |
 
 ## Open decisions
 

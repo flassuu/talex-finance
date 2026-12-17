@@ -57,8 +57,12 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    private fun autoLockEnabled(): Boolean =
+        !session.isDemoProfile() && !session.isSkipPassphraseEnabled()
+
     override fun onStart() {
         super.onStart()
+        if (!autoLockEnabled()) return
         val timeout = SecurityPreferences.lockTimeout(this)
         if (timeout == LockTimeout.IMMEDIATELY) return
         val leftAt = backgroundedAt
@@ -70,6 +74,7 @@ class MainActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         backgroundedAt = SystemClock.elapsedRealtime()
+        if (!autoLockEnabled()) return
         // "Immediately" means the database closes as soon as the app is hidden.
         if (SecurityPreferences.lockTimeout(this) == LockTimeout.IMMEDIATELY) {
             session.lock()
