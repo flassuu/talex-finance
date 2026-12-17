@@ -8,6 +8,7 @@ All notable changes to Talex are documented here. The format follows
 
 ### Changed
 
+- Icon selection in account, category and label dialogs is now a compact preview field with a pencil button that opens a scrollable grouped icon sheet. The curated Material Outlined icon set grows from 35 to 73 icons with new food, home, transport, shopping, health, leisure, finance, work and other icons.
 - Spending donut: thicker 26 dp ring, slightly smaller half-width donut with only the month and year in the centre, and a right column with a `Total` amount and category amounts in currency instead of percentages. Other Overview tiles use at least `bodyMedium` text (Net worth untouched), Budgets/Goals/Subscriptions rows get 16 dp vertical gaps, and the Assets and liabilities tile drops its descriptive hints.
 - Capital split rows become neutral cards with the tinted rectangle moved to the amount on the left and a neutral share bar on the right; the order is Works, Idle, Lost.
 - Capital split now stacks all three rows in one column: Works, Lost and Idle each take the full width with the title above, the amount on the left and the share bar on the right.
@@ -46,6 +47,7 @@ All notable changes to Talex are documented here. The format follows
 
 ### Fixed
 
+- Disabling Analytics balance for an account now excludes it from Net worth, the net-worth trend, Capital split, Capital profile, Investments, Assets and liabilities, net assets and every other metric and analytical view; only the Accounts Total balance tile uses the separate Total balance flag. Account group subtotals respect the analytics flag while the Accounts list still shows every account for management (ADR-0063).
 - Capital split no longer paints the Lost tile bright red: it uses the neutral `surfaceContainerHigh` tile like the other capital tiles; share bars across metric tiles drop the stop-indicator dot and keep a minimum 4% fill so a small non-zero Lost share stays visible.
 - The demo profile never shows the unlock screen: background timeouts no longer lock it, auto-unlock runs on every lock/cold start, and a loading surface replaces the brief passphrase-screen flash; a lost demo key falls back to first-run setup instead of blocking the vault (ADR-0062).
 - The Activity window background follows the active theme behind the transparent system bars, so changing the language no longer leaves gray strips at the top and bottom after recreation.

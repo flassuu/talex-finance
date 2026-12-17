@@ -93,7 +93,7 @@ import io.github.flassuu.talex.ui.component.amountSemantics
 import io.github.flassuu.talex.ui.component.capitalRoleLabel
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.entryCategoryColor
-import io.github.flassuu.talex.ui.component.TalexIconPicker
+import io.github.flassuu.talex.ui.component.TalexIconField
 import io.github.flassuu.talex.ui.component.errorMessage
 import io.github.flassuu.talex.ui.component.formatMoney
 import io.github.flassuu.talex.ui.component.riskTierLabel
@@ -794,7 +794,7 @@ private fun EditAccountDialog(
                     text = stringResource(R.string.category_icon_label),
                     style = MaterialTheme.typography.labelMedium,
                 )
-                TalexIconPicker(
+                TalexIconField(
                     selected = form.icon,
                     accent = MaterialTheme.colorScheme.primary,
                     onSelect = onIconChange,

@@ -45,7 +45,7 @@ import io.github.flassuu.talex.ui.component.TalexTextField
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.TalexTopBarActionButton
 import io.github.flassuu.talex.ui.component.dockContentPadding
-import io.github.flassuu.talex.ui.component.TalexIconPicker
+import io.github.flassuu.talex.ui.component.TalexIconField
 import io.github.flassuu.talex.ui.component.errorMessage
 import io.github.flassuu.talex.ui.component.talexIconVector
 
@@ -207,7 +207,7 @@ private fun CreateLabelDialog(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TalexIconPicker(
+                TalexIconField(
                     selected = state.icon,
                     accent = MaterialTheme.colorScheme.primary,
                     onSelect = onIconChange,
@@ -258,7 +258,7 @@ private fun RenameLabelDialog(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TalexIconPicker(
+                TalexIconField(
                     selected = state.icon,
                     accent = MaterialTheme.colorScheme.primary,
                     onSelect = onIconChange,

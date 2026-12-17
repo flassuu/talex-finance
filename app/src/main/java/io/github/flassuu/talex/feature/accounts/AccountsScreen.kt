@@ -89,6 +89,7 @@ import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
 import io.github.flassuu.talex.domain.model.Account
 import io.github.flassuu.talex.domain.model.AccountType
+import io.github.flassuu.talex.domain.model.countsTowardAnalytics
 import io.github.flassuu.talex.domain.model.Rate
 import io.github.flassuu.talex.domain.repository.AccountRepository
 import io.github.flassuu.talex.domain.repository.RateRepository
@@ -101,7 +102,7 @@ import io.github.flassuu.talex.ui.component.TalexTopBarActionButton
 import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
 import io.github.flassuu.talex.ui.component.accountTypeLabel
 import io.github.flassuu.talex.ui.component.dockContentPadding
-import io.github.flassuu.talex.ui.component.TalexIconPicker
+import io.github.flassuu.talex.ui.component.TalexIconField
 import io.github.flassuu.talex.ui.component.errorMessage
 import io.github.flassuu.talex.ui.component.talexIconVector
 import io.github.flassuu.talex.ui.component.ListSortOption
@@ -430,9 +431,10 @@ private val accountTypeOrder = listOf(
 
 @Composable
 private fun AccountGroupHeader(type: AccountType, accounts: List<Account>) {
-    val currencies = accounts.map { it.balance.currency }.distinct()
-    val subtotal = if (currencies.size == 1) {
-        accounts.fold(Money.zero(currencies.first())) { total, account -> total + account.balance }
+    val included = accounts.filter { it.countsTowardAnalytics }
+    val currencies = included.map { it.balance.currency }.distinct()
+    val subtotal = if (currencies.size == 1 && included.isNotEmpty()) {
+        included.fold(Money.zero(currencies.first())) { total, account -> total + account.balance }
     } else {
         null
     }
@@ -596,7 +598,7 @@ private fun CreateAccountDialog(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TalexIconPicker(
+                TalexIconField(
                     selected = form.icon,
                     accent = MaterialTheme.colorScheme.primary,
                     onSelect = onIconChange,

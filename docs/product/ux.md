@@ -804,11 +804,16 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
     `Deselect all` header action; each toggle updates the flag and the sum
     immediately. The tile also shows how many of the eligible accounts are
     included.
+  - Account, category and label edit dialogs show the current icon in a compact
+    icon field with a pencil button; tapping it opens a separate grouped icon
+    sheet with Material Outlined icons (no inline grid in the dialog).
   - Account create and edit dialogs carry two switches with short hints:
     **Total balance** (only the Accounts screen Total balance) and **Analytics
-    balance** (Analytics, Category reports, Insights, Budgets progress and the
-    Overview flow statistics). Both default to on; archived accounts are always
-    excluded from both metrics while their flags are kept (ADR-0060).
+    balance** (every metric and analytical view: Net worth, Capital split,
+    Capital profile, Investments, Assets and liabilities, trending, cash flow,
+    spending, budgets, insights, Analytics, Reports and Insights). Both default
+    to on; archived accounts are always excluded from both metrics while their
+    flags are kept (ADR-0060, ADR-0063).
   - Grouped by role/type into segmented stacks with group subtotals.
   - Each account row shows a type icon (checking, savings, cash, card, investment,
     loan, property, vehicle, other), derived from the account type — no extra data.
@@ -841,12 +846,14 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
     and paints the monthly series bars with the category colour and a share
     percentage. All Reports text is at least `bodyMedium` (14 sp), matching the
     capital risk rows.
-  - Analytics, Category reports, Insights, Budgets progress and the Overview
-    flow/spending statistics use only non-archived accounts with **Analytics
-    balance** enabled; the Overview capital metrics (net worth, capital split,
-    capital profile, investments, assets) and the Accounts/Transactions lists keep
-    every account. Total balance is a separate selection and never changes the
-    other screens.
+  - Analytics, Category reports, Insights, Budgets progress, the Overview
+    capital metrics (net worth, capital split, capital profile, investments,
+    assets, trend) and flow/spending statistics use only non-archived accounts
+    with **Analytics balance** enabled. The Accounts list and Transactions keep
+    every account for management and history; Total balance is a separate
+    selection that affects only the Accounts Total balance tile (ADR-0063). The
+    Assets screen lists only analytics-included accounts, while its add-valuation
+    picker still offers every non-archived valuation account.
 - **List sorting (ADR-0058):**
   - Transactions, accounts, categories, goals, budgets and recurring rules keep
     their screen-specific option sets and persisted keys; transactions use the

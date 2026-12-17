@@ -81,7 +81,7 @@ import io.github.flassuu.talex.ui.component.SegmentedListItem
 import io.github.flassuu.talex.ui.component.TalexTextField
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.categoryDisplayName
-import io.github.flassuu.talex.ui.component.TalexIconPicker
+import io.github.flassuu.talex.ui.component.TalexIconField
 import io.github.flassuu.talex.ui.component.talexIconVector
 import io.github.flassuu.talex.ui.component.errorMessage
 import io.github.flassuu.talex.ui.component.ListSortOption
@@ -700,7 +700,7 @@ private fun CategoryDialog(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TalexIconPicker(
+                TalexIconField(
                     selected = form.icon,
                     accent = Color(form.color),
                     onSelect = onIconChange,

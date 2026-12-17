@@ -64,6 +64,7 @@ import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
 import io.github.flassuu.talex.domain.model.Account
 import io.github.flassuu.talex.domain.model.AccountType
+import io.github.flassuu.talex.domain.model.countsTowardAnalytics
 import io.github.flassuu.talex.domain.model.ValuationInput
 import io.github.flassuu.talex.domain.repository.AccountRepository
 import io.github.flassuu.talex.domain.repository.RateRepository
@@ -131,11 +132,12 @@ class AssetsViewModel @Inject constructor(
     ) { accounts, base, rates ->
         val currency = base ?: CurrencyCode.EUR
         val active = accounts.filter { !it.archived }
+        val included = accounts.filter { it.countsTowardAnalytics }
         fun convert(money: Money): Long = convertMinor(money.amountMinor, money.currency, currency, rates)
-        val netWorth = active.sumOf { convert(it.balance) }
-        val assetAccounts = active.filter { it.type == AccountType.INVESTMENT || it.type.isValuationBased }
+        val netWorth = included.sumOf { convert(it.balance) }
+        val assetAccounts = included.filter { it.type == AccountType.INVESTMENT || it.type.isValuationBased }
         val assetIds = assetAccounts.map { it.id }.toSet()
-        val liabilityAccounts = active.filter {
+        val liabilityAccounts = included.filter {
             it.id !in assetIds &&
                 (it.type == AccountType.LOAN || it.type == AccountType.CREDIT_CARD || it.balance.isNegative)
         }

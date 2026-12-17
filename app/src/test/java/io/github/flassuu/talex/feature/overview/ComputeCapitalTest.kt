@@ -274,7 +274,7 @@ class ComputeCapitalTest {
     }
 
     @Test
-    fun analyticsFlagFiltersFlowsButKeepsCapitalBalances() {
+    fun analyticsFlagExcludesAccountFromEveryMetric() {
         val accounts = listOf(
             account("included", AccountType.CHECKING, eur, 10_000).copy(includeInTotalBalance = true),
             account("excluded", AccountType.CHECKING, eur, 20_000).copy(includeInAnalytics = false),
@@ -287,8 +287,10 @@ class ComputeCapitalTest {
         )
         val state = computeCapital(accounts, entries, emptyList(), emptyList(), eur, emptyMap(), today)
         assertEquals(5_000L, state.monthIncome.amountMinor)
-        assertEquals(60_000L, state.netWorth.amountMinor)
-        assertEquals(60_000L, state.idle.amountMinor)
+        assertEquals(10_000L, state.netWorth.amountMinor)
+        assertEquals(10_000L, state.idle.amountMinor)
+        // The trend is entry-based: only the included account's income is counted.
+        assertEquals(5_000L, state.netWorthTrends.getValue(NetWorthRange.MONTHS).last().amountMinor)
     }
 
     @Test

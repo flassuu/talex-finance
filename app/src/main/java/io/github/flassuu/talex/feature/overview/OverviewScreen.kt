@@ -414,23 +414,23 @@ class OverviewViewModel @Inject constructor(
 
     fun convert(money: Money): Long = convertMinor(money.amountMinor, money.currency, base, rates)
 
-    // Assets are value-bearing, so valuation accounts join investment accounts in
-    // "works" (ADR-0025). Liabilities stay out of the three metrics.
-    val works = accounts
-        .filter { it.type == AccountType.INVESTMENT || it.type.isValuationBased }
-        .sumOf { convert(it.balance) }
-    val idle = accounts
-        .filter { it.type == AccountType.CHECKING || it.type == AccountType.SAVINGS || it.type == AccountType.CASH }
-        .sumOf { convert(it.balance) }
-    val netWorth = accounts.sumOf { convert(it.balance) }
-
-    // Analytics balance filtering (ADR-0060): flows, reports and budgets use only
-    // non-archived accounts included in analytics. Capital metrics keep every account.
+    // Analytics balance filtering (ADR-0060, ADR-0063): every metric except the
+    // Accounts Total balance uses non-archived accounts included in analytics.
     val analyticsAccounts = accounts.filter { it.countsTowardAnalytics }
     val analyticsIds = accounts.analyticsAccountIds()
     val analyticsEntries = entries.filter { it.accountId in analyticsIds }
     val analyticsValuations = valuations.filter { it.accountId in analyticsIds }
     val analyticsRecurring = recurring.filter { it.accountId in analyticsIds }
+
+    // Assets are value-bearing, so valuation accounts join investment accounts in
+    // "works" (ADR-0025). Liabilities stay out of the three metrics.
+    val works = analyticsAccounts
+        .filter { it.type == AccountType.INVESTMENT || it.type.isValuationBased }
+        .sumOf { convert(it.balance) }
+    val idle = analyticsAccounts
+        .filter { it.type == AccountType.CHECKING || it.type == AccountType.SAVINGS || it.type == AccountType.CASH }
+        .sumOf { convert(it.balance) }
+    val netWorth = analyticsAccounts.sumOf { convert(it.balance) }
 
     val monthEntries = analyticsEntries.filter { !it.date.isBefore(monthStart) && !it.date.isAfter(monthEnd) }
     val categoryById = categories.associateBy { it.id }
@@ -466,9 +466,9 @@ class OverviewViewModel @Inject constructor(
 
     // The net-worth trend: entry-based balances plus the latest valuation of each
     // asset on or before each day. The hero chart offers three scopes.
-    val entriesByAccount = entries.groupBy { it.accountId }
-    val valuationsByAccount = valuations.groupBy { it.accountId }
-    fun netWorthOn(day: LocalDate): Long = accounts.sumOf { account ->
+    val entriesByAccount = analyticsEntries.groupBy { it.accountId }
+    val valuationsByAccount = analyticsValuations.groupBy { it.accountId }
+    fun netWorthOn(day: LocalDate): Long = analyticsAccounts.sumOf { account ->
         if (account.type.isValuationBased) {
             valuationsByAccount[account.id].orEmpty()
                 .filter { !it.date.isAfter(day) }
@@ -550,13 +550,13 @@ class OverviewViewModel @Inject constructor(
     // the blocks read as a fixed scale (ADR-0035).
     val roleTotals = CapitalRole.entries.map { role ->
         role to Money(
-            accounts
+            analyticsAccounts
                 .filter { it.type.isValuationBased && (it.role ?: CapitalRole.NEUTRAL) == role }
                 .sumOf { convert(it.balance) },
             base,
         )
     }
-    val capitalAccounts = accounts.filter {
+    val capitalAccounts = analyticsAccounts.filter {
         it.type == AccountType.INVESTMENT ||
             it.type.isValuationBased ||
             it.type == AccountType.CHECKING ||
@@ -576,7 +576,7 @@ class OverviewViewModel @Inject constructor(
 
     // Optional planning blocks (Phase 9.1). They read the same ledger and never
     // invent money math; the budget statuses reuse the Budgets screen function.
-    val investmentAccounts = accounts.filter { it.type == AccountType.INVESTMENT }
+    val investmentAccounts = analyticsAccounts.filter { it.type == AccountType.INVESTMENT }
     val investments = Money(investmentAccounts.sumOf { convert(it.balance) }, base)
     val investmentPreviews = investmentAccounts
         .map {
@@ -587,10 +587,10 @@ class OverviewViewModel @Inject constructor(
         }
         .sortedByDescending { it.balance.amountMinor }
         .take(3)
-    val assetAccounts = accounts.filter { it.type.isValuationBased }
+    val assetAccounts = analyticsAccounts.filter { it.type.isValuationBased }
     val assetsTotal = Money(assetAccounts.sumOf { convert(it.balance) }, base)
     val liabilitiesTotal = Money(
-        -accounts
+        -analyticsAccounts
             .filter { !it.type.isValuationBased && it.balance.amountMinor < 0L }
             .sumOf { convert(it.balance) },
         base,
@@ -633,7 +633,7 @@ class OverviewViewModel @Inject constructor(
         .sortedByDescending { it.percent }
     val goalSaved = Money(goalSummaries.sumOf { it.current.amountMinor }, base)
     val goalTarget = Money(goalSummaries.sumOf { it.target.amountMinor }, base)
-    val activeExpenses = recurring.filter { it.active && it.type == EntryType.EXPENSE }
+    val activeExpenses = analyticsRecurring.filter { it.active && it.type == EntryType.EXPENSE }
     val subscriptionsMonthly = Money(
         activeExpenses.sumOf { rule ->
             convert(Money(monthlyAmount(rule), rule.amount.currency))
