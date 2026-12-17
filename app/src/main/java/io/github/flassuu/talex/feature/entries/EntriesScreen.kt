@@ -7,6 +7,8 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -14,8 +16,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
@@ -75,9 +80,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -106,6 +113,7 @@ import io.github.flassuu.talex.data.preferences.CategoryColorPreferences
 import io.github.flassuu.talex.data.preferences.SortPreferences
 import io.github.flassuu.talex.ui.component.EmptyStateCard
 import io.github.flassuu.talex.ui.component.TalexDayHeader
+import io.github.flassuu.talex.ui.component.TalexSearchBar
 import io.github.flassuu.talex.ui.component.SegmentedListItem
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.TalexTopBarActionButton
@@ -466,6 +474,7 @@ class EntriesViewModel @Inject constructor(
 fun TransactionsScreen(
     onOpenEntry: (String) -> Unit,
     startSearch: Boolean = false,
+    startSearchInstant: Boolean = false,
     startFilterBarOpen: Boolean = false,
     viewModel: EntriesViewModel = hiltViewModel(),
 ) {
@@ -474,9 +483,6 @@ fun TransactionsScreen(
     var searchOpen by rememberSaveable { mutableStateOf(startSearch) }
     val focusRequester = remember { FocusRequester() }
 
-    LaunchedEffect(searchOpen) {
-        if (searchOpen) focusRequester.requestFocus()
-    }
     BackHandler(enabled = searchOpen) {
         if (state.searchQuery.isNotEmpty()) {
             viewModel.clearQuery()
@@ -487,31 +493,17 @@ fun TransactionsScreen(
 
     TalexScreen(
         title = stringResource(R.string.transactions_title),
-        titleContent = if (searchOpen) {
-            {
-                SearchTopBar(
-                    query = state.searchQuery,
-                    onQuery = viewModel::setQuery,
-                    focusRequester = focusRequester,
-                )
-            }
-        } else {
-            null
-        },
-        actions = {
-            if (!searchOpen) {
-                TalexTopBarActionButton(
-                    icon = Icons.Outlined.Sort,
-                    contentDescription = stringResource(R.string.sort_action),
-                    onClick = { sortMenuOpen = !sortMenuOpen },
-                )
-                TalexTopBarActionButton(
-                    icon = Icons.Outlined.Search,
-                    contentDescription = stringResource(R.string.search_hint),
-                    onClick = { searchOpen = true },
-                    showBackground = true,
-                )
-            }
+        topBar = {
+            TransactionsTopBar(
+                title = stringResource(R.string.transactions_title),
+                searchOpen = searchOpen,
+                searchInstant = startSearchInstant,
+                query = state.searchQuery,
+                onQuery = viewModel::setQuery,
+                focusRequester = focusRequester,
+                onSearchClick = { searchOpen = true },
+                onSortClick = { sortMenuOpen = !sortMenuOpen },
+            )
         },
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
@@ -652,66 +644,102 @@ fun TransactionsScreen(
 }
 
 @Composable
-private fun SearchTopBar(
+private fun TransactionsTopBar(
+    title: String,
+    searchOpen: Boolean,
+    searchInstant: Boolean,
     query: String,
     onQuery: (String) -> Unit,
     focusRequester: FocusRequester,
+    onSearchClick: () -> Unit,
+    onSortClick: () -> Unit,
 ) {
-    var appeared by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { appeared = true }
-    val scale by animateFloatAsState(
-        targetValue = if (appeared) 1f else 0.9f,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = 700f),
-        label = "searchScale",
-    )
-    val alpha by animateFloatAsState(
-        targetValue = if (appeared) 1f else 0f,
-        animationSpec = tween(160),
-        label = "searchAlpha",
-    )
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = scale
-                this.alpha = alpha
-            },
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        Row(
-            modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BasicTextField(
-                value = query,
-                onValueChange = onQuery,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.titleMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                modifier = Modifier.weight(1f).focusRequester(focusRequester),
-                decorationBox = { inner ->
-                    if (query.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.search_placeholder),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    inner()
-                },
-            )
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.Outlined.Search,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    val progress = remember {
+        Animatable(if (searchOpen && searchInstant) 1f else 0f)
+    }
+    var firstLaunch by remember { mutableStateOf(true) }
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(searchOpen) {
+        val instant = searchInstant && firstLaunch
+        firstLaunch = false
+        if (searchOpen) {
+            if (!instant) {
+                progress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                )
+            } else {
+                progress.snapTo(1f)
+            }
+            focusRequester.requestFocus()
+        } else {
+            focusManager.clearFocus()
+            progress.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
             )
         }
     }
+    val p = progress.value.coerceIn(0f, 1f)
+    Surface(color = MaterialTheme.colorScheme.surface) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding(),
+        ) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .padding(horizontal = 16.dp),
+            ) {
+                val total = maxWidth
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .graphicsLayer { alpha = (1f - p * 2f).coerceIn(0f, 1f) },
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .offset(x = lerpDp(total - 100.dp, 0.dp, p))
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(
+                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = p.coerceIn(0f, 1f)),
+                        )
+                        .clickable(role = Role.Button, onClick = onSortClick),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Sort,
+                        contentDescription = stringResource(R.string.sort_action),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TalexSearchBar(
+                    query = query,
+                    onQuery = onQuery,
+                    focusRequester = focusRequester,
+                    expanded = searchOpen,
+                    progress = p,
+                    onClickCollapsed = onSearchClick,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .offset(x = lerpDp(total - 48.dp, 52.dp, p))
+                        .width(lerpDp(48.dp, total - 52.dp, p)),
+                )
+            }
+        }
+    }
 }
+
+private fun lerpDp(start: Dp, stop: Dp, fraction: Float): Dp =
+    (start.value + (stop.value - start.value) * fraction).dp
 
 @Composable
 private fun transactionSortLabel(sort: TransactionSort, menu: Boolean = false): String {

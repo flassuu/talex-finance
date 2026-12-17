@@ -66,16 +66,21 @@ fun TalexScreen(
     actions: @Composable RowScope.() -> Unit = {},
     snackbarHost: @Composable () -> Unit = {},
     titleContent: (@Composable () -> Unit)? = null,
+    topBar: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
         topBar = {
-            TalexTopBar(
-                title = title,
-                titleContent = titleContent,
-                navigationIcon = navigationIcon,
-                actions = actions,
-            )
+            if (topBar != null) {
+                topBar()
+            } else {
+                TalexTopBar(
+                    title = title,
+                    titleContent = titleContent,
+                    navigationIcon = navigationIcon,
+                    actions = actions,
+                )
+            }
         },
         snackbarHost = snackbarHost,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),

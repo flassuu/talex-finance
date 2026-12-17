@@ -309,6 +309,8 @@ private fun MainShell(
                 startDestination = Routes.OVERVIEW,
                 enterTransition = {
                     when {
+                        initialState.destination.route == Routes.OVERVIEW &&
+                            targetState.destination.route == Routes.TRANSACTIONS_SEARCH -> EnterTransition.None
                         reducedMotion -> fadeIn(tween(durationMillis = 140))
                         isTopLevelRoute(initialState.destination.route) &&
                             isTopLevelRoute(targetState.destination.route) -> fadeThroughEnter()
@@ -316,10 +318,11 @@ private fun MainShell(
                     }
                 },
                 exitTransition = {
-                    if (reducedMotion) {
-                        fadeOut(tween(durationMillis = 120))
-                    } else {
-                        fadeOut(tween(durationMillis = 120, easing = StandardAccelerate))
+                    when {
+                        initialState.destination.route == Routes.OVERVIEW &&
+                            targetState.destination.route == Routes.TRANSACTIONS_SEARCH -> ExitTransition.None
+                        reducedMotion -> fadeOut(tween(durationMillis = 120))
+                        else -> fadeOut(tween(durationMillis = 120, easing = StandardAccelerate))
                     }
                 },
                 popEnterTransition = {
@@ -346,7 +349,7 @@ private fun MainShell(
             ) {
                 composable(Routes.OVERVIEW) {
                     OverviewScreen(
-                        onOpenSearch = { navController.navigate(Routes.TRANSACTIONS_SEARCH) },
+                        onOpenSearch = { navController.navigate(Routes.transactionsSearch(instant = true)) },
                         onOpenLayout = { navController.navigate(Routes.OVERVIEW_LAYOUT) },
                         onOpenRoute = { route ->
                             if (route != navController.currentDestination?.route) {
@@ -366,9 +369,19 @@ private fun MainShell(
                         },
                     )
                 }
-                composable(Routes.TRANSACTIONS_SEARCH) {
+                composable(
+                    route = Routes.TRANSACTIONS_SEARCH,
+                    arguments = listOf(
+                        navArgument("instant") {
+                            type = NavType.BoolType
+                            defaultValue = false
+                        },
+                    ),
+                ) { backStackEntry ->
+                    val instant = backStackEntry.arguments?.getBoolean("instant") ?: false
                     TransactionsScreen(
                         startSearch = true,
+                        startSearchInstant = instant,
                         onOpenEntry = { entryId ->
                             navController.navigate(Routes.entryEdit(entryId))
                         },
@@ -617,7 +630,6 @@ private fun CalculatorHost(
                     controller = controller,
                     hazeState = hazeState,
                     settings = settings,
-                    translucentPanel = blurEnabled,
                 )
             }
         }
@@ -635,15 +647,12 @@ private fun CalculatorHost(
 /**
  * Prepares the calculator's own window: no dim behind it, a transparent
  * background and no window enter animation, so only the panel's own reveal
- * animates and the surface never flickers on open. On Android 12+ it also asks
- * the system to blur whatever is behind the window, which is the only way a
- * dialog window can be frosted (it cannot sample the shell's haze source).
+ * animates and the surface never flickers on open.
  */
 @Composable
-private fun CalculatorWindow(blurEnabled: Boolean) {
+private fun CalculatorWindow() {
     val view = LocalView.current
-    val density = LocalDensity.current
-    DisposableEffect(view, blurEnabled) {
+    DisposableEffect(view) {
         val window = (view.parent as? DialogWindowProvider)?.window
         window?.let { w ->
             w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
@@ -652,14 +661,6 @@ private fun CalculatorWindow(blurEnabled: Boolean) {
             val params = w.attributes
             params.windowAnimations = 0
             w.attributes = params
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                try {
-                    val radius = if (blurEnabled) with(density) { 24.dp.roundToPx() } else 0
-                    w.setBackgroundBlurRadius(radius)
-                } catch (_: Throwable) {
-                    // Some vendor builds reject window blur; the translucent panel stays.
-                }
-            }
         }
         onDispose { }
     }
