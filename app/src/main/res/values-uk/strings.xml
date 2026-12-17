@@ -835,9 +835,7 @@
     <string name="overview_no_subscriptions">Немає активних підписок</string>
     <string name="overview_no_insights">Нічого не потребує уваги</string>
     <string name="overview_assets">Активи</string>
-    <string name="overview_assets_hint">Нерухомість, авто та інші активи</string>
     <string name="overview_liabilities">Зобов’язання</string>
-    <string name="overview_liabilities_hint">Позики та від’ємні баланси</string>
     <string name="overview_insights_alerts">Сигнали</string>
     <string name="overview_insights_advice">Поради</string>
     <string name="overview_insights_motivation">Мотивація</string>

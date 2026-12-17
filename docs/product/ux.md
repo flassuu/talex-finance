@@ -576,23 +576,28 @@ visual hierarchy (D-043):
      opens Transactions.
    - **Spending:** the tile is the donut only, with an `Expenses / Income` toggle
      above it that switches the ring and legend between the month's expense and
-     income category splits. The donut fills about half the card width (`weight
-     1.15`) with a narrower legend (`weight 0.85`) showing the colour dot, name
-     and percentage; the centre shows the selected month and the split total.
-     Percentages always appear for the selected month, even while it is still
-     running, with one decimal below 10%. The header shows the selected month and
+     income category splits. The donut takes half the card width (`weight 1`) with
+     a thicker 26 dp ring, and its centre shows only the selected month and year.
+     The right column (`weight 1`) starts with a `Total` row carrying the split
+     total, followed by category rows with the colour dot, name and the amount in
+     the base currency (no percentages). The header shows the selected month and
      opens Category Reports.
    - **Investments:** total plus up to three investment accounts with balances;
      the header shows the account count and opens Accounts.
    - **Budgets:** when there is more than one budget, a combined total row,
-     followed by up to three budgets with progress bars and over-budget states;
-     the header shows the selected month and opens Budgets.
+     followed by up to three budgets with 16 dp vertical gaps, progress bars and
+     over-budget states; the header shows the selected month and opens Budgets.
    - **Goals:** when there is more than one goal, a combined saved row, followed
-     by up to three goals with their due date; opens Goals.
-   - **Assets and Liabilities:** the paired asset and liability tiles plus a net
-     assets line (`assets − liabilities`); opens Assets.
+     by up to three goals with 16 dp gaps and their due date; opens Goals.
+   - **Assets and Liabilities:** the paired asset and liability tiles without
+     descriptive hints, plus a net assets line (`assets − liabilities`); opens
+     Assets.
    - **Subscriptions:** the monthly total and up to three upcoming charges with
-     their next due date; the header shows the count and opens Recurring.
+     16 dp gaps and their next due date; the header shows the count and opens
+     Recurring.
+   - **Typography:** every card-tier tile uses at least `bodyMedium` (14 sp) for
+     values, subtitles, captions, counters and legend rows, matching the category
+     rows; only the Net worth hero keeps its smaller axis and date captions.
    - **Insights:** the first alert or advice message (a tonal preview row) and
      the four section counters; opens Insights.
 6. **Every card-tier tile is a door:** its chevron and tap lead to the owning

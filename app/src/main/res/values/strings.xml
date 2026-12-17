@@ -865,9 +865,7 @@
     <string name="overview_no_subscriptions">No active subscriptions</string>
     <string name="overview_no_insights">Nothing needs attention</string>
     <string name="overview_assets">Assets</string>
-    <string name="overview_assets_hint">Property, vehicles and other assets</string>
     <string name="overview_liabilities">Liabilities</string>
-    <string name="overview_liabilities_hint">Loans and negative balances</string>
     <string name="overview_insights_alerts">Alerts</string>
     <string name="overview_insights_advice">Advice</string>
     <string name="overview_insights_motivation">Motivation</string>

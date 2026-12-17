@@ -8,6 +8,7 @@ All notable changes to Talex are documented here. The format follows
 
 ### Changed
 
+- Spending donut: thicker 26 dp ring, slightly smaller half-width donut with only the month and year in the centre, and a right column with a `Total` amount and category amounts in currency instead of percentages. Other Overview tiles use at least `bodyMedium` text (Net worth untouched), Budgets/Goals/Subscriptions rows get 16 dp vertical gaps, and the Assets and liabilities tile drops its descriptive hints.
 - Capital split rows become neutral cards with the tinted rectangle moved to the amount on the left and a neutral share bar on the right; the order is Works, Idle, Lost.
 - Capital split now stacks all three rows in one column: Works, Lost and Idle each take the full width with the title above, the amount on the left and the share bar on the right.
 - Appearance, Security, Insights, Backup and restore, Currency, Language and About now share one settings style: the same section headings, grouped cards and `titleMedium` card titles; Dynamic color sits below the color scheme, and the animation speed card matches the other cards.

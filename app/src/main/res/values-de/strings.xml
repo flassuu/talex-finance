@@ -864,9 +864,7 @@
     <string name="overview_no_subscriptions">Keine aktiven Abos</string>
     <string name="overview_no_insights">Nichts benötigt Aufmerksamkeit</string>
     <string name="overview_assets">Vermögenswerte</string>
-    <string name="overview_assets_hint">Immobilien, Fahrzeuge und andere Werte</string>
     <string name="overview_liabilities">Verbindlichkeiten</string>
-    <string name="overview_liabilities_hint">Kredite und negative Salden</string>
     <string name="overview_insights_alerts">Hinweise</string>
     <string name="overview_insights_advice">Ratschläge</string>
     <string name="overview_insights_motivation">Motivation</string>

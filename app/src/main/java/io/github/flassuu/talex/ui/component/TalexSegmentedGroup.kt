@@ -354,7 +354,7 @@ fun MetricTile(
         if (hint != null) {
             Text(
                 text = hint,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = contentColor.copy(alpha = 0.8f),
                 maxLines = 2,
             )

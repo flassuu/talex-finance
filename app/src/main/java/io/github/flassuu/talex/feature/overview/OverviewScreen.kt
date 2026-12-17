@@ -1197,7 +1197,7 @@ private fun OverviewCompactRow(
             if (subtitle != null) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1234,7 +1234,7 @@ private fun OverviewProgressRow(
                 if (caption != null) {
                     Text(
                         text = caption,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                     )
@@ -1242,7 +1242,7 @@ private fun OverviewProgressRow(
             }
             Text(
                 text = value,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = if (over) {
                     MaterialTheme.colorScheme.error
                 } else {
@@ -1320,6 +1320,7 @@ private fun BudgetsTile(
         if (state.budgets.isEmpty()) {
             OverviewEmptyText(stringResource(R.string.overview_no_budgets))
         } else {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (state.budgetCount > 1) {
                 val totalRatio = if (state.budgetLimitTotal.amountMinor > 0L) {
                     state.budgetSpentTotal.amountMinor.toDouble() / state.budgetLimitTotal.amountMinor
@@ -1342,6 +1343,7 @@ private fun BudgetsTile(
                     over = budget.over,
                 )
             }
+            }
         }
     }
 }
@@ -1361,6 +1363,7 @@ private fun GoalsTile(
         if (state.goals.isEmpty()) {
             OverviewEmptyText(stringResource(R.string.overview_no_goals))
         } else {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (state.goalCount > 1) {
                 val savedRatio = if (state.goalTarget.amountMinor > 0L) {
                     state.goalSaved.amountMinor.toDouble() / state.goalTarget.amountMinor
@@ -1385,6 +1388,7 @@ private fun GoalsTile(
                     },
                 )
             }
+            }
         }
     }
 }
@@ -1405,7 +1409,6 @@ private fun AssetsTile(
             MetricTile(
                 title = stringResource(R.string.overview_assets),
                 value = formatMoney(state.assetsTotal),
-                hint = stringResource(R.string.overview_assets_hint),
                 share = null,
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -1415,7 +1418,6 @@ private fun AssetsTile(
             MetricTile(
                 title = stringResource(R.string.overview_liabilities),
                 value = formatMoney(state.liabilitiesTotal),
-                hint = stringResource(R.string.overview_liabilities_hint),
                 share = null,
                 containerColor = if (state.liabilitiesTotal.amountMinor > 0L) {
                     MaterialTheme.colorScheme.errorContainer
@@ -1474,18 +1476,20 @@ private fun SubscriptionsTile(
         if (state.subscriptionCount == 0 || state.subscriptionPreviews.isEmpty()) {
             OverviewEmptyText(stringResource(R.string.overview_no_subscriptions))
         } else {
-            Text(
-                text = formatMoney(state.subscriptionsMonthly),
-                style = MaterialTheme.typography.headlineSmall,
-                maxLines = 1,
-                modifier = Modifier.amountSemantics(),
-            )
-            state.subscriptionPreviews.forEach { subscription ->
-                OverviewCompactRow(
-                    title = subscription.name,
-                    subtitle = formatInsightDate(subscription.nextDue),
-                    trailing = formatMoney(subscription.amount),
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(
+                    text = formatMoney(state.subscriptionsMonthly),
+                    style = MaterialTheme.typography.headlineSmall,
+                    maxLines = 1,
+                    modifier = Modifier.amountSemantics(),
                 )
+                state.subscriptionPreviews.forEach { subscription ->
+                    OverviewCompactRow(
+                        title = subscription.name,
+                        subtitle = formatInsightDate(subscription.nextDue),
+                        trailing = formatMoney(subscription.amount),
+                    )
+                }
             }
         }
     }
@@ -1606,7 +1610,7 @@ private fun InsightPreviewRow(
             )
             Text(
                 text = text,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = content,
                 modifier = Modifier.padding(start = 8.dp),
             )
@@ -1627,7 +1631,7 @@ private fun InsightCount(label: String, count: Int, modifier: Modifier = Modifie
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -2089,7 +2093,7 @@ private fun indexAt(x: Float, width: Int, count: Int): Int {
 private fun SavingsRatePill(rate: Double) {
     Text(
         text = stringResource(R.string.savings_rate) + " " + formatPercent(rate),
-        style = MaterialTheme.typography.labelMedium,
+        style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier
             .clip(CircleShape)
@@ -2293,7 +2297,7 @@ private fun ProfileCard(
             if (badge != null) {
                 Text(
                     text = badge,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -2455,7 +2459,7 @@ private fun CashFlowBars(months: List<Pair<Long, Long>>, month: YearMonth) {
                 }
                 Text(
                     text = barMonth.format(formatter).removeSuffix("."),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -2544,11 +2548,11 @@ private fun SpendingDonutContent(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
-                modifier = Modifier.weight(1.15f).aspectRatio(1f),
+                modifier = Modifier.weight(0.95f).aspectRatio(1f),
                 contentAlignment = Alignment.Center,
             ) {
                 Canvas(Modifier.matchParentSize()) {
-                    val stroke = 20.dp.toPx()
+                    val stroke = 26.dp.toPx()
                     val inset = stroke / 2 + 2.dp.toPx()
                     val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
                     var start = -90f
@@ -2569,7 +2573,7 @@ private fun SpendingDonutContent(
                     }
                 }
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
@@ -2577,25 +2581,33 @@ private fun SpendingDonutContent(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                    )
-                    Text(
-                        text = formatMoney(total),
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.amountSemantics(),
-                        autoSize = TextAutoSize.StepBased(
-                            minFontSize = 10.sp,
-                            maxFontSize = 20.sp,
-                            stepSize = 1.sp,
-                        ),
                     )
                 }
             }
             Column(
-                modifier = Modifier.weight(0.85f),
+                modifier = Modifier.weight(1.05f),
                 verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.overview_total),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = formatMoney(total),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFeatureSettings = "tnum",
+                        ),
+                        maxLines = 1,
+                        modifier = Modifier.amountSemantics(),
+                    )
+                }
                 slices.take(5).forEach { slice ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
@@ -2612,10 +2624,13 @@ private fun SpendingDonutContent(
                             modifier = Modifier.weight(1f).padding(start = 6.dp),
                         )
                         Text(
-                            text = formatSharePercent(slice.amountMinor.toDouble() / totalMinor),
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = formatMoney(Money(slice.amountMinor, total.currency)),
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFeatureSettings = "tnum",
+                            ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
+                            modifier = Modifier.padding(start = 8.dp).amountSemantics(),
                         )
                     }
                 }
@@ -2623,13 +2638,6 @@ private fun SpendingDonutContent(
         }
     }
 }
-
-private fun formatSharePercent(share: Double): String =
-    if (share > 0.0 && share < 0.1) {
-        String.format(Locale.getDefault(), "%.1f%%", share * 100)
-    } else {
-        formatPercent(share)
-    }
 
 private fun formatPercent(value: Double): String =
     String.format(Locale.getDefault(), "%.0f%%", value * 100)
