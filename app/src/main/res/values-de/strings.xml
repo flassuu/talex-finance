@@ -38,6 +38,9 @@
     <string name="account_current_value_label">Aktueller Wert (optional)</string>
     <string name="create_action">Erstellen</string>
     <string name="cancel_action">Abbrechen</string>
+    <string name="unsaved_changes_title">Ungespeicherte Änderungen</string>
+    <string name="unsaved_changes_message">Transaktion vor dem Verlassen speichern?</string>
+    <string name="discard_action">Nicht speichern</string>
     <string name="balance_label">Saldo</string>
 
     <string name="account_title">Konto</string>

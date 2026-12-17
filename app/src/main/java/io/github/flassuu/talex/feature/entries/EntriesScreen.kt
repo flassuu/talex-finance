@@ -727,14 +727,14 @@ private fun transactionSortLabel(sort: TransactionSort, menu: Boolean = false): 
             TransactionSort.LABEL -> R.string.sort_order_labels
         },
     )
-    return if (menu) capitalizeAfterColon(label) else label
+    return if (menu) afterColonCapitalized(label) else label
 }
 
-private fun capitalizeAfterColon(text: String): String {
+private fun afterColonCapitalized(text: String): String {
     val index = text.indexOf(": ")
     if (index < 0 || index + 2 >= text.length) return text
     val start = index + 2
-    return text.substring(0, start) + text[start].titlecase() + text.substring(start + 1)
+    return text[start].titlecase() + text.substring(start + 1)
 }
 
 /** The compact filter row above the transaction list (Phase 9.4). */
@@ -818,6 +818,12 @@ private fun TransactionFilterBar(
         }
         item {
             FilterPill(
+                label = accountLabel,
+                active = state.selectedAccountIds.isNotEmpty(),
+            ) { sheet = FilterSheet.ACCOUNT }
+        }
+        item {
+            FilterPill(
                 label = categoryLabel,
                 active = state.selectedCategoryIds.isNotEmpty(),
             ) {
@@ -826,12 +832,6 @@ private fun TransactionFilterBar(
                     ?: CategoryKind.EXPENSE
                 sheet = FilterSheet.CATEGORY
             }
-        }
-        item {
-            FilterPill(
-                label = accountLabel,
-                active = state.selectedAccountIds.isNotEmpty(),
-            ) { sheet = FilterSheet.ACCOUNT }
         }
         item {
             FilterPill(

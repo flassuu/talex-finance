@@ -33,3 +33,48 @@ class EntrySaveController {
 }
 
 val LocalEntrySaveController = staticCompositionLocalOf<EntrySaveController?> { null }
+
+/**
+ * Guards leaving an entry form with unsaved changes. The form publishes its
+ * dirty state and renders the confirmation dialog; the shell asks the guard
+ * before changing route from the dock, FAB or fan.
+ */
+class EntryExitController {
+    var dirty by mutableStateOf(false)
+        private set
+
+    var pendingExit by mutableStateOf<(() -> Unit)?>(null)
+        private set
+
+    fun updateDirty(value: Boolean) {
+        dirty = value
+    }
+
+    fun requestExit(action: () -> Unit): Boolean {
+        if (!dirty) return false
+        pendingExit = action
+        return true
+    }
+
+    fun runOrPrompt(action: () -> Unit) {
+        if (!requestExit(action)) action()
+    }
+
+    fun cancelExit() {
+        pendingExit = null
+    }
+
+    fun discardAndExit() {
+        val action = pendingExit ?: return
+        pendingExit = null
+        dirty = false
+        action()
+    }
+
+    fun clear() {
+        dirty = false
+        pendingExit = null
+    }
+}
+
+val LocalEntryExitController = staticCompositionLocalOf<EntryExitController?> { null }

@@ -1,5 +1,6 @@
 package io.github.flassuu.talex.feature.entries
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,11 +13,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,7 +41,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -46,9 +48,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -68,11 +70,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -113,6 +124,7 @@ import io.github.flassuu.talex.ui.component.EntryTypeBar
 import io.github.flassuu.talex.ui.component.EntryTypeOption
 import io.github.flassuu.talex.ui.component.HeroAmountCard
 import io.github.flassuu.talex.ui.component.LocalCalculatorController
+import io.github.flassuu.talex.ui.component.LocalEntryExitController
 import io.github.flassuu.talex.ui.component.LocalEntrySaveController
 import io.github.flassuu.talex.ui.component.TalexActionsCapsule
 import io.github.flassuu.talex.ui.component.TalexCapsuleAction
@@ -210,6 +222,7 @@ class EntryEditViewModel @Inject constructor(
         val loading: Boolean = true,
         val saving: Boolean = false,
         val done: Boolean = false,
+        val isDirty: Boolean = false,
         val refundOpen: Boolean = false,
         val refundAmount: String = "",
         val refundError: AppError? = null,
@@ -220,6 +233,7 @@ class EntryEditViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
+    private var initialForm: FormState? = null
 
     init {
         viewModelScope.launch {
@@ -309,6 +323,7 @@ class EntryEditViewModel @Inject constructor(
                     lines = if (initialSplit) listOf(LineState(), LineState()) else emptyList(),
                 )
             }
+            initialForm = form
             _uiState.update { current ->
                 UiState(
                     accounts = accounts,
@@ -317,6 +332,7 @@ class EntryEditViewModel @Inject constructor(
                     editing = entry != null,
                     originalType = entry?.type,
                     loading = false,
+                    isDirty = false,
                     refundCandidates = candidates,
                     existingLabels = current.existingLabels,
                     colors = current.colors,
@@ -708,7 +724,15 @@ class EntryEditViewModel @Inject constructor(
     }
 
     private fun updateForm(block: (FormState) -> FormState) {
-        _uiState.update { it.copy(form = block(it.form)) }
+        _uiState.update { state ->
+            val next = block(state.form)
+            state.copy(
+                form = next,
+                isDirty = initialForm?.let { initial ->
+                    initial.copy(error = null) != next.copy(error = null)
+                } ?: false,
+            )
+        }
     }
 
     private fun amountToText(amountMinor: Long, fractionDigits: Int): String =
@@ -739,8 +763,68 @@ fun EntryEditScreen(
     var showRefundPicker by remember { mutableStateOf(false) }
     var linePickerIndex by remember { mutableStateOf<Int?>(null) }
 
+    val exitController = LocalEntryExitController.current
+    var localPendingExit by remember { mutableStateOf<(() -> Unit)?>(null) }
+    LaunchedEffect(state.loading, state.isDirty) {
+        exitController?.updateDirty(!state.loading && state.isDirty)
+    }
+    DisposableEffect(Unit) {
+        onDispose { exitController?.clear() }
+    }
+    BackHandler(enabled = !state.loading && state.isDirty) {
+        if (exitController != null) {
+            exitController.requestExit(onDone)
+        } else {
+            localPendingExit = { onDone() }
+        }
+    }
+    val pendingExit = exitController?.pendingExit ?: localPendingExit
+    fun cancelExit() {
+        exitController?.cancelExit()
+        localPendingExit = null
+    }
+    fun discardExit() {
+        if (exitController != null) {
+            exitController.discardAndExit()
+        } else {
+            val action = localPendingExit
+            localPendingExit = null
+            action?.invoke()
+        }
+    }
+    fun saveAndExit() {
+        cancelExit()
+        viewModel.save()
+    }
+
     LaunchedEffect(state.done) {
         if (state.done) onDone()
+    }
+
+    if (pendingExit != null) {
+        TalexDialog(
+            onDismissRequest = ::cancelExit,
+            title = { Text(stringResource(R.string.unsaved_changes_title)) },
+            text = { Text(stringResource(R.string.unsaved_changes_message)) },
+            confirmButton = {
+                TextButton(onClick = ::saveAndExit) {
+                    Text(stringResource(R.string.save_action))
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = ::cancelExit) {
+                        Text(stringResource(R.string.cancel_action))
+                    }
+                    TextButton(onClick = ::discardExit) {
+                        Text(
+                            text = stringResource(R.string.discard_action),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            },
+        )
     }
 
     val title = when {
@@ -1121,28 +1205,6 @@ fun EntryEditScreen(
                 label = stringResource(R.string.entry_payee_label),
             )
 
-            Row(verticalAlignment = Alignment.Bottom) {
-                TalexTextField(
-                    value = form.labelInput,
-                    onValueChange = viewModel::onLabelInputChange,
-                    label = stringResource(R.string.add_label_action),
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(6.dp))
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .clickable(onClick = viewModel::addLabel),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Add,
-                        contentDescription = stringResource(R.string.add_label_action),
-                    )
-                }
-            }
             val suggestions = remember(form.labelInput, form.labels, state.existingLabels) {
                 val query = form.labelInput.trim()
                 if (query.isEmpty()) {
@@ -1162,17 +1224,77 @@ fun EntryEditScreen(
                         .take(5)
                 }
             }
-            if (suggestions.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+            var labelMenuDismissed by remember { mutableStateOf(false) }
+            LaunchedEffect(form.labelInput) { labelMenuDismissed = false }
+            var labelFieldWidth by remember { mutableStateOf(0) }
+            val density = LocalDensity.current
+            Row(verticalAlignment = Alignment.Bottom) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .onSizeChanged { labelFieldWidth = it.width },
                 ) {
-                    suggestions.forEach { suggestion ->
-                        SuggestionChip(
-                            onClick = { viewModel.addLabelValue(suggestion) },
-                            label = { Text(suggestion) },
-                        )
+                    TalexTextField(
+                        value = form.labelInput,
+                        onValueChange = viewModel::onLabelInputChange,
+                        label = stringResource(R.string.add_label_action),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (suggestions.isNotEmpty() && !labelMenuDismissed && labelFieldWidth > 0) {
+                        val imeVisible = WindowInsets.ime.getBottom(density) > 0
+                        val fieldWidthDp = with(density) { labelFieldWidth.toDp() }
+                        Popup(
+                            popupPositionProvider = LabelSuggestionPositionProvider(
+                                preferAbove = imeVisible,
+                                gapPx = with(density) { 4.dp.roundToPx() },
+                            ),
+                            onDismissRequest = { labelMenuDismissed = true },
+                            properties = PopupProperties(
+                                focusable = false,
+                                dismissOnBackPress = true,
+                                dismissOnClickOutside = true,
+                            ),
+                        ) {
+                            Surface(
+                                modifier = Modifier.width(fieldWidthDp),
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                tonalElevation = 3.dp,
+                                shadowElevation = 8.dp,
+                            ) {
+                                Column {
+                                    suggestions.forEach { suggestion ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = suggestion,
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                )
+                                            },
+                                            onClick = {
+                                                labelMenuDismissed = true
+                                                viewModel.addLabelValue(suggestion)
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
+                }
+                Spacer(Modifier.width(6.dp))
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .clickable(onClick = viewModel::addLabel),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Add,
+                        contentDescription = stringResource(R.string.add_label_action),
+                    )
                 }
             }
             if (form.labels.isNotEmpty()) {
@@ -1390,6 +1512,29 @@ fun EntryEditScreen(
                 }
             },
         )
+    }
+}
+
+private class LabelSuggestionPositionProvider(
+    private val preferAbove: Boolean,
+    private val gapPx: Int,
+) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
+        val x = anchorBounds.left.coerceIn(0, maxX)
+        val below = anchorBounds.bottom + gapPx
+        val above = (anchorBounds.top - popupContentSize.height - gapPx).coerceAtLeast(0)
+        val y = when {
+            preferAbove -> above
+            below + popupContentSize.height <= windowSize.height -> below
+            else -> above
+        }
+        return IntOffset(x, y)
     }
 }
 

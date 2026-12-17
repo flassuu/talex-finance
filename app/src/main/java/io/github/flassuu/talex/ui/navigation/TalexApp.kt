@@ -115,10 +115,12 @@ import io.github.flassuu.talex.feature.unlock.UnlockScreen
 import io.github.flassuu.talex.ui.component.CalculatorController
 import io.github.flassuu.talex.ui.component.CalculatorOverlay
 import io.github.flassuu.talex.ui.component.DialogLayer
+import io.github.flassuu.talex.ui.component.EntryExitController
 import io.github.flassuu.talex.ui.component.EntrySaveController
 import io.github.flassuu.talex.ui.component.LocalAmountsHidden
 import io.github.flassuu.talex.ui.component.LocalCalculatorController
 import io.github.flassuu.talex.ui.component.LocalSortPreferences
+import io.github.flassuu.talex.ui.component.LocalEntryExitController
 import io.github.flassuu.talex.ui.component.LocalEntrySaveController
 import io.github.flassuu.talex.ui.component.SegmentedListItem
 import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
@@ -243,6 +245,7 @@ private fun MainShell(
     val dockScroll = rememberDockScrollState()
     val calculator = remember { CalculatorController() }
     val entrySave = remember { EntrySaveController() }
+    val entryExit = remember { EntryExitController() }
     // Screen transitions honour the system "Remove animations" setting (7.4).
     val reducedMotion = rememberReducedMotion()
 
@@ -276,6 +279,7 @@ private fun MainShell(
     CompositionLocalProvider(
         LocalCalculatorController provides calculator,
         LocalEntrySaveController provides entrySave,
+        LocalEntryExitController provides entryExit,
         LocalDockScrollState provides dockScroll,
         LocalSortPreferences provides sortPreferences,
     ) {
@@ -520,7 +524,7 @@ private fun MainShell(
                 // Read the live destination: a lambda captured by the dock's
                 // pointerInput would otherwise keep the first route forever.
                 if (route != navController.currentDestination?.route) {
-                    navController.navigateTopLevel(route)
+                    entryExit.runOrPrompt { navController.navigateTopLevel(route) }
                 }
             },
             onQuickAdd = {
@@ -539,7 +543,7 @@ private fun MainShell(
                     else -> Routes.entryNew(type.key)
                 }
                 if (route != navController.currentDestination?.route) {
-                    navController.navigate(route)
+                    entryExit.runOrPrompt { navController.navigate(route) }
                 }
             },
             calculatorOpen = calculator.visible,

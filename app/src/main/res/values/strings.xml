@@ -38,6 +38,9 @@
     <string name="account_current_value_label">Current value (optional)</string>
     <string name="create_action">Create</string>
     <string name="cancel_action">Cancel</string>
+    <string name="unsaved_changes_title">Unsaved changes</string>
+    <string name="unsaved_changes_message">Save this transaction before leaving?</string>
+    <string name="discard_action">Discard</string>
     <string name="balance_label">Balance</string>
 
     <string name="account_title">Account</string>

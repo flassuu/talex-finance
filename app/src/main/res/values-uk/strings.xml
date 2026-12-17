@@ -36,6 +36,9 @@
     <string name="account_current_value_label">Поточна вартість (необовʼязково)</string>
     <string name="create_action">Створити</string>
     <string name="cancel_action">Скасувати</string>
+    <string name="unsaved_changes_title">Незбережені зміни</string>
+    <string name="unsaved_changes_message">Зберегти транзакцію перед виходом?</string>
+    <string name="discard_action">Не зберігати</string>
     <string name="balance_label">Баланс</string>
 
     <string name="account_title">Рахунок</string>
