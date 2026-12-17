@@ -96,6 +96,7 @@ import io.github.flassuu.talex.domain.repository.RecurringRepository
 import io.github.flassuu.talex.domain.repository.SettingsRepository
 import io.github.flassuu.talex.ui.component.EmptyStateCard
 import io.github.flassuu.talex.ui.component.TalexScreen
+import io.github.flassuu.talex.ui.component.TalexTopBarActionButton
 import io.github.flassuu.talex.ui.component.categoryDisplayName
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.entryTypeLabel
@@ -344,12 +345,11 @@ fun RecurringScreen(viewModel: RecurringViewModel = hiltViewModel()) {
         title = stringResource(R.string.recurring_title),
         actions = {
             SortMenuButton(sort)
-            IconButton(onClick = viewModel::openCreate) {
-                Icon(
-                    imageVector = Icons.Outlined.Add,
-                    contentDescription = stringResource(R.string.add_recurring),
-                )
-            }
+            TalexTopBarActionButton(
+                icon = Icons.Outlined.Add,
+                contentDescription = stringResource(R.string.add_recurring),
+                onClick = viewModel::openCreate,
+            )
         },
     ) { padding ->
         if (state.rules.isEmpty()) {

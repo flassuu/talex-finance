@@ -9,7 +9,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -72,12 +71,11 @@ fun SortMenuButton(
 ) {
     var open by remember { mutableStateOf(false) }
     Box(modifier = modifier) {
-        IconButton(onClick = { open = true }) {
-            Icon(
-                imageVector = Icons.Outlined.Sort,
-                contentDescription = stringResource(R.string.sort_action),
-            )
-        }
+        TalexTopBarActionButton(
+            icon = Icons.Outlined.Sort,
+            contentDescription = stringResource(R.string.sort_action),
+            onClick = { open = true },
+        )
         if (open) {
             TalexSheet(
                 onDismiss = { open = false },

@@ -25,7 +25,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -80,6 +79,7 @@ import io.github.flassuu.talex.feature.analytics.AnalyticsPeriod
 import io.github.flassuu.talex.ui.component.EmptyStateCard
 import io.github.flassuu.talex.ui.component.PeriodSelector
 import io.github.flassuu.talex.ui.component.TalexScreen
+import io.github.flassuu.talex.ui.component.TalexTopBarActionButton
 import io.github.flassuu.talex.ui.component.categoryDisplayName
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.errorMessage
@@ -293,12 +293,11 @@ fun BudgetsScreen(viewModel: BudgetsViewModel = hiltViewModel()) {
         actions = {
             SortMenuButton(sort)
             if (editable) {
-                IconButton(onClick = viewModel::openCreate) {
-                    Icon(
-                        imageVector = Icons.Outlined.Add,
-                        contentDescription = stringResource(R.string.add_budget),
-                    )
-                }
+                TalexTopBarActionButton(
+                    icon = Icons.Outlined.Add,
+                    contentDescription = stringResource(R.string.add_budget),
+                    onClick = viewModel::openCreate,
+                )
             }
         },
     ) { padding ->

@@ -21,10 +21,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -261,18 +259,6 @@ fun CategoryReportsScreen(viewModel: CategoryReportsViewModel = hiltViewModel())
 
     TalexScreen(
         title = stringResource(R.string.reports_title),
-        navigationIcon = if (detail != null) {
-            {
-                IconButton(onClick = viewModel::clearSelection) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = stringResource(R.string.reports_back),
-                    )
-                }
-            }
-        } else {
-            null
-        },
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             PeriodSelector(

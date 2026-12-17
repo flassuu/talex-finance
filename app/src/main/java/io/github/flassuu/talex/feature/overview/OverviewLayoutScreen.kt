@@ -237,7 +237,6 @@ fun OverviewLayoutScreen(
             TalexLargeTopBar(
                 title = stringResource(R.string.overview_layout_title),
                 subtitle = stringResource(R.string.settings_layouts_title),
-                onBack = onBack,
             )
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),

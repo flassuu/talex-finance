@@ -27,7 +27,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -71,6 +70,7 @@ import io.github.flassuu.talex.domain.repository.RateRepository
 import io.github.flassuu.talex.domain.repository.SettingsRepository
 import io.github.flassuu.talex.domain.repository.ValuationRepository
 import io.github.flassuu.talex.ui.component.TalexScreen
+import io.github.flassuu.talex.ui.component.TalexTopBarActionButton
 import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
 import io.github.flassuu.talex.ui.component.accountTypeLabel
 import io.github.flassuu.talex.ui.component.dockContentPadding
@@ -199,12 +199,11 @@ fun AssetsScreen(
         title = stringResource(R.string.assets_title),
         actions = {
             if (hasValuationAccount) {
-                IconButton(onClick = viewModel::openValuation) {
-                    Icon(
-                        imageVector = Icons.Outlined.Add,
-                        contentDescription = stringResource(R.string.add_valuation),
-                    )
-                }
+                TalexTopBarActionButton(
+                    icon = Icons.Outlined.Add,
+                    contentDescription = stringResource(R.string.add_valuation),
+                    onClick = viewModel::openValuation,
+                )
             }
         },
     ) { padding ->

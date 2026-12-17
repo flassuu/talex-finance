@@ -132,7 +132,6 @@ fun BackupSettingsScreen(
             TalexLargeTopBar(
                 title = stringResource(R.string.settings_backup_title),
                 subtitle = stringResource(R.string.settings_backup_subtitle),
-                onBack = onBack,
             )
         },
         snackbarHost = { TalexSnackbarHost(hostState) },

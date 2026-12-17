@@ -54,6 +54,7 @@ import io.github.flassuu.talex.domain.money.formatRate
 import io.github.flassuu.talex.ui.component.CurrencySelector
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.TalexScreen
+import io.github.flassuu.talex.ui.component.TalexTopBarActionButton
 import io.github.flassuu.talex.ui.component.errorMessage
 import io.github.flassuu.talex.ui.component.TalexMenu
 import io.github.flassuu.talex.ui.component.TalexPickerField
@@ -79,18 +80,18 @@ fun RatesScreen(viewModel: RatesViewModel = hiltViewModel()) {
         title = stringResource(R.string.rates_title),
         snackbarHost = { TalexSnackbarHost(hostState) },
         actions = {
-            IconButton(onClick = viewModel::openAdd, enabled = !state.busy) {
-                Icon(
-                    imageVector = Icons.Outlined.Add,
-                    contentDescription = stringResource(R.string.rates_add_action),
-                )
-            }
-            IconButton(onClick = viewModel::refresh, enabled = !state.busy) {
-                Icon(
-                    imageVector = Icons.Outlined.Refresh,
-                    contentDescription = stringResource(R.string.rates_update_action),
-                )
-            }
+            TalexTopBarActionButton(
+                icon = Icons.Outlined.Add,
+                contentDescription = stringResource(R.string.rates_add_action),
+                onClick = viewModel::openAdd,
+                enabled = !state.busy,
+            )
+            TalexTopBarActionButton(
+                icon = Icons.Outlined.Refresh,
+                contentDescription = stringResource(R.string.rates_update_action),
+                onClick = viewModel::refresh,
+                enabled = !state.busy,
+            )
         },
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {

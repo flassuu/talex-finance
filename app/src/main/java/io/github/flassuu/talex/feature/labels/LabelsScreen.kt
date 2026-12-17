@@ -42,6 +42,7 @@ import io.github.flassuu.talex.ui.component.TalexSnackbarHost
 import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.ui.component.TalexTextField
 import io.github.flassuu.talex.ui.component.TalexScreen
+import io.github.flassuu.talex.ui.component.TalexTopBarActionButton
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.TalexIconPicker
 import io.github.flassuu.talex.ui.component.errorMessage
@@ -64,12 +65,11 @@ fun LabelsScreen(viewModel: LabelsViewModel = hiltViewModel()) {
     TalexScreen(
         title = stringResource(R.string.labels_title),
         actions = {
-            IconButton(onClick = viewModel::startCreate) {
-                Icon(
-                    imageVector = Icons.Outlined.Add,
-                    contentDescription = stringResource(R.string.add_action_title),
-                )
-            }
+            TalexTopBarActionButton(
+                icon = Icons.Outlined.Add,
+                contentDescription = stringResource(R.string.add_action_title),
+                onClick = viewModel::startCreate,
+            )
         },
         snackbarHost = { TalexSnackbarHost(hostState) },
     ) { padding ->

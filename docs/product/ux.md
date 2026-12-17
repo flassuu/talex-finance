@@ -314,8 +314,9 @@ centre and the pill and FAB share the available width:
 - **Container:** `64.dp` tall — the same height as the pill — and at least `64.dp`
   wide, shape `RoundedCornerShape(20.dp)` morphing to a true circle (`32 dp`
   corners on the `64 dp` box) when open,
-  `Modifier.frostedGlass(...)`; the tint stays on the primary colour in both
-  closed and open states, with `onPrimary` content.
+  `Modifier.frostedGlass(...)`; the closed state stays neutral with a
+  `secondaryContainer` tint and `onSecondaryContainer` content, while the open
+  state shifts to `primary` with `onPrimary` content.
 - **Width is shared with the pill.** The FAB wraps its content; the pill takes the
   remaining width. When the FAB needs room for its active label it grows and the
   pill compresses (the gap between them stays `4.dp`); when a slot label needs
@@ -501,8 +502,10 @@ visual hierarchy (D-043):
 
 1. **Top bar:** expressive `Overview` title (`headlineLarge` ExtraBold) on the
    left; a **Search history** shortcut and the shared three-dot action capsule
-   on the right, with a 12 dp trailing inset so the circle's right edge lines up
-   with the content tiles. The capsule holds:
+   on the right. Both actions use the shared 48 dp circular
+   `surfaceContainer` backing, spaced 4 dp apart, with the standard 12 dp
+   trailing inset so the rightmost circle's edge lines up with the content
+   tiles. The capsule holds:
    - **Hide/Show amounts** (`Visibility` / `VisibilityOff`, `Feel.ToggleOn/Off`);
    - **Month switcher** (`CalendarMonth`) toggling the month panel with the
      same expand-and-fade logic as the transaction filter bar;
@@ -657,6 +660,13 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
      and folds the capsule, and five quiet seconds collapse it automatically.
      Card overflow buttons (`TalexMoreMenuButton`) keep the same always-visible
      circular backing in `surfaceContainerHigh`.
+   - Every other trailing top-bar action uses the shared
+     `TalexTopBarActionButton`: a 48 dp `surfaceContainer` circle with the same
+     `onSurfaceVariant` icon and 4 dp spacing, including search, sort, add,
+     refresh and archived visibility. `TalexTopBar` wraps its actions with the
+     12 dp trailing inset, so the rightmost circle edge always lines up with
+     the content margin on every screen, including when the action before it is
+     conditional.
    - On the entry form the capsule holds `Save`, the refund action when it
      applies and `Delete`.
    - Once the form holds a positive amount and a category (or a refund target or
@@ -700,8 +710,9 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
   - The account type is chosen in the same draggable bottom sheet as categories,
     both when creating and when editing an account.
   - `AccountDetailScreen` uses a large top bar with the account name and one
-    three-dot action capsule (Edit, Adjust balance, Archive, Delete), so no action
-    appears twice. The balance sits in a gradient hero card with type, currency
+    three-dot action capsule (Edit, Adjust balance, Archive, Delete) on the same
+    row, so no action appears twice. Like every dedicated screen, it has no
+    back-arrow button; the system back gesture returns. The balance sits in a gradient hero card with type, currency
     and archived chips. The ledger history is grouped by day into the same
     segmented stacks as the Transactions screen, with date headers, a daily net
     and a tap that opens the entry or transfer editor; valuation accounts show
@@ -765,8 +776,13 @@ view:
        - **Language** (*System, English, Українська*).
        - **About Talex** (*Version, GPL-3.0 license, Offline privacy guarantee*).
 2. **Appearance Screen (`AppearanceSettingsScreen`):**
-   - `LargeFlexibleTopAppBar` with title `Appearance`, subtitle `Settings`, and a
-     tonal circular back button (`FilledTonalIconButton`).
+   - `TalexLargeTopBar` with title `Appearance` and subtitle `Settings` on the
+     same row as any trailing actions, level with the three-dot capsule; there
+     is no back-arrow button, and the compact header lets the content start
+     higher. The system back gesture returns to Settings on every settings
+     sub-screen, account detail, goal detail, reports detail, base currency,
+     entry form and transaction search; transaction search closes through the
+     system back handler.
    - Grouped into four labelled sections, in order: **Colors**, **Effects**,
      **Interface**, **Motion**, using the shared `SettingsSection` heading
      (`titleLarge`, `onSurface`) that every settings sub-screen uses.

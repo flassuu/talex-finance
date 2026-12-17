@@ -80,7 +80,6 @@ fun AppearanceSettingsScreen(
             TalexLargeTopBar(
                 title = stringResource(R.string.settings_appearance_title),
                 subtitle = stringResource(R.string.settings_appearance_subtitle),
-                onBack = onBack,
             )
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),

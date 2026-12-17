@@ -363,7 +363,6 @@ fun AccountDetailScreen(
                         }
                     }
                 },
-                onBack = onBack,
                 actions = {
                     if (account != null) {
                         TalexActionsCapsule(

@@ -339,7 +339,6 @@ fun NavigationSettingsScreen(
             TalexLargeTopBar(
                 title = stringResource(R.string.settings_navigation_title),
                 subtitle = stringResource(R.string.settings_layouts_title),
-                onBack = onBack,
             )
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),

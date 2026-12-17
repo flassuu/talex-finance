@@ -114,6 +114,7 @@ import io.github.flassuu.talex.ui.component.TalexCapsuleAction
 import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.ui.component.TalexSheet
 import io.github.flassuu.talex.ui.component.TalexScreen
+import io.github.flassuu.talex.ui.component.TalexTopBarActionButton
 import io.github.flassuu.talex.ui.component.amountSemantics
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -619,14 +620,12 @@ fun OverviewScreen(
     TalexScreen(
         title = stringResource(R.string.overview_title),
         actions = {
-            IconButton(onClick = onOpenSearch) {
-                Icon(
-                    imageVector = Icons.Outlined.Search,
-                    contentDescription = stringResource(R.string.cd_search_history),
-                )
-            }
+            TalexTopBarActionButton(
+                icon = Icons.Outlined.Search,
+                contentDescription = stringResource(R.string.cd_search_history),
+                onClick = onOpenSearch,
+            )
             TalexActionsCapsule(
-                modifier = Modifier.padding(end = 12.dp),
                 actions = listOf(
                     TalexCapsuleAction(
                         icon = if (amountsHidden) Icons.Outlined.VisibilityOff

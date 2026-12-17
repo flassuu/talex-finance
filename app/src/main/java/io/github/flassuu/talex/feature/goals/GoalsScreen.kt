@@ -30,7 +30,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -77,6 +76,7 @@ import io.github.flassuu.talex.domain.repository.GoalRepository
 import io.github.flassuu.talex.domain.repository.SettingsRepository
 import io.github.flassuu.talex.ui.component.EmptyStateCard
 import io.github.flassuu.talex.ui.component.TalexScreen
+import io.github.flassuu.talex.ui.component.TalexTopBarActionButton
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.errorMessage
 import io.github.flassuu.talex.ui.component.ListSortOption
@@ -209,14 +209,14 @@ fun GoalsScreen(
     }
 
     TalexScreen(
-        title = stringResource(R.string.goals_title),        actions = {
+        title = stringResource(R.string.goals_title),
+        actions = {
             SortMenuButton(sort)
-            IconButton(onClick = viewModel::openCreate) {
-                Icon(
-                    imageVector = Icons.Outlined.Add,
-                    contentDescription = stringResource(R.string.add_goal),
-                )
-            }
+            TalexTopBarActionButton(
+                icon = Icons.Outlined.Add,
+                contentDescription = stringResource(R.string.add_goal),
+                onClick = viewModel::openCreate,
+            )
         },
     ) { padding ->
         if (state.goals.isEmpty()) {

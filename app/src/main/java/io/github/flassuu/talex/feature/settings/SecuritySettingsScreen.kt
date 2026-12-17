@@ -65,7 +65,6 @@ fun SecuritySettingsScreen(
             TalexLargeTopBar(
                 title = stringResource(R.string.settings_security_title),
                 subtitle = stringResource(R.string.settings_appearance_subtitle),
-                onBack = onBack,
             )
         },
         snackbarHost = { TalexSnackbarHost(hostState) },

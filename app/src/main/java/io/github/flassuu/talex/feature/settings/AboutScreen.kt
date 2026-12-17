@@ -84,7 +84,6 @@ fun AboutScreen(onBack: () -> Unit) {
             TalexLargeTopBar(
                 title = stringResource(R.string.settings_about_title),
                 subtitle = stringResource(R.string.settings_appearance_subtitle),
-                onBack = onBack,
             )
         },
         snackbarHost = { TalexSnackbarHost(hostState) },

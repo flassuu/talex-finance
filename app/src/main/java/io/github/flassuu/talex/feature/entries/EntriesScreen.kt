@@ -1,5 +1,6 @@
 package io.github.flassuu.talex.feature.entries
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -33,7 +34,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
@@ -52,7 +52,6 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -106,6 +105,7 @@ import io.github.flassuu.talex.ui.component.EmptyStateCard
 import io.github.flassuu.talex.ui.component.TalexDayHeader
 import io.github.flassuu.talex.ui.component.SegmentedListItem
 import io.github.flassuu.talex.ui.component.TalexScreen
+import io.github.flassuu.talex.ui.component.TalexTopBarActionButton
 import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
 import io.github.flassuu.talex.ui.component.TalexSheet
 import io.github.flassuu.talex.ui.component.TalexTransactionRow
@@ -408,6 +408,13 @@ fun TransactionsScreen(
     LaunchedEffect(searchOpen) {
         if (searchOpen) focusRequester.requestFocus()
     }
+    BackHandler(enabled = searchOpen) {
+        if (state.searchQuery.isNotEmpty()) {
+            viewModel.clearQuery()
+        } else {
+            searchOpen = false
+        }
+    }
 
     TalexScreen(
         title = stringResource(R.string.transactions_title),
@@ -422,40 +429,18 @@ fun TransactionsScreen(
         } else {
             null
         },
-        navigationIcon = if (searchOpen) {
-            {
-                IconButton(
-                    onClick = {
-                        if (state.searchQuery.isNotEmpty()) {
-                            viewModel.clearQuery()
-                        } else {
-                            searchOpen = false
-                        }
-                    },
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = stringResource(R.string.back_action),
-                    )
-                }
-            }
-        } else {
-            null
-        },
         actions = {
             if (!searchOpen) {
-                IconButton(onClick = { sortMenuOpen = !sortMenuOpen }) {
-                    Icon(
-                        imageVector = Icons.Outlined.Sort,
-                        contentDescription = stringResource(R.string.sort_action),
-                    )
-                }
-                IconButton(onClick = { searchOpen = true }) {
-                    Icon(
-                        imageVector = Icons.Outlined.Search,
-                        contentDescription = stringResource(R.string.search_hint),
-                    )
-                }
+                TalexTopBarActionButton(
+                    icon = Icons.Outlined.Sort,
+                    contentDescription = stringResource(R.string.sort_action),
+                    onClick = { sortMenuOpen = !sortMenuOpen },
+                )
+                TalexTopBarActionButton(
+                    icon = Icons.Outlined.Search,
+                    contentDescription = stringResource(R.string.search_hint),
+                    onClick = { searchOpen = true },
+                )
             }
         },
     ) { padding ->

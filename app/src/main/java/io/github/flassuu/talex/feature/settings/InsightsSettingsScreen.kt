@@ -36,7 +36,6 @@ fun InsightsSettingsScreen(
             TalexLargeTopBar(
                 title = stringResource(R.string.settings_insights_title),
                 subtitle = stringResource(R.string.settings_appearance_subtitle),
-                onBack = onBack,
             )
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),

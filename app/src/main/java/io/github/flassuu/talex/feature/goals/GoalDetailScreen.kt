@@ -19,7 +19,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
@@ -66,6 +65,7 @@ import io.github.flassuu.talex.domain.model.GoalContribution
 import io.github.flassuu.talex.domain.model.GoalContributionInput
 import io.github.flassuu.talex.domain.repository.GoalRepository
 import io.github.flassuu.talex.ui.component.TalexScreen
+import io.github.flassuu.talex.ui.component.TalexTopBarActionButton
 import io.github.flassuu.talex.ui.component.amountSemantics
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.errorMessage
@@ -169,21 +169,12 @@ fun GoalDetailScreen(
 
     TalexScreen(
         title = goal?.name ?: stringResource(R.string.goals_title),
-        navigationIcon = {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = stringResource(R.string.back_action),
-                )
-            }
-        },
         actions = {
-            IconButton(onClick = viewModel::openContribution) {
-                Icon(
-                    imageVector = Icons.Outlined.Add,
-                    contentDescription = stringResource(R.string.add_contribution),
-                )
-            }
+            TalexTopBarActionButton(
+                icon = Icons.Outlined.Add,
+                contentDescription = stringResource(R.string.add_contribution),
+                onClick = viewModel::openContribution,
+            )
         },
     ) { padding ->
         if (goal == null) {

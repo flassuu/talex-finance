@@ -39,7 +39,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -87,6 +86,7 @@ import io.github.flassuu.talex.domain.usecase.CreateAccountInput
 import io.github.flassuu.talex.domain.usecase.CreateAccountUseCase
 import io.github.flassuu.talex.ui.component.EmptyStateCard
 import io.github.flassuu.talex.ui.component.TalexScreen
+import io.github.flassuu.talex.ui.component.TalexTopBarActionButton
 import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
 import io.github.flassuu.talex.ui.component.accountTypeLabel
 import io.github.flassuu.talex.ui.component.dockContentPadding
@@ -252,21 +252,19 @@ fun AccountsScreen(
             // The toggle is only shown when there is something to reveal, so it is
             // never a no-op button.
             if (hasArchived || state.showArchived) {
-                IconButton(onClick = viewModel::toggleShowArchived) {
-                    Icon(
-                        imageVector = if (state.showArchived) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
-                        contentDescription = stringResource(
-                            if (state.showArchived) R.string.hide_archived else R.string.show_archived,
-                        ),
-                    )
-                }
-            }
-            IconButton(onClick = viewModel::openCreate) {
-                Icon(
-                    imageVector = Icons.Outlined.Add,
-                    contentDescription = stringResource(R.string.add_account),
+                TalexTopBarActionButton(
+                    icon = if (state.showArchived) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                    contentDescription = stringResource(
+                        if (state.showArchived) R.string.hide_archived else R.string.show_archived,
+                    ),
+                    onClick = viewModel::toggleShowArchived,
                 )
             }
+            TalexTopBarActionButton(
+                icon = Icons.Outlined.Add,
+                contentDescription = stringResource(R.string.add_account),
+                onClick = viewModel::openCreate,
+            )
         },
     ) { padding ->
         if (visibleAccounts.isEmpty()) {
