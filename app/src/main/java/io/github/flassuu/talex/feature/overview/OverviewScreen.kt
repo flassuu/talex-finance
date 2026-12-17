@@ -2115,36 +2115,94 @@ private fun CapitalTrio(
         icon = overviewBlockIcon(OverviewBlock.CAPITAL),
         modifier = modifier,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MetricTile(
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            CapitalSplitRow(
                 title = stringResource(R.string.capital_works),
                 value = formatMoney(state.works),
                 share = worksShare,
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                valueStyle = MaterialTheme.typography.titleLarge,
                 onClick = { onOpenRoute(Routes.ASSETS) },
-                modifier = Modifier.weight(1f),
             )
-            MetricTile(
+            CapitalSplitRow(
                 title = stringResource(R.string.capital_lost),
                 value = formatMoney(state.lost),
                 share = lostShare,
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 contentColor = MaterialTheme.colorScheme.onSurface,
-                valueStyle = MaterialTheme.typography.titleLarge,
                 onClick = { onOpenRoute(Routes.RECURRING) },
-                modifier = Modifier.weight(1f),
+            )
+            CapitalSplitRow(
+                title = stringResource(R.string.capital_idle),
+                value = formatMoney(state.idle),
+                share = idleShare,
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                onClick = { onOpenRoute(Routes.ACCOUNTS) },
             )
         }
-        MetricTile(
-            title = stringResource(R.string.capital_idle),
-            value = formatMoney(state.idle),
-            share = idleShare,
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            onClick = { onOpenRoute(Routes.ACCOUNTS) },
+    }
+}
+
+/** One full-width Capital split row: title above, amount left and share bar right. */
+@Composable
+private fun CapitalSplitRow(
+    title: String,
+    value: String,
+    share: Float,
+    containerColor: Color,
+    contentColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = LocalTalexHaptics.current
+    val clickModifier = Modifier.tactilePressable(role = Role.Button) {
+        haptics?.perform(Feel.Tap)
+        onClick()
+    }
+    val clamped = share.coerceIn(0f, 1f)
+    val visibleShare = if (clamped > 0f) clamped.coerceAtLeast(0.04f) else 0f
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(clickModifier)
+            .clip(RoundedCornerShape(20.dp))
+            .background(containerColor)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = contentColor,
         )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleLarge,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).amountSemantics(),
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = 14.sp,
+                    maxFontSize = 22.sp,
+                    stepSize = 1.sp,
+                ),
+            )
+            Spacer(Modifier.width(12.dp))
+            LinearProgressIndicator(
+                progress = { visibleShare },
+                modifier = Modifier.weight(1f).height(8.dp).clip(CircleShape),
+                color = contentColor,
+                trackColor = contentColor.copy(alpha = 0.2f),
+                drawStopIndicator = {},
+                gapSize = 0.dp,
+            )
+        }
     }
 }
 

@@ -543,22 +543,21 @@ visual hierarchy (D-043):
      vertical guide. Pressing and holding or scrubbing (`Feel.Press` on down,
      `Feel.Tick` as the point changes) moves the marker and updates the balance,
      date and relative change; releasing returns to the latest point.
-4. **Capital Split – `Works / Lost / Idle` Trio:**
-   - Below the Hero card, the 2+1 high-contrast grid (inspired by Tomato's paired
-     `Focus / Break` tiles) sits inside the shared card-tier `OverviewTile` shell
-     under a `Capital split` header with an icon, without descriptions under the
-     values:
+4. **Capital Split – `Works / Lost / Idle` Column:**
+   - Below the Hero card, three full-width rows sit in one column inside the
+     shared card-tier `OverviewTile` shell under a `Capital split` header with an
+     icon, without descriptions under the values:
      - **Works** (`primaryContainer` / `onPrimaryContainer`): investment +
        valuation assets; opens Assets.
-     - **Lost** (`surfaceContainerHigh` / `onSurface`, top-right alongside Works):
-       recurring subscriptions + unnecessary category spending; opens Recurring.
-       A tiny non-zero share keeps a minimum visible bar segment (4%).
-     - **Idle** (`secondaryContainer` / `onSecondaryContainer`, full-width bottom
-       row): checking, savings, cash; opens Accounts.
-   - Each tile shows a concise title, the amount in `headlineSmall` SemiBold
-     (`tnum`), and a percentage share bar with no stop dot, rounded ends and a
-     minimum 4% segment for any non-zero share. Tapping a tile plays `Feel.Tap`
-     and uses the shared `0.97f` tactile press.
+     - **Lost** (`surfaceContainerHigh` / `onSurface`): recurring subscriptions +
+       unnecessary category spending; opens Recurring. A tiny non-zero share
+       keeps a minimum visible bar segment (4%).
+     - **Idle** (`secondaryContainer` / `onSecondaryContainer`): checking,
+       savings, cash; opens Accounts.
+   - Each row has the title on its own line; below it the amount in `titleLarge`
+     (`tnum`, auto-sized down to 14 sp) sits on the left and a rounded share bar
+     with no stop dot sits on the right, both taking half the row width. Tapping a
+     row plays `Feel.Tap` and uses the shared `0.97f` tactile press.
 5. **Card-tier tiles (`OverviewTile`):**
    - Every block below the hero tier shares one container: `RoundedCornerShape(24.dp)`,
      `surfaceContainerLow`, a `1 dp` `outlineVariant` rim at `0.35` alpha, and a
