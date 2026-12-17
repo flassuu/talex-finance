@@ -60,7 +60,9 @@ import io.github.flassuu.talex.R
 import io.github.flassuu.talex.core.csv.CsvDataset
 import io.github.flassuu.talex.ui.component.DockClearance
 import io.github.flassuu.talex.ui.component.SlideToConfirm
+import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.ui.component.TalexLargeTopBar
+import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
 import io.github.flassuu.talex.ui.component.TalexSettingCard
 import io.github.flassuu.talex.ui.component.TalexSnackbarHost
 import io.github.flassuu.talex.ui.component.errorMessage
@@ -202,21 +204,23 @@ fun BackupSettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp),
                 )
-                CsvItems.forEachIndexed { index, item ->
-                    CsvItemRow(
-                        item = item,
-                        index = index,
-                        count = CsvItems.size,
-                        enabled = !state.busy,
-                        onExport = {
-                            pendingExport = item
-                            exportCsv.launch("talex-${item.fileStem}.csv")
-                        },
-                        onImport = {
-                            pendingImport = item
-                            importCsv.launch(CSV_FILES)
-                        },
-                    )
+                TalexSegmentedGroup {
+                    CsvItems.forEachIndexed { index, item ->
+                        CsvItemRow(
+                            item = item,
+                            index = index,
+                            count = CsvItems.size,
+                            enabled = !state.busy,
+                            onExport = {
+                                pendingExport = item
+                                exportCsv.launch("talex-${item.fileStem}.csv")
+                            },
+                            onImport = {
+                                pendingImport = item
+                                importCsv.launch(CSV_FILES)
+                            },
+                        )
+                    }
                 }
             }
 
@@ -288,12 +292,11 @@ private sealed interface CsvItem {
 }
 
 private val CsvItems: List<CsvItem> = listOf(
+    CsvItem.Dataset(CsvDataset.BUDGETS),
+    CsvItem.Dataset(CsvDataset.GOALS),
     CsvItem.Dataset(CsvDataset.TRANSACTIONS),
     CsvItem.Dataset(CsvDataset.ACCOUNTS),
     CsvItem.Dataset(CsvDataset.CATEGORIES),
-    CsvItem.Dataset(CsvDataset.BUDGETS),
-    CsvItem.Dataset(CsvDataset.GOALS),
-    CsvItem.Dataset(CsvDataset.GOAL_CONTRIBUTIONS),
     CsvItem.Dataset(CsvDataset.LABELS),
     CsvItem.AppSettings,
 )

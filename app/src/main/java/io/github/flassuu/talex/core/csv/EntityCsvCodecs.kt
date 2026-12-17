@@ -410,6 +410,149 @@ object GoalContributionCsvCodec {
     }
 }
 
+/**
+ * Combined goals CSV: each row is either a goal (`record=goal`) or one of its
+ * contributions (`record=contribution`), so a single file carries both the
+ * targets and the contribution log. Legacy goals-only files still import.
+ */
+object GoalBundleCsvCodec {
+
+    val HEADERS = listOf(
+        "record",
+        "id",
+        "goal_id",
+        "name",
+        "target",
+        "currency",
+        "target_date",
+        "amount",
+        "date",
+        "note",
+    )
+
+    sealed interface Row {
+        val line: Int
+    }
+
+    data class Goal(
+        override val line: Int,
+        val id: String,
+        val name: String,
+        val targetMinor: Long,
+        val currency: CurrencyCode,
+        val targetDate: LocalDate?,
+    ) : Row
+
+    data class Contribution(
+        override val line: Int,
+        val id: String,
+        val goalId: String,
+        val amountMinor: Long,
+        val currency: CurrencyCode,
+        val date: LocalDate,
+        val note: String,
+    ) : Row
+
+    data class GoalSource(
+        val id: String,
+        val name: String,
+        val targetMinor: Long,
+        val currency: CurrencyCode,
+        val targetDate: String?,
+    )
+
+    data class ContributionSource(
+        val id: String,
+        val goalId: String,
+        val amountMinor: Long,
+        val currency: CurrencyCode,
+        val date: String,
+        val note: String,
+    )
+
+    fun isBundle(text: String): Boolean = runCatching {
+        Csv.decode(text).headers.any { it.trim().equals("record", ignoreCase = true) }
+    }.getOrDefault(false)
+
+    fun encode(
+        goals: List<GoalSource>,
+        contributions: List<ContributionSource>,
+    ): String = Csv.encode(
+        buildList {
+            add(HEADERS)
+            goals.sortedBy { it.name.lowercase(Locale.ROOT) }.forEach { goal ->
+                add(
+                    listOf(
+                        "goal",
+                        goal.id,
+                        "",
+                        goal.name,
+                        moneyText(goal.targetMinor, goal.currency),
+                        goal.currency.value,
+                        goal.targetDate.orEmpty(),
+                        "",
+                        "",
+                        "",
+                    ),
+                )
+            }
+            contributions
+                .sortedWith(compareBy({ it.goalId }, { it.date }, { it.id }))
+                .forEach { contribution ->
+                    add(
+                        listOf(
+                            "contribution",
+                            contribution.id,
+                            contribution.goalId,
+                            "",
+                            "",
+                            contribution.currency.value,
+                            "",
+                            moneyText(contribution.amountMinor, contribution.currency),
+                            contribution.date,
+                            contribution.note,
+                        ),
+                    )
+                }
+        },
+    )
+
+    fun decode(text: String): List<Row> {
+        val table = Csv.decode(text)
+        val columns = columns(table.headers, HEADERS)
+        return table.rows.mapIndexedNotNull { index, row ->
+            val line = index + 2
+            fun value(field: String) = fieldValue(row, columns, field)
+            fun fail(reason: String): Nothing = throw CsvParseException("Line $line: $reason")
+            when (value("record").lowercase(Locale.ROOT)) {
+                "goal" -> {
+                    val id = value("id").ifEmpty { fail("missing id") }
+                    val name = value("name").ifEmpty { fail("missing name") }
+                    val currency = parseCurrency(value("currency"), ::fail)
+                    val target = parseMinor(value("target"), currency, ::fail)
+                    if (target <= 0L) fail("target must be positive")
+                    val date = value("target_date").takeIf { it.isNotEmpty() }?.let {
+                        parseDate(it, ::fail)
+                    }
+                    Goal(line, id, name, target, currency, date)
+                }
+
+                "contribution" -> {
+                    val id = value("id").ifEmpty { fail("missing id") }
+                    val goalId = value("goal_id").ifEmpty { fail("missing goal") }
+                    val currency = parseCurrency(value("currency"), ::fail)
+                    val amount = parseMinor(value("amount"), currency, ::fail)
+                    if (amount == 0L) fail("zero contribution")
+                    val date = parseDate(value("date"), ::fail)
+                    Contribution(line, id, goalId, amount, currency, date, value("note"))
+                }
+
+                else -> fail("unknown record")
+            }
+        }
+    }
+}
+
 private fun columns(
     headers: List<String>,
     canonical: List<String>,

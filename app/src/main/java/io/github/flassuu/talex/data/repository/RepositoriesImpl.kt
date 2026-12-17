@@ -8,6 +8,7 @@ import io.github.flassuu.talex.core.csv.BudgetCsvCodec
 import io.github.flassuu.talex.core.csv.CategoryCsvCodec
 import io.github.flassuu.talex.core.csv.Csv
 import io.github.flassuu.talex.core.csv.CsvDataset
+import io.github.flassuu.talex.core.csv.GoalBundleCsvCodec
 import io.github.flassuu.talex.core.csv.GoalContributionCsvCodec
 import io.github.flassuu.talex.core.csv.GoalCsvCodec
 import io.github.flassuu.talex.core.csv.LabelCsvCodec
@@ -2189,14 +2190,24 @@ class DataTransferRepositoryImpl @Inject constructor(
                 )
             }
 
-            CsvDataset.GOALS -> GoalCsvCodec.encode(
-                database.goalDao().getAll().map { goal ->
-                    GoalCsvCodec.Source(
+            CsvDataset.GOALS -> GoalBundleCsvCodec.encode(
+                goals = database.goalDao().getAll().map { goal ->
+                    GoalBundleCsvCodec.GoalSource(
                         id = goal.id,
                         name = goal.name,
                         targetMinor = goal.targetMinor,
                         currency = CurrencyCode.of(goal.currency),
                         targetDate = goal.targetDate,
+                    )
+                },
+                contributions = database.goalDao().getAllContributions().map { contribution ->
+                    GoalBundleCsvCodec.ContributionSource(
+                        id = contribution.id,
+                        goalId = contribution.goalId,
+                        amountMinor = contribution.amountMinor,
+                        currency = CurrencyCode.of(contribution.currency),
+                        date = contribution.date,
+                        note = contribution.note.orEmpty(),
                     )
                 },
             )
@@ -2395,6 +2406,64 @@ class DataTransferRepositoryImpl @Inject constructor(
 
     private suspend fun importGoalsCsv(text: String): Outcome<ImportReport> {
         val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
+        if (GoalBundleCsvCodec.isBundle(text)) {
+            val rows = try {
+                GoalBundleCsvCodec.decode(text)
+            } catch (e: CsvParseException) {
+                return Outcome.Failure(AppError.IMPORT_INVALID_ROW)
+            }
+            if (rows.isEmpty()) return Outcome.Failure(AppError.IMPORT_EMPTY)
+            val goalRows = rows.filterIsInstance<GoalBundleCsvCodec.Goal>()
+            val contributionRows = rows.filterIsInstance<GoalBundleCsvCodec.Contribution>()
+            val skipped = mutableListOf<ImportSkip>()
+            var imported = 0
+            return try {
+                database.withTransaction {
+                    val now = System.currentTimeMillis()
+                    val existingGoals = database.goalDao().getAll().associateBy { it.id }
+                    goalRows.forEach { row ->
+                        val current = existingGoals[row.id]
+                        database.goalDao().upsert(
+                            GoalEntity(
+                                id = row.id,
+                                name = row.name,
+                                targetMinor = row.targetMinor,
+                                currency = row.currency.value,
+                                targetDate = row.targetDate?.toString(),
+                                createdAt = current?.createdAt ?: now,
+                                updatedAt = now,
+                            ),
+                        )
+                        imported += 1
+                    }
+                    val goalIds = database.goalDao().getAll().mapTo(mutableSetOf()) { it.id }
+                    val existingContributions = database.goalDao()
+                        .getAllContributions()
+                        .associateBy { it.id }
+                    contributionRows.forEach { row ->
+                        if (row.goalId !in goalIds) {
+                            skipped += ImportSkip(row.line, AppError.GOAL_NOT_FOUND)
+                            return@forEach
+                        }
+                        database.goalDao().upsertContribution(
+                            GoalContributionEntity(
+                                id = row.id,
+                                goalId = row.goalId,
+                                amountMinor = row.amountMinor,
+                                currency = row.currency.value,
+                                date = row.date.toString(),
+                                note = row.note.takeIf { it.isNotEmpty() },
+                                createdAt = existingContributions[row.id]?.createdAt ?: now,
+                            ),
+                        )
+                        imported += 1
+                    }
+                }
+                Outcome.Success(ImportReport(imported, skipped))
+            } catch (t: Throwable) {
+                Outcome.Failure(AppError.UNKNOWN)
+            }
+        }
         val rows = try {
             GoalCsvCodec.decode(text)
         } catch (e: CsvParseException) {

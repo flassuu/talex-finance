@@ -818,7 +818,7 @@
     <string name="settings_csv_budgets">Бюджети</string>
     <string name="settings_csv_budgets_hint">Ліміти з датами набуття чинності</string>
     <string name="settings_csv_goals">Цілі</string>
-    <string name="settings_csv_goals_hint">Сумі, валюти та дати</string>
+    <string name="settings_csv_goals_hint">Сумі, валюти, дати та внески</string>
     <string name="settings_csv_goal_contributions">Внески в цілі</string>
     <string name="settings_csv_goal_contributions_hint">Журнал внесків за кожною ціллю</string>
     <string name="overview_block_investments">Інвестиції</string>
@@ -991,8 +991,8 @@
     <string name="settings_csv_settings_hint">Базова валюта та пороги інсайтів</string>
     <string name="settings_csv_preferences">Параметри</string>
     <string name="settings_csv_preferences_hint">Вигляд, навігація, веер, сортування та мова</string>
-    <string name="settings_csv_app_settings">Налаштування та параметри</string>
-    <string name="settings_csv_app_settings_hint">Налаштування бази, вигляд, навігація, веер, сортування та мова</string>
+    <string name="settings_csv_app_settings">Налаштування застосунку</string>
+    <string name="settings_csv_app_settings_hint">Налаштування бази, вигляд і навігація</string>
     <string name="settings_preferences_imported">Параметри імпортовано. Перезапустіть Talex, щоб застосувати.</string>
     <string name="filter_time">Час</string>
     <string name="filter_type">Тип</string>

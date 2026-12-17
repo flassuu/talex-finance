@@ -847,7 +847,7 @@
     <string name="settings_csv_budgets">Budgets</string>
     <string name="settings_csv_budgets_hint">Limits mit ihren Gültigkeitsdaten</string>
     <string name="settings_csv_goals">Ziele</string>
-    <string name="settings_csv_goals_hint">Zielbeträge, Währungen und Daten</string>
+    <string name="settings_csv_goals_hint">Ziele, Währungen, Daten und Einzahlungen</string>
     <string name="settings_csv_goal_contributions">Zieleinzahlungen</string>
     <string name="settings_csv_goal_contributions_hint">Das Einzahlungsjournal hinter jedem Ziel</string>
     <string name="overview_block_investments">Investitionen</string>
@@ -970,8 +970,8 @@
     <string name="settings_csv_settings_hint">Basiswährung und Schwellenwerte</string>
     <string name="settings_csv_preferences">Voreinstellungen</string>
     <string name="settings_csv_preferences_hint">Darstellung, Navigation, Fächer, Sortierung und Sprache</string>
-    <string name="settings_csv_app_settings">Einstellungen und Voreinstellungen</string>
-    <string name="settings_csv_app_settings_hint">Datenbank-Einstellungen, Darstellung, Navigation, Fächer, Sortierung und Sprache</string>
+    <string name="settings_csv_app_settings">App-Einstellungen</string>
+    <string name="settings_csv_app_settings_hint">Datenbankeinstellungen, Darstellung und Navigation</string>
     <string name="settings_preferences_imported">Voreinstellungen importiert. Starte Talex neu, um sie anzuwenden.</string>
     <string name="filter_time">Zeitraum</string>
     <string name="filter_type">Typ</string>

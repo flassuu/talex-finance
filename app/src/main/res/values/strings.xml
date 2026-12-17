@@ -848,7 +848,7 @@
     <string name="settings_csv_budgets">Budgets</string>
     <string name="settings_csv_budgets_hint">Limits with their effective dates</string>
     <string name="settings_csv_goals">Goals</string>
-    <string name="settings_csv_goals_hint">Targets, currencies and dates</string>
+    <string name="settings_csv_goals_hint">Targets, currencies, dates and contributions</string>
     <string name="settings_csv_goal_contributions">Goal contributions</string>
     <string name="settings_csv_goal_contributions_hint">The contribution log behind each goal</string>
     <string name="overview_block_investments">Investments</string>
@@ -971,8 +971,8 @@
     <string name="settings_csv_settings_hint">Base currency and insight thresholds</string>
     <string name="settings_csv_preferences">Preferences</string>
     <string name="settings_csv_preferences_hint">Appearance, navigation, fan, sorting and language</string>
-    <string name="settings_csv_app_settings">Settings and preferences</string>
-    <string name="settings_csv_app_settings_hint">Database settings, appearance, navigation, fan, sorting and language</string>
+    <string name="settings_csv_app_settings">App settings</string>
+    <string name="settings_csv_app_settings_hint">Database settings, appearance and navigation</string>
     <string name="settings_preferences_imported">Preferences imported. Restart Talex to apply them.</string>
     <string name="filter_time">Time</string>
     <string name="filter_type">Type</string>
