@@ -22,6 +22,11 @@ data class AccountEntity(
     @ColumnInfo(name = "reference_cash_flow_minor") val referenceCashFlowMinor: Long? = null,
     // An assignable account icon key (schema v7); null falls back to the type glyph.
     val icon: String? = null,
+    // Account inclusion flags (schema v8, ADR-0060). Existing rows default to included.
+    @ColumnInfo(name = "include_in_total_balance", defaultValue = "1")
+    val includeInTotalBalance: Boolean = true,
+    @ColumnInfo(name = "include_in_analytics", defaultValue = "1")
+    val includeInAnalytics: Boolean = true,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
 )

@@ -54,7 +54,23 @@ data class Account(
     val referenceCashFlow: Money? = null,
     /** An assignable icon key (schema v7); null falls back to the account type. */
     val icon: String? = null,
+    /** Counts toward the Accounts screen Total balance (schema v8, ADR-0060). */
+    val includeInTotalBalance: Boolean = true,
+    /** Counts in Analytics, reports, Insights and statistics (schema v8, ADR-0060). */
+    val includeInAnalytics: Boolean = true,
 )
+
+/** Archived accounts never contribute to Total balance, whatever the stored flag says. */
+val Account.countsTowardTotalBalance: Boolean
+    get() = includeInTotalBalance && !archived
+
+/** Archived accounts never contribute to analytics, reports or insights. */
+val Account.countsTowardAnalytics: Boolean
+    get() = includeInAnalytics && !archived
+
+/** IDs of the non-archived accounts included in analytics and statistics. */
+fun List<Account>.analyticsAccountIds(): Set<String> =
+    filter { it.countsTowardAnalytics }.map { it.id }.toSet()
 
 enum class EntryType {
     INCOME,

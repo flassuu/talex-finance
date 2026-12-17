@@ -1,12 +1,14 @@
 package io.github.flassuu.talex.feature.accounts
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,9 +20,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.rounded.AccountBalance
@@ -35,8 +39,10 @@ import androidx.compose.material.icons.rounded.RequestQuote
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -53,11 +59,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,6 +77,8 @@ import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.ui.component.TalexMenu
 import io.github.flassuu.talex.ui.component.TalexTextField
 import io.github.flassuu.talex.ui.component.TalexPickerField
+import io.github.flassuu.talex.ui.component.TalexSheet
+import io.github.flassuu.talex.ui.component.SegmentedListItem
 import io.github.flassuu.talex.ui.component.TalexMorphSurface
 import io.github.flassuu.talex.ui.component.HeroAmountCard
 import io.github.flassuu.talex.ui.component.CurrencySelector
@@ -123,6 +134,8 @@ class AccountsViewModel @Inject constructor(
         val currency: CurrencyCode = CurrencyCode.EUR,
         val startingBalance: String = "",
         val icon: String? = null,
+        val includeInTotalBalance: Boolean = true,
+        val includeInAnalytics: Boolean = true,
         val error: AppError? = null,
     )
 
@@ -134,6 +147,9 @@ class AccountsViewModel @Inject constructor(
         val saving: Boolean = false,
         val baseCurrency: CurrencyCode = CurrencyCode.EUR,
         val rates: List<Rate> = emptyList(),
+        val totalBalance: Money = Money.zero(CurrencyCode.EUR),
+        val eligibleAccountCount: Int = 0,
+        val includedAccountCount: Int = 0,
     )
 
     private val createOpen = MutableStateFlow(false)
@@ -156,14 +172,24 @@ class AccountsViewModel @Inject constructor(
         form,
         saving,
     ) { data, open, archivedVisible, formState, isSaving ->
+        val accounts = data.first
+        val base = data.second
+        val rates = data.third
+        val latestRates = rates
+            .groupBy { it.base.value to it.quote.value }
+            .mapValues { (_, points) -> points.maxByOrNull { it.date }!!.rate.toPlainString() }
+        val eligible = accounts.filter { !it.archived }
         UiState(
-            accounts = data.first,
+            accounts = accounts,
             createOpen = open,
             showArchived = archivedVisible,
             form = formState,
             saving = isSaving,
-            baseCurrency = data.second,
-            rates = data.third,
+            baseCurrency = base,
+            rates = rates,
+            totalBalance = computeTotalBalance(accounts, base, latestRates),
+            eligibleAccountCount = eligible.size,
+            includedAccountCount = eligible.count { it.includeInTotalBalance },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
@@ -192,6 +218,36 @@ class AccountsViewModel @Inject constructor(
     fun onStartingBalanceChange(value: String) = form.update { it.copy(startingBalance = value, error = null) }
 
     fun onIconChange(icon: String?) = form.update { it.copy(icon = icon) }
+
+    fun onIncludeInTotalBalanceChange(value: Boolean) =
+        form.update { it.copy(includeInTotalBalance = value) }
+
+    fun onIncludeInAnalyticsChange(value: Boolean) =
+        form.update { it.copy(includeInAnalytics = value) }
+
+    fun setIncludedInTotalBalance(accountId: String, included: Boolean) {
+        val account = uiState.value.accounts.firstOrNull { it.id == accountId } ?: return
+        viewModelScope.launch {
+            accountRepository.updateAccountInclusions(
+                id = accountId,
+                includeInTotalBalance = included,
+                includeInAnalytics = account.includeInAnalytics,
+            )
+        }
+    }
+
+    fun setAllIncludedInTotalBalance(included: Boolean) {
+        val targets = uiState.value.accounts.filter { !it.archived }
+        viewModelScope.launch {
+            targets.forEach { account ->
+                accountRepository.updateAccountInclusions(
+                    id = account.id,
+                    includeInTotalBalance = included,
+                    includeInAnalytics = account.includeInAnalytics,
+                )
+            }
+        }
+    }
 
     fun createAccount() {
         val state = form.value
@@ -225,6 +281,13 @@ class AccountsViewModel @Inject constructor(
                     if (state.icon != null) {
                         accountRepository.setIcon(result.value.id, state.icon)
                     }
+                    if (!state.includeInTotalBalance || !state.includeInAnalytics) {
+                        accountRepository.updateAccountInclusions(
+                            id = result.value.id,
+                            includeInTotalBalance = state.includeInTotalBalance,
+                            includeInAnalytics = state.includeInAnalytics,
+                        )
+                    }
                     createOpen.value = false
                     form.value = FormState()
                 }
@@ -244,6 +307,7 @@ fun AccountsScreen(
     val sort = rememberListSort("accounts", AccountSortOptions, AccountSort.NAME_ASC.key)
     val visibleAccounts = if (state.showArchived) state.accounts else state.accounts.filter { !it.archived }
     val hasArchived = state.accounts.any { it.archived }
+    var balancePickerOpen by remember { mutableStateOf(false) }
 
     TalexScreen(
         title = stringResource(R.string.accounts_title),
@@ -294,6 +358,14 @@ fun AccountsScreen(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 contentPadding = dockContentPadding(vertical = 8.dp),
             ) {
+                item(key = "total-balance") {
+                    TotalBalanceHero(
+                        total = state.totalBalance,
+                        includedCount = state.includedAccountCount,
+                        eligibleCount = state.eligibleAccountCount,
+                        onChooseAccounts = { balancePickerOpen = true },
+                    )
+                }
                 grouped.forEach { (type, accounts) ->
                     item(key = "header-$type") {
                         AccountGroupHeader(type = type, accounts = accounts)
@@ -325,7 +397,20 @@ fun AccountsScreen(
             onCurrencyChange = viewModel::onCurrencyChange,
             onStartingBalanceChange = viewModel::onStartingBalanceChange,
             onIconChange = viewModel::onIconChange,
+            onIncludeInTotalBalanceChange = viewModel::onIncludeInTotalBalanceChange,
+            onIncludeInAnalyticsChange = viewModel::onIncludeInAnalyticsChange,
             onConfirm = viewModel::createAccount,
+        )
+    }
+
+    if (balancePickerOpen) {
+        TotalBalancePickerSheet(
+            accounts = state.accounts,
+            allIncluded = state.eligibleAccountCount > 0 &&
+                state.includedAccountCount == state.eligibleAccountCount,
+            onDismiss = { balancePickerOpen = false },
+            onToggle = viewModel::setIncludedInTotalBalance,
+            onSetAll = viewModel::setAllIncludedInTotalBalance,
         )
     }
 }
@@ -461,6 +546,8 @@ private fun CreateAccountDialog(
     onCurrencyChange: (CurrencyCode) -> Unit,
     onStartingBalanceChange: (String) -> Unit,
     onIconChange: (String?) -> Unit,
+    onIncludeInTotalBalanceChange: (Boolean) -> Unit,
+    onIncludeInAnalyticsChange: (Boolean) -> Unit,
     onConfirm: () -> Unit,
 ) {
     TalexDialog(
@@ -497,6 +584,12 @@ private fun CreateAccountDialog(
                     selected = form.currency,
                     onSelect = onCurrencyChange,
                     label = stringResource(R.string.account_currency_label),
+                )
+                AccountInclusionSwitches(
+                    includeInTotalBalance = form.includeInTotalBalance,
+                    includeInAnalytics = form.includeInAnalytics,
+                    onIncludeInTotalBalanceChange = onIncludeInTotalBalanceChange,
+                    onIncludeInAnalyticsChange = onIncludeInAnalyticsChange,
                 )
                 Text(
                     text = stringResource(R.string.category_icon_label),
@@ -550,6 +643,149 @@ private fun AccountTypeSelector(selected: AccountType, onSelect: (AccountType) -
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun TotalBalanceHero(
+    total: Money,
+    includedCount: Int,
+    eligibleCount: Int,
+    onChooseAccounts: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        scheme.primaryContainer.copy(alpha = 0.42f),
+                        scheme.surfaceContainerLow,
+                    ),
+                ),
+            )
+            .border(1.dp, scheme.outlineVariant, RoundedCornerShape(28.dp))
+            .padding(20.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.accounts_total_balance),
+                style = MaterialTheme.typography.titleMedium,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            FilledTonalButton(
+                onClick = onChooseAccounts,
+                shape = RoundedCornerShape(20.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Tune,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.accounts_total_balance_choose),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+        }
+        Text(
+            text = formatMoney(total),
+            style = MaterialTheme.typography.displayMedium,
+            color = if (total.isNegative) scheme.error else scheme.onSurface,
+            maxLines = 1,
+            modifier = Modifier.amountSemantics(),
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = 24.sp,
+                maxFontSize = 45.sp,
+                stepSize = 1.sp,
+            ),
+        )
+        if (eligibleCount > 0) {
+            Text(
+                text = pluralStringResource(
+                    R.plurals.accounts_total_balance_included,
+                    includedCount,
+                    includedCount,
+                    eligibleCount,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TotalBalancePickerSheet(
+    accounts: List<Account>,
+    allIncluded: Boolean,
+    onDismiss: () -> Unit,
+    onToggle: (String, Boolean) -> Unit,
+    onSetAll: (Boolean) -> Unit,
+) {
+    val pickable = accounts.filter { !it.archived }
+    TalexSheet(
+        onDismiss = onDismiss,
+        title = stringResource(R.string.accounts_total_balance_picker_title),
+        headerAction = if (pickable.isNotEmpty()) {
+            {
+                TextButton(onClick = { onSetAll(!allIncluded) }) {
+                    Text(
+                        stringResource(
+                            if (allIncluded) R.string.deselect_all else R.string.select_all,
+                        ),
+                    )
+                }
+            }
+        } else {
+            null
+        },
+        scrollable = true,
+    ) {
+        if (pickable.isEmpty()) {
+            Text(
+                text = stringResource(R.string.accounts_total_balance_picker_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            TalexSegmentedGroup {
+                pickable.forEachIndexed { index, account ->
+                    SegmentedListItem(
+                        title = account.name,
+                        subtitle = accountTypeLabel(account.type) + " · " + formatMoney(account.balance),
+                        index = index,
+                        count = pickable.size,
+                        selected = account.includeInTotalBalance,
+                        showChevron = false,
+                        trailingContent = {
+                            Checkbox(
+                                checked = account.includeInTotalBalance,
+                                onCheckedChange = null,
+                            )
+                        },
+                        onClick = {
+                            onToggle(account.id, !account.includeInTotalBalance)
+                        },
+                    )
+                }
+            }
+        }
+        Text(
+            text = stringResource(R.string.account_inclusion_archived_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 12.dp),
+        )
     }
 }
 

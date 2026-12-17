@@ -54,6 +54,13 @@ interface AccountRepository {
     suspend fun setIcon(id: String, icon: String?): Outcome<Unit> =
         Outcome.Failure(AppError.UNKNOWN)
 
+    /** Sets the Total balance and analytics inclusion flags (ADR-0060). */
+    suspend fun updateAccountInclusions(
+        id: String,
+        includeInTotalBalance: Boolean,
+        includeInAnalytics: Boolean,
+    ): Outcome<Unit> = Outcome.Failure(AppError.UNKNOWN)
+
     /** Sets the capital role, risk tier and reference cash flow (ADR-0035). */
     suspend fun updateCapitalProfile(
         id: String,

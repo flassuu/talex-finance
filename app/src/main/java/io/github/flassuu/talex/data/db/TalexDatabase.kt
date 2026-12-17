@@ -4,8 +4,9 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 
 /**
- * Schema version 7 renames tags to labels, adds an assignable icon to labels and
- * accounts, and keeps the category icon. See ADR-0021 for the migration policy.
+ * Schema version 8 adds the Total balance and analytics inclusion flags to
+ * accounts (ADR-0060). Version 7 renamed tags to labels and added icons.
+ * See ADR-0021 for the migration policy.
  */
 @Database(
     entities = [
@@ -24,7 +25,7 @@ import androidx.room.RoomDatabase
         GoalEntity::class,
         GoalContributionEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 abstract class TalexDatabase : RoomDatabase() {

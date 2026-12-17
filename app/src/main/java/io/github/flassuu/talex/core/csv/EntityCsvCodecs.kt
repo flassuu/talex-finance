@@ -38,7 +38,12 @@ object AccountCsvCodec {
         "role",
         "risk",
         "reference_cash_flow",
+        "include_in_total_balance",
+        "include_in_analytics",
     )
+
+    /** Columns added in schema v8; older exports without them default to included. */
+    private val OPTIONAL_COLUMNS = setOf("include_in_total_balance", "include_in_analytics")
 
     data class Row(
         val line: Int,
@@ -50,6 +55,8 @@ object AccountCsvCodec {
         val role: CapitalRole?,
         val risk: RiskTier?,
         val referenceCashFlowMinor: Long?,
+        val includeInTotalBalance: Boolean = true,
+        val includeInAnalytics: Boolean = true,
     )
 
     data class Source(
@@ -61,6 +68,8 @@ object AccountCsvCodec {
         val role: CapitalRole?,
         val risk: RiskTier?,
         val referenceCashFlowMinor: Long?,
+        val includeInTotalBalance: Boolean = true,
+        val includeInAnalytics: Boolean = true,
     )
 
     fun encode(rows: List<Source>): String = Csv.encode(
@@ -79,6 +88,8 @@ object AccountCsvCodec {
                         row.referenceCashFlowMinor?.let {
                             moneyText(it, row.currency)
                         }.orEmpty(),
+                        row.includeInTotalBalance.toString(),
+                        row.includeInAnalytics.toString(),
                     ),
                 )
             }
@@ -87,7 +98,7 @@ object AccountCsvCodec {
 
     fun decode(text: String): List<Row> {
         val table = Csv.decode(text)
-        val columns = columns(table.headers, HEADERS)
+        val columns = columns(table.headers, HEADERS, OPTIONAL_COLUMNS)
         return table.rows.mapIndexed { index, row ->
             val line = index + 2
             fun value(field: String) = fieldValue(row, columns, field)
@@ -111,7 +122,14 @@ object AccountCsvCodec {
             val reference = value("reference_cash_flow").takeIf { it.isNotEmpty() }?.let {
                 parseMinor(it, currency, ::fail)
             }
-            Row(line, id, name, type, currency, archived, role, risk, reference)
+            val includeInTotalBalance = value("include_in_total_balance")
+                .takeIf { it.isNotEmpty() }?.let(::parseBoolean) ?: true
+            val includeInAnalytics = value("include_in_analytics")
+                .takeIf { it.isNotEmpty() }?.let(::parseBoolean) ?: true
+            Row(
+                line, id, name, type, currency, archived, role, risk, reference,
+                includeInTotalBalance, includeInAnalytics,
+            )
         }
     }
 }
@@ -392,11 +410,15 @@ object GoalContributionCsvCodec {
     }
 }
 
-private fun columns(headers: List<String>, canonical: List<String>): Map<String, Int> {
+private fun columns(
+    headers: List<String>,
+    canonical: List<String>,
+    optional: Set<String> = emptySet(),
+): Map<String, Int> {
     val normalize = headers.map { it.trim().lowercase(Locale.ROOT) }
     return canonical.associateWith { field -> normalize.indexOf(field) }.also { map ->
         map.forEach { (field, index) ->
-            if (index < 0) throw CsvParseException("Missing column: $field")
+            if (index < 0 && field !in optional) throw CsvParseException("Missing column: $field")
         }
     }
 }

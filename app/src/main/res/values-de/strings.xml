@@ -30,6 +30,19 @@
     <string name="accounts_title">Konten</string>
     <string name="accounts_empty">Noch keine Konten</string>
     <string name="accounts_empty_hint">Füge dein erstes Konto hinzu, um zu beginnen.</string>
+    <string name="accounts_total_balance">Gesamtsaldo</string>
+    <string name="accounts_total_balance_choose">Wählen</string>
+    <string name="accounts_total_balance_picker_title">Konten im Gesamtsaldo</string>
+    <string name="accounts_total_balance_picker_empty">Keine aktiven Konten</string>
+    <plurals name="accounts_total_balance_included">
+        <item quantity="one">%1$d von %2$d Konto enthalten</item>
+        <item quantity="other">%1$d von %2$d Konten enthalten</item>
+    </plurals>
+    <string name="account_include_total_balance">Gesamtsaldo</string>
+    <string name="account_include_total_balance_hint">Dieses Konto in den Gesamtsaldo auf dem Konten-Bildschirm einbeziehen.</string>
+    <string name="account_include_analytics">Analysensaldo</string>
+    <string name="account_include_analytics_hint">Dieses Konto in Analysen, Berichte, Einblicke und Finanzstatistiken einbeziehen.</string>
+    <string name="account_inclusion_archived_hint">Archivierte Konten sind immer vom Gesamtsaldo und den Analysen ausgeschlossen.</string>
     <string name="add_account">Konto hinzufügen</string>
     <string name="account_name_label">Name</string>
     <string name="account_type_label">Typ</string>

@@ -526,8 +526,8 @@ visual hierarchy (D-043):
    advice list.
 3. **Hero Card – Net Worth & 30-Day Interactive Sparkline:**
    - Large container (`RoundedCornerShape(28.dp)`, `surfaceContainerLow` with a
-     subtle tonal gradient and `1.dp` `outlineVariant` border); tapping the card
-     opens Analytics.
+     subtle tonal gradient and `1.dp` `outlineVariant` border); the header carries
+     a chevron and tapping the card opens Accounts.
    - Displays the `Net worth` label, the primary balance in `displayMedium` Bold
      (`tnum`), and the 30-day delta pill (`+X.X%` or amount change) with a
      `Savings rate` badge.
@@ -538,8 +538,9 @@ visual hierarchy (D-043):
      main number slightly and reveals the exact date and net-worth value at the
      finger position.
 4. **Capital Split – `Works / Idle / Lost` Trio:**
-   - Below the Hero card: a 2+1 high-contrast grid (inspired by Tomato's paired
-     `Focus / Break` tiles):
+   - Below the Hero card, the 2+1 high-contrast grid (inspired by Tomato's paired
+     `Focus / Break` tiles) sits inside the shared card-tier `OverviewTile` shell
+     under a `Capital split` header with an icon:
      - **Works** (`primaryContainer` / `onPrimaryContainer`): investment +
        valuation assets; opens Assets.
      - **Idle** (`secondaryContainer` / `onSecondaryContainer`): checking, savings,
@@ -772,6 +773,18 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
     without waiting for the entry to be saved. The form preserves the observed
     label suggestions and category colours while its initial data loads.
 - **Accounts & Assets (`AccountsScreen`, `AssetsScreen`, `AccountDetailScreen`):**
+  - The Accounts screen opens with a gradient **Total balance** hero tile
+    (28 dp shape, tonal gradient, no chart): the base-currency sum of non-archived
+    accounts with **Total balance** enabled. Its **Choose** button opens a
+    checkable bottom sheet of non-archived accounts with a `Select all` /
+    `Deselect all` header action; each toggle updates the flag and the sum
+    immediately. The tile also shows how many of the eligible accounts are
+    included.
+  - Account create and edit dialogs carry two switches with short hints:
+    **Total balance** (only the Accounts screen Total balance) and **Analytics
+    balance** (Analytics, Category reports, Insights, Budgets progress and the
+    Overview flow statistics). Both default to on; archived accounts are always
+    excluded from both metrics while their flags are kept (ADR-0060).
   - Grouped by role/type into segmented stacks with group subtotals.
   - Each account row shows a type icon (checking, savings, cash, card, investment,
     loan, property, vehicle, other), derived from the account type — no extra data.
@@ -798,6 +811,12 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
     with `"tnum"` values, and accessible TalkBack summaries.
   - The category donut, its legend dots and its share bars all use each
     category's own colour, so the screen matches the transaction list.
+  - Analytics, Category reports, Insights, Budgets progress and the Overview
+    flow/spending statistics use only non-archived accounts with **Analytics
+    balance** enabled; the Overview capital metrics (net worth, capital split,
+    capital profile, investments, assets) and the Accounts/Transactions lists keep
+    every account. Total balance is a separate selection and never changes the
+    other screens.
 - **List sorting (ADR-0058):**
   - Transactions, accounts, categories, goals, budgets and recurring rules keep
     their screen-specific option sets and persisted keys; transactions use the

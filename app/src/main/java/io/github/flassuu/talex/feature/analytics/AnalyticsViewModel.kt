@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.data.preferences.CategoryColorPreferences
+import io.github.flassuu.talex.domain.model.analyticsAccountIds
+import io.github.flassuu.talex.domain.model.countsTowardAnalytics
 import io.github.flassuu.talex.domain.repository.AccountRepository
 import io.github.flassuu.talex.domain.repository.CategoryRepository
 import io.github.flassuu.talex.domain.repository.EntryRepository
@@ -64,13 +66,14 @@ class AnalyticsViewModel @Inject constructor(
         settingsRepository.observeBaseCurrency(),
         rateRepository.observeAll(),
     ) { selectedPeriod, (accounts, valuations), (entries, categories, colors), base, rates ->
+        val includedIds = accounts.analyticsAccountIds()
         UiState(
             period = selectedPeriod,
             data = computeAnalytics(
-                accounts = accounts,
-                entries = entries,
+                accounts = accounts.filter { it.countsTowardAnalytics },
+                entries = entries.filter { it.accountId in includedIds },
                 categories = categories,
-                valuations = valuations,
+                valuations = valuations.filter { it.accountId in includedIds },
                 rates = rates,
                 base = base ?: CurrencyCode.EUR,
                 period = selectedPeriod,

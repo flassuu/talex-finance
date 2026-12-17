@@ -76,6 +76,12 @@ class MigrationInstrumentedTest {
     }
 
     @Test
+    fun migratesVersion7To8() {
+        helper.createDatabase(databaseName, 7).close()
+        helper.runMigrationsAndValidate(databaseName, 8, true, TalexMigrations.MIGRATION_7_8).close()
+    }
+
+    @Test
     fun migratesVersion1To6AndKeepsData() = runBlocking {
         helper.createDatabase(databaseName, 1).use { db ->
             db.execSQL(
@@ -94,7 +100,7 @@ class MigrationInstrumentedTest {
 
         helper.runMigrationsAndValidate(
             databaseName,
-            7,
+            8,
             true,
             TalexMigrations.MIGRATION_1_2,
             TalexMigrations.MIGRATION_2_3,
@@ -102,6 +108,7 @@ class MigrationInstrumentedTest {
             TalexMigrations.MIGRATION_4_5,
             TalexMigrations.MIGRATION_5_6,
             TalexMigrations.MIGRATION_6_7,
+            TalexMigrations.MIGRATION_7_8,
         ).close()
 
         val database = Room.databaseBuilder(context, TalexDatabase::class.java, databaseName)
@@ -120,6 +127,9 @@ class MigrationInstrumentedTest {
         assertEquals(null, database.categoryDao().getById("c1")?.icon)
         // v7 renames the tag tables to labels and keeps them empty.
         assertEquals(null, database.accountDao().getById("acc")?.icon)
+        // v8 adds the two inclusion flags, both on for existing accounts.
+        assertEquals(true, database.accountDao().getById("acc")?.includeInTotalBalance)
+        assertEquals(true, database.accountDao().getById("acc")?.includeInAnalytics)
         database.close()
     }
 }

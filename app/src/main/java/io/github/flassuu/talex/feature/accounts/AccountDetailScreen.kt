@@ -131,6 +131,8 @@ class AccountDetailViewModel @Inject constructor(
         val risk: RiskTier = RiskTier.LOW,
         val referenceCashFlow: String = "",
         val icon: String? = null,
+        val includeInTotalBalance: Boolean = true,
+        val includeInAnalytics: Boolean = true,
         val error: AppError? = null,
     )
 
@@ -212,6 +214,8 @@ class AccountDetailViewModel @Inject constructor(
                     risk = account.risk,
                     referenceCashFlow = account.referenceCashFlow?.let(::moneyText) ?: "",
                     icon = account.icon,
+                    includeInTotalBalance = account.includeInTotalBalance,
+                    includeInAnalytics = account.includeInAnalytics,
                 ),
                 message = null,
             )
@@ -238,6 +242,12 @@ class AccountDetailViewModel @Inject constructor(
     fun onIconChange(icon: String?) =
         local.update { it.copy(form = it.form.copy(icon = icon)) }
 
+    fun onIncludeInTotalBalanceChange(value: Boolean) =
+        local.update { it.copy(form = it.form.copy(includeInTotalBalance = value)) }
+
+    fun onIncludeInAnalyticsChange(value: Boolean) =
+        local.update { it.copy(form = it.form.copy(includeInAnalytics = value)) }
+
     fun save() {
         if (local.value.saving) return
         val form = local.value.form
@@ -255,6 +265,15 @@ class AccountDetailViewModel @Inject constructor(
             val result = updateAccountUseCase(UpdateAccountInput(accountId, form.name, form.type))
             if (result is Outcome.Failure) {
                 local.update { it.copy(saving = false, form = it.form.copy(error = result.error)) }
+                return@launch
+            }
+            val inclusions = accountRepository.updateAccountInclusions(
+                accountId,
+                form.includeInTotalBalance,
+                form.includeInAnalytics,
+            )
+            if (inclusions is Outcome.Failure) {
+                local.update { it.copy(saving = false, form = it.form.copy(error = inclusions.error)) }
                 return@launch
             }
             if (form.type.isValuationBased) {
@@ -511,6 +530,9 @@ fun AccountDetailScreen(
             onRiskChange = viewModel::onRiskChange,
             onReferenceCashFlowChange = viewModel::onReferenceCashFlowChange,
             onIconChange = viewModel::onIconChange,
+            onIncludeInTotalBalanceChange = viewModel::onIncludeInTotalBalanceChange,
+            onIncludeInAnalyticsChange = viewModel::onIncludeInAnalyticsChange,
+            archived = account?.archived == true,
             onConfirm = viewModel::save,
         )
     }
@@ -739,6 +761,9 @@ private fun EditAccountDialog(
     onRiskChange: (RiskTier) -> Unit,
     onReferenceCashFlowChange: (String) -> Unit,
     onIconChange: (String?) -> Unit,
+    onIncludeInTotalBalanceChange: (Boolean) -> Unit,
+    onIncludeInAnalyticsChange: (Boolean) -> Unit,
+    archived: Boolean,
     onConfirm: () -> Unit,
 ) {
     TalexDialog(
@@ -758,6 +783,13 @@ private fun EditAccountDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 AccountTypeSelector(selected = form.type, onSelect = onTypeChange)
+                AccountInclusionSwitches(
+                    includeInTotalBalance = form.includeInTotalBalance,
+                    includeInAnalytics = form.includeInAnalytics,
+                    onIncludeInTotalBalanceChange = onIncludeInTotalBalanceChange,
+                    onIncludeInAnalyticsChange = onIncludeInAnalyticsChange,
+                    archived = archived,
+                )
                 Text(
                     text = stringResource(R.string.category_icon_label),
                     style = MaterialTheme.typography.labelMedium,

@@ -4,11 +4,11 @@ Read this when you are modeling financial data, planning a migration, or
 designing export and backup. This document describes constraints and candidates;
 it is not a schema.
 
-**Status:** schema v5 exists (ADR-0020, ADR-0021); migrations
-`v1 -> v2 -> v3 -> v4 -> v5` are implemented and the migration tests cover each
-step. This document describes constraints and direction; the generated Room
-schema in `app/schemas/` is the authoritative shape. Phase 2, Phase 3 and Phase 6
-tables and columns are added by migration.
+**Status:** schema v8 exists (ADR-0020, ADR-0021, ADR-0049, ADR-0060); migrations
+`v1 -> v2 -> v3 -> v4 -> v5 -> v6 -> v7 -> v8` are implemented and the migration
+tests cover each step. This document describes constraints and direction; the
+generated Room schema in `app/schemas/` is the authoritative shape. Phase 2,
+Phase 3 and Phase 6 tables and columns are added by migration.
 
 ## Storage direction
 
@@ -61,6 +61,13 @@ Schema v5 adds the Phase 6 columns: `accounts.role` and `accounts.risk` (ADR-003
 nullable, so the migration is additive and no row is rewritten. The generated
 definition is
 `app/schemas/io.github.flassuu.talex.data.db.TalexDatabase/5.json`.
+
+Schema v6 adds `categories.icon`, and v7 renames tags to labels and adds icon
+columns on labels and accounts (ADR-0049). Schema v8 adds the account inclusion
+flags `accounts.include_in_total_balance` and `accounts.include_in_analytics`,
+both `NOT NULL DEFAULT 1`, so existing accounts stay in Total balance and
+analytics (ADR-0060). The generated definitions are `6.json`, `7.json` and
+`8.json`.
 
 Multi-currency management (Phase 5.3) needs no schema change. `rates` already
 stores one row per `(base_currency, quote_currency, date)` plus `source`, and the

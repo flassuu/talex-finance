@@ -71,6 +71,8 @@ import io.github.flassuu.talex.domain.model.Category
 import io.github.flassuu.talex.domain.model.CategoryKind
 import io.github.flassuu.talex.domain.model.Rate
 import io.github.flassuu.talex.domain.repository.BudgetRepository
+import io.github.flassuu.talex.domain.model.analyticsAccountIds
+import io.github.flassuu.talex.domain.repository.AccountRepository
 import io.github.flassuu.talex.domain.repository.CategoryRepository
 import io.github.flassuu.talex.domain.repository.EntryRepository
 import io.github.flassuu.talex.domain.repository.RateRepository
@@ -108,6 +110,7 @@ class BudgetsViewModel @Inject constructor(
     private val budgetRepository: BudgetRepository,
     private val categoryRepository: CategoryRepository,
     entryRepository: EntryRepository,
+    accountRepository: AccountRepository,
     settingsRepository: SettingsRepository,
     rateRepository: RateRepository,
 ) : ViewModel() {
@@ -152,7 +155,11 @@ class BudgetsViewModel @Inject constructor(
         budgetRepository.observeBudgets(),
         categoryRepository.observeCategories(),
         entryRepository.observeAllWithLines(),
-    ) { budgets, categories, entries -> Triple(budgets, categories, entries) }
+        accountRepository.observeAccounts(),
+    ) { budgets, categories, entries, accounts ->
+        val includedIds = accounts.analyticsAccountIds()
+        Triple(budgets, categories, entries.filter { it.accountId in includedIds })
+    }
 
     private val env = combine(
         settingsRepository.observeBaseCurrency(),

@@ -69,6 +69,17 @@ interface AccountDao {
     suspend fun updateNameAndType(id: String, name: String, type: String, updatedAt: Long)
 
     @Query(
+        "UPDATE accounts SET include_in_total_balance = :includeInTotalBalance, " +
+            "include_in_analytics = :includeInAnalytics, updated_at = :updatedAt WHERE id = :id",
+    )
+    suspend fun updateInclusions(
+        id: String,
+        includeInTotalBalance: Boolean,
+        includeInAnalytics: Boolean,
+        updatedAt: Long,
+    )
+
+    @Query(
         "UPDATE accounts SET role = :role, risk = :risk, " +
             "reference_cash_flow_minor = :referenceCashFlowMinor, updated_at = :updatedAt WHERE id = :id",
     )

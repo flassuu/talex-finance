@@ -47,6 +47,40 @@ class EntityCsvCodecsTest {
         assertEquals(12_500L, apartment.referenceCashFlowMinor)
         assertEquals(true, apartment.archived)
         assertNull(rows.first { it.id == "a1" }.referenceCashFlowMinor)
+        assertEquals(true, rows.first { it.id == "a1" }.includeInTotalBalance)
+        assertEquals(true, rows.first { it.id == "a1" }.includeInAnalytics)
+    }
+
+    @Test
+    fun accountsRoundTripInclusionFlags() {
+        val text = AccountCsvCodec.encode(
+            listOf(
+                AccountCsvCodec.Source(
+                    id = "a1",
+                    name = "Checking",
+                    type = AccountType.CHECKING,
+                    currency = CurrencyCode.EUR,
+                    archived = false,
+                    role = null,
+                    risk = RiskTier.LOW,
+                    referenceCashFlowMinor = null,
+                    includeInTotalBalance = false,
+                    includeInAnalytics = true,
+                ),
+            ),
+        )
+        val row = AccountCsvCodec.decode(text).single()
+        assertEquals(false, row.includeInTotalBalance)
+        assertEquals(true, row.includeInAnalytics)
+    }
+
+    @Test
+    fun olderAccountCsvDefaultsBothInclusionFlagsToTrue() {
+        val text = "id,name,type,currency,archived,role,risk,reference_cash_flow\n" +
+            "a1,Checking,CHECKING,EUR,false,,,\n"
+        val row = AccountCsvCodec.decode(text).single()
+        assertEquals(true, row.includeInTotalBalance)
+        assertEquals(true, row.includeInAnalytics)
     }
 
     @Test

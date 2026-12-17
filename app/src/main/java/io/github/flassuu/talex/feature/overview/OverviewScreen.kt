@@ -77,6 +77,8 @@ import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.money.convertMinor
 import io.github.flassuu.talex.domain.model.Account
+import io.github.flassuu.talex.domain.model.analyticsAccountIds
+import io.github.flassuu.talex.domain.model.countsTowardAnalytics
 import io.github.flassuu.talex.domain.model.AccountType
 import io.github.flassuu.talex.domain.model.Budget
 import io.github.flassuu.talex.domain.model.Goal
@@ -188,6 +190,7 @@ import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.ReceiptLong
 import io.github.flassuu.talex.ui.haptics.Feel
 import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
 import io.github.flassuu.talex.ui.haptics.TalexHaptics
@@ -407,10 +410,18 @@ class OverviewViewModel @Inject constructor(
         .sumOf { convert(it.balance) }
     val netWorth = accounts.sumOf { convert(it.balance) }
 
-    val monthEntries = entries.filter { !it.date.isBefore(monthStart) && !it.date.isAfter(monthEnd) }
+    // Analytics balance filtering (ADR-0060): flows, reports and budgets use only
+    // non-archived accounts included in analytics. Capital metrics keep every account.
+    val analyticsAccounts = accounts.filter { it.countsTowardAnalytics }
+    val analyticsIds = accounts.analyticsAccountIds()
+    val analyticsEntries = entries.filter { it.accountId in analyticsIds }
+    val analyticsValuations = valuations.filter { it.accountId in analyticsIds }
+    val analyticsRecurring = recurring.filter { it.accountId in analyticsIds }
+
+    val monthEntries = analyticsEntries.filter { !it.date.isBefore(monthStart) && !it.date.isAfter(monthEnd) }
     val categoryById = categories.associateBy { it.id }
     // Refunds reduce the original expense instead of counting as income (Q-042).
-    val refunds = refundsByOriginal(entries)
+    val refunds = refundsByOriginal(analyticsEntries)
     fun isUnnecessary(categoryId: String?): Boolean =
         categoryId != null && categoryById[categoryId]?.unnecessary == true
 
@@ -536,7 +547,7 @@ class OverviewViewModel @Inject constructor(
     val allBudgetStatuses = if (budgets.isEmpty()) {
         emptyList()
     } else {
-        computeBudgetStatuses(budgets, entries, categories, base, ratePoints, month)
+        computeBudgetStatuses(budgets, analyticsEntries, categories, base, ratePoints, month)
     }
     val budgetSummaries = allBudgetStatuses
         .sortedByDescending { it.percent }
@@ -588,17 +599,17 @@ class OverviewViewModel @Inject constructor(
             )
         }
     val feed = computeInsights(
-        accounts = accounts,
-        entries = entries,
+        accounts = analyticsAccounts,
+        entries = analyticsEntries,
         categories = categories,
         budgets = budgets,
-        valuations = valuations,
+        valuations = analyticsValuations,
         base = base,
         rates = rates,
         today = today,
         settings = insightSettings,
         goals = goals,
-        recurring = recurring,
+        recurring = analyticsRecurring,
     )
     val monthlyFlow = (5 downTo 0).map { monthsAgo ->
         val flowMonth = month.minusMonths(monthsAgo.toLong())
@@ -606,7 +617,7 @@ class OverviewViewModel @Inject constructor(
         val end = flowMonth.atEndOfMonth()
         var inc = 0L
         var exp = 0L
-        entries.forEach { entry ->
+        analyticsEntries.forEach { entry ->
             if (entry.deletedAt != null) return@forEach
             if (entry.date.isBefore(start) || entry.date.isAfter(end) || entry.date.isAfter(today)) {
                 return@forEach
@@ -957,7 +968,7 @@ private fun OverviewBlockContent(
             trend = state.trend,
             savingsRate = state.savingsRate,
             haptics = haptics,
-            onClick = { onOpenRoute(Routes.ANALYTICS) },
+            onClick = { onOpenRoute(Routes.ACCOUNTS) },
             modifier = modifier,
         )
 
@@ -1257,7 +1268,7 @@ private fun BudgetsTile(
 ) {
     OverviewTile(
         title = stringResource(R.string.overview_block_budgets),
-        icon = Icons.Outlined.AccountBalanceWallet,
+        icon = Icons.Outlined.ReceiptLong,
         trailing = monthShort,
         onClick = onOpen,
         modifier = modifier,
@@ -1621,7 +1632,7 @@ private fun NetWorthHero(
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
                         MaterialTheme.colorScheme.surfaceContainerLow,
                     ),
                 ),
@@ -1629,11 +1640,23 @@ private fun NetWorthHero(
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(28.dp))
             .padding(20.dp),
     ) {
-        Text(
-            text = stringResource(R.string.net_worth),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.net_worth),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
         Text(
             text = formatMoney(Money(shownValue, netWorth.currency)),
             style = MaterialTheme.typography.displayMedium,
@@ -1836,9 +1859,10 @@ private fun CapitalTrio(
     val lostShare = state.lost.amountMinor.coerceAtLeast(0L).toFloat() / total.toFloat()
     val lostAccent = state.lost.amountMinor > 0L
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+    OverviewTile(
+        title = stringResource(R.string.overview_block_capital),
+        icon = Icons.Outlined.AccountBalanceWallet,
+        modifier = modifier,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricTile(

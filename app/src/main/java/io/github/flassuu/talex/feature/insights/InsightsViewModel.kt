@@ -15,6 +15,8 @@ import io.github.flassuu.talex.domain.model.Goal
 import io.github.flassuu.talex.domain.model.GoalContribution
 import io.github.flassuu.talex.domain.model.RecurringRule
 import io.github.flassuu.talex.domain.model.Valuation
+import io.github.flassuu.talex.domain.model.analyticsAccountIds
+import io.github.flassuu.talex.domain.model.countsTowardAnalytics
 import io.github.flassuu.talex.domain.repository.AccountRepository
 import io.github.flassuu.talex.domain.repository.BudgetRepository
 import io.github.flassuu.talex.domain.repository.CategoryRepository
@@ -109,18 +111,19 @@ class InsightsViewModel @Inject constructor(
         val goals = plansData.goals.map { goal ->
             goal.copy(contributions = plansData.contributions.filter { it.goalId == goal.id })
         }
+        val includedIds = accountData.accounts.analyticsAccountIds()
         val insights = computeInsights(
-            accounts = accountData.accounts,
-            entries = ledgerData.entries,
+            accounts = accountData.accounts.filter { it.countsTowardAnalytics },
+            entries = ledgerData.entries.filter { it.accountId in includedIds },
             categories = ledgerData.categories,
             budgets = ledgerData.budgets,
-            valuations = accountData.valuations,
+            valuations = accountData.valuations.filter { it.accountId in includedIds },
             base = extra.base,
             rates = extra.rates,
             today = LocalDate.now(),
             settings = extra.settings,
             goals = goals,
-            recurring = plansData.recurring,
+            recurring = plansData.recurring.filter { it.accountId in includedIds },
         )
         UiState(insights = insights)
     }.flowOn(Dispatchers.Default)

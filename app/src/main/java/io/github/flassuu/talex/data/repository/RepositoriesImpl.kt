@@ -107,6 +107,8 @@ private fun AccountEntity.toDomain(balanceMinor: Long) = Account(
         Money(it, CurrencyCode.of(currency))
     },
     icon = icon,
+    includeInTotalBalance = includeInTotalBalance,
+    includeInAnalytics = includeInAnalytics,
 )
 
 private fun CategoryEntity.toDomain() = Category(
@@ -260,6 +262,9 @@ class AccountRepositoryImpl @Inject constructor(
             role = entity.role?.let { CapitalRole.valueOf(it) },
             risk = entity.risk?.let { RiskTier.valueOf(it) } ?: RiskTier.LOW,
             referenceCashFlow = entity.referenceCashFlowMinor?.let { Money(it, currency) },
+            icon = entity.icon,
+            includeInTotalBalance = entity.includeInTotalBalance,
+            includeInAnalytics = entity.includeInAnalytics,
         )
     }
 
@@ -346,6 +351,25 @@ class AccountRepositoryImpl @Inject constructor(
         val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
         return try {
             database.accountDao().setIcon(id, icon, System.currentTimeMillis())
+            Outcome.Success(Unit)
+        } catch (t: Throwable) {
+            Outcome.Failure(AppError.UNKNOWN)
+        }
+    }
+
+    override suspend fun updateAccountInclusions(
+        id: String,
+        includeInTotalBalance: Boolean,
+        includeInAnalytics: Boolean,
+    ): Outcome<Unit> {
+        val database = provider.get() ?: return Outcome.Failure(AppError.DATABASE_LOCKED)
+        return try {
+            database.accountDao().updateInclusions(
+                id = id,
+                includeInTotalBalance = includeInTotalBalance,
+                includeInAnalytics = includeInAnalytics,
+                updatedAt = System.currentTimeMillis(),
+            )
             Outcome.Success(Unit)
         } catch (t: Throwable) {
             Outcome.Failure(AppError.UNKNOWN)
@@ -2143,6 +2167,8 @@ class DataTransferRepositoryImpl @Inject constructor(
                         role = account.role?.let { runCatching { CapitalRole.valueOf(it) }.getOrNull() },
                         risk = account.risk?.let { runCatching { RiskTier.valueOf(it) }.getOrNull() },
                         referenceCashFlowMinor = account.referenceCashFlowMinor,
+                        includeInTotalBalance = account.includeInTotalBalance,
+                        includeInAnalytics = account.includeInAnalytics,
                     )
                 },
             )
@@ -2249,6 +2275,8 @@ class DataTransferRepositoryImpl @Inject constructor(
                             role = row.role?.name,
                             risk = row.risk?.name,
                             referenceCashFlowMinor = row.referenceCashFlowMinor,
+                            includeInTotalBalance = row.includeInTotalBalance,
+                            includeInAnalytics = row.includeInAnalytics,
                             createdAt = current?.createdAt ?: now,
                             updatedAt = now,
                         ),

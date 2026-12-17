@@ -184,6 +184,23 @@ object TalexMigrations {
         }
     }
 
+    /**
+     * v7 -> v8: accounts gain the Total balance and analytics inclusion flags
+     * (ADR-0060). Both default to included, so existing rows stay in every total.
+     */
+    val MIGRATION_7_8 = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE `accounts` ADD COLUMN `include_in_total_balance` " +
+                    "INTEGER NOT NULL DEFAULT 1",
+            )
+            db.execSQL(
+                "ALTER TABLE `accounts` ADD COLUMN `include_in_analytics` " +
+                    "INTEGER NOT NULL DEFAULT 1",
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
@@ -191,5 +208,6 @@ object TalexMigrations {
         MIGRATION_4_5,
         MIGRATION_5_6,
         MIGRATION_6_7,
+        MIGRATION_7_8,
     )
 }

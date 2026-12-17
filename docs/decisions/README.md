@@ -134,6 +134,7 @@ These are established by the project brief and are binding until superseded.
 | [ADR-0057](0057-layouts-hub-and-calculator-preferences.md) | Layouts hub and calculator preferences | Accepted |
 | [ADR-0058](0058-list-sorting-rules.md) | Shared list sorting rules | Accepted |
 | [ADR-0059](0059-overview-tile-system.md) | Overview tile system | Accepted; extends ADR-0043 with the tile system and the merged spending block |
+| [ADR-0060](0060-account-balance-flags.md) | Account inclusion flags for Total balance and analytics | Accepted |
 
 ## Open decisions
 

@@ -30,6 +30,19 @@
     <string name="accounts_title">Accounts</string>
     <string name="accounts_empty">No accounts yet</string>
     <string name="accounts_empty_hint">Add your first account to start tracking.</string>
+    <string name="accounts_total_balance">Total balance</string>
+    <string name="accounts_total_balance_choose">Choose</string>
+    <string name="accounts_total_balance_picker_title">Accounts in Total balance</string>
+    <string name="accounts_total_balance_picker_empty">No active accounts</string>
+    <plurals name="accounts_total_balance_included">
+        <item quantity="one">%1$d of %2$d account included</item>
+        <item quantity="other">%1$d of %2$d accounts included</item>
+    </plurals>
+    <string name="account_include_total_balance">Total balance</string>
+    <string name="account_include_total_balance_hint">Include this account in the Total balance on the Accounts screen.</string>
+    <string name="account_include_analytics">Analytics balance</string>
+    <string name="account_include_analytics_hint">Include this account in Analytics, reports, Insights and financial statistics.</string>
+    <string name="account_inclusion_archived_hint">Archived accounts are always excluded from Total balance and analytics.</string>
     <string name="add_account">Add account</string>
     <string name="account_name_label">Name</string>
     <string name="account_type_label">Type</string>

@@ -261,6 +261,24 @@ class ComputeCapitalTest {
         assertEquals(LocalDate.of(2026, 12, 1), state.goals.first { it.name == "Trip" }.targetDate)
     }
 
+    @Test
+    fun analyticsFlagFiltersFlowsButKeepsCapitalBalances() {
+        val accounts = listOf(
+            account("included", AccountType.CHECKING, eur, 10_000).copy(includeInTotalBalance = true),
+            account("excluded", AccountType.CHECKING, eur, 20_000).copy(includeInAnalytics = false),
+            account("archived", AccountType.CHECKING, eur, 30_000).copy(archived = true),
+        )
+        val entries = listOf(
+            entry("i1", "included", EntryType.INCOME, 5_000, LocalDate.of(2026, 3, 1)),
+            entry("i2", "excluded", EntryType.INCOME, 7_000, LocalDate.of(2026, 3, 2)),
+            entry("i3", "archived", EntryType.INCOME, 9_000, LocalDate.of(2026, 3, 3)),
+        )
+        val state = computeCapital(accounts, entries, emptyList(), emptyList(), eur, emptyMap(), today)
+        assertEquals(5_000L, state.monthIncome.amountMinor)
+        assertEquals(60_000L, state.netWorth.amountMinor)
+        assertEquals(60_000L, state.idle.amountMinor)
+    }
+
     private fun account(id: String, type: AccountType, currency: CurrencyCode, minor: Long) =
         Account(id, id, type, currency, archived = false, balance = Money(minor, currency))
 

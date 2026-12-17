@@ -45,10 +45,12 @@ import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.domain.ledger.refundFactor
 import io.github.flassuu.talex.domain.ledger.refundsByOriginal
 import io.github.flassuu.talex.domain.model.Category
+import io.github.flassuu.talex.domain.model.analyticsAccountIds
 import io.github.flassuu.talex.domain.model.CategoryKind
 import io.github.flassuu.talex.domain.model.Entry
 import io.github.flassuu.talex.domain.model.EntryType
 import io.github.flassuu.talex.domain.model.Rate
+import io.github.flassuu.talex.domain.repository.AccountRepository
 import io.github.flassuu.talex.domain.repository.CategoryRepository
 import io.github.flassuu.talex.domain.repository.EntryRepository
 import io.github.flassuu.talex.domain.repository.RateRepository
@@ -92,6 +94,7 @@ data class CategoryDetail(
 class CategoryReportsViewModel @Inject constructor(
     entryRepository: EntryRepository,
     categoryRepository: CategoryRepository,
+    accountRepository: AccountRepository,
     settingsRepository: SettingsRepository,
     rateRepository: RateRepository,
 ) : ViewModel() {
@@ -115,7 +118,11 @@ class CategoryReportsViewModel @Inject constructor(
     private val ledgerData = combine(
         entryRepository.observeAllWithLines(),
         categoryRepository.observeCategories(),
-    ) { entries, categories -> entries to categories }
+        accountRepository.observeAccounts(),
+    ) { entries, categories, accounts ->
+        val includedIds = accounts.analyticsAccountIds()
+        entries.filter { it.accountId in includedIds } to categories
+    }
 
     private val baseData = combine(
         settingsRepository.observeBaseCurrency(),
