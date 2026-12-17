@@ -32,6 +32,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,7 +70,8 @@ import io.github.flassuu.talex.feature.analytics.AnalyticsPeriod
 import io.github.flassuu.talex.feature.analytics.convertAtDate
 import io.github.flassuu.talex.ui.component.CategoryShareBar
 import io.github.flassuu.talex.ui.component.EmptyStateCard
-import io.github.flassuu.talex.ui.component.PeriodSelector
+import io.github.flassuu.talex.ui.component.TalexMonthPickerDialog
+import io.github.flassuu.talex.ui.component.TalexMonthStepper
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.TalexSegmentedPicker
 import io.github.flassuu.talex.ui.component.categoryDisplayName
@@ -280,16 +284,27 @@ private fun computeDetail(
 fun CategoryReportsScreen(viewModel: CategoryReportsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val detail = state.detail
+    val month = when (val period = state.period) {
+        is AnalyticsPeriod.Month -> period.yearMonth
+        else -> YearMonth.from(period.startDate)
+    }
+    var monthPickerOpen by remember { mutableStateOf(false) }
     BackHandler(enabled = detail != null) { viewModel.clearSelection() }
 
     TalexScreen(
         title = stringResource(R.string.reports_title),
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            PeriodSelector(
-                period = state.period,
-                onPeriodChange = viewModel::setPeriod,
-                modifier = Modifier.padding(horizontal = 8.dp),
+            TalexMonthStepper(
+                month = month,
+                canGoNext = month < YearMonth.now(),
+                onPrevious = {
+                    viewModel.setPeriod(AnalyticsPeriod.Month(month.minusMonths(1)))
+                },
+                onNext = {
+                    viewModel.setPeriod(AnalyticsPeriod.Month(month.plusMonths(1)))
+                },
+                onMonthClick = { monthPickerOpen = true },
             )
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
@@ -522,6 +537,14 @@ fun CategoryReportsScreen(viewModel: CategoryReportsViewModel = hiltViewModel())
                 }
             }
         }
+    }
+
+    if (monthPickerOpen) {
+        TalexMonthPickerDialog(
+            selected = month,
+            onSelect = { viewModel.setPeriod(AnalyticsPeriod.Month(it)) },
+            onDismiss = { monthPickerOpen = false },
+        )
     }
 }
 

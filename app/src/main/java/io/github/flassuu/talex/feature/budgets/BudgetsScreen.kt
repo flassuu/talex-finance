@@ -79,7 +79,8 @@ import io.github.flassuu.talex.domain.repository.RateRepository
 import io.github.flassuu.talex.domain.repository.SettingsRepository
 import io.github.flassuu.talex.feature.analytics.AnalyticsPeriod
 import io.github.flassuu.talex.ui.component.EmptyStateCard
-import io.github.flassuu.talex.ui.component.PeriodSelector
+import io.github.flassuu.talex.ui.component.TalexMonthPickerDialog
+import io.github.flassuu.talex.ui.component.TalexMonthStepper
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.TalexTopBarActionButton
 import io.github.flassuu.talex.ui.component.categoryDisplayName
@@ -277,6 +278,7 @@ fun BudgetsScreen(viewModel: BudgetsViewModel = hiltViewModel()) {
     }
     val form = state.form
     val editable = state.month == YearMonth.now()
+    var monthPickerOpen by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val removedMessage = stringResource(R.string.budget_removed)
     val undoLabel = stringResource(R.string.undo_action)
@@ -310,14 +312,12 @@ fun BudgetsScreen(viewModel: BudgetsViewModel = hiltViewModel()) {
         },
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            PeriodSelector(
-                period = AnalyticsPeriod.Month(state.month),
-                onPeriodChange = { period ->
-                    if (period is AnalyticsPeriod.Month) viewModel.setMonth(period.yearMonth)
-                },
-                allowYear = false,
-                allowRange = false,
-                modifier = Modifier.padding(horizontal = 8.dp),
+            TalexMonthStepper(
+                month = state.month,
+                canGoNext = state.month < YearMonth.now(),
+                onPrevious = { viewModel.setMonth(state.month.minusMonths(1)) },
+                onNext = { viewModel.setMonth(state.month.plusMonths(1)) },
+                onMonthClick = { monthPickerOpen = true },
             )
             if (state.statuses.isEmpty()) {
                 Box(
@@ -352,6 +352,14 @@ fun BudgetsScreen(viewModel: BudgetsViewModel = hiltViewModel()) {
                 }
             }
         }
+    }
+
+    if (monthPickerOpen) {
+        TalexMonthPickerDialog(
+            selected = state.month,
+            onSelect = viewModel::setMonth,
+            onDismiss = { monthPickerOpen = false },
+        )
     }
 
     if (form != null) {
