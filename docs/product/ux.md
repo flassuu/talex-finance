@@ -72,6 +72,10 @@ the user's theme before the database is unlocked ([ADR-0039](../decisions/0039-e
      `errorContainer`.
    - Never communicate state by color alone: every financial delta or alert pairs
      color with a sign (`+` / `−`), an icon, or a text label.
+5. **Window background:** `TalexTheme` mirrors the active
+   `colorScheme.background` into the Activity window behind the transparent
+   system bars, so recreating the Activity for a language change never leaves
+   gray strips at the top or bottom.
 
 ### 2.2 Frosted matte blur (`Haze`)
 
@@ -623,7 +627,12 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
      previous and next arrows in separate square shapes.
    - **Description** is multiline and sits above the account; **Payee**, the tag
      input and the split-line note use the same tonal input.
-   - **Tags** sit under the add-tag field, whose `+` is a square tonal button.
+   - **Labels** sit under the add-label field, whose `+` is a square tonal
+     button. While typing, existing labels appear in a floating autocomplete
+     overlay anchored to the field (above it while the keyboard is open, below
+     otherwise) without stealing focus or closing the keyboard; clicking a
+     suggestion adds it as a chip immediately. A missing label is created
+     immediately so it appears on Labels and in filters.
 4. **Spring-driven Calculator Sheet:**
    - The sheet opens by morphing out of the dock: the panel scales up from the
      dock height with its bottom edge anchored at the dock while the dock fades
@@ -674,6 +683,11 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
      a transfer destination), the dock's centre `+` morphs into a confirmation
      check with a scale-and-fade. Tapping it saves the form, so a transaction can
      be completed without reaching the top bar.
+   - Leaving a dirty form through the system back gesture or by switching to
+     another screen from the dock, FAB menu or fan shows an **Unsaved changes**
+     dialog with `Save`, `Discard` and `Cancel`: `Save` validates and saves then
+     exits on success, `Discard` exits without saving, and `Cancel` stays on the
+     form. A clean form exits without a prompt.
 
 ### 8.3 Unlock and Onboarding Wizard (Hero Moment #3)
 
@@ -691,13 +705,15 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
 
 - **Transactions (`EntriesScreen`):**
   - Expandable/frosted search and filter bar in the top app bar (search query +
-    time, type, category, account, label and order pills, with Order last).
+    time, type, account, category, label and order pills, with Order last).
     Active pills and the selected row in a filter sheet use a muted primary
     tint; inactive pills stay neutral.
   - The order pill reads `Order: newest`, `Order: high to low`,
     `Order: accounts`, `Order: categories`, `Order: labels` and similar, with
-    the second part in sentence case; the sort sheet capitalises that part
-    (`Order: Newest`, `Order: High to low`, `Order: Accounts`, …).
+    the second part in sentence case; the sort sheet drops the `Order:` prefix
+    and capitalises the option itself (`Newest`, `Oldest`, `High to low`,
+    `Low to high`, `Type`, `Accounts`, `Categories`, `Labels`, with Accounts
+    before Categories).
   - Category, account and label filters are multi-select sheets with a header
     action on the title row that reads `Select all` and flips to `Deselect all`
     when every visible item is selected; each row has a checkbox and stays open
@@ -721,11 +737,13 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
     right-aligned signed amount (`tnum`, emerald/primary for income, `onSurface`
     for expense, muted badge for transfer and refund).
   - The entry form label field autocompletes existing labels as you type
-    (prefix matches first) and adds a chosen suggestion as a chip. Adding a
-    label that does not exist yet creates it in the label store immediately, so
-    it appears on the Labels screen and in label filters without waiting for the
-    entry to be saved. The form preserves the observed label suggestions and
-    category colours while its initial data loads.
+    (prefix matches first) in a floating overlay anchored to the field, above
+    it while the keyboard is open and below otherwise, without stealing focus
+    or closing the keyboard; clicking a suggestion adds it as a chip
+    immediately. Adding a label that does not exist yet creates it in the label
+    store immediately, so it appears on the Labels screen and in label filters
+    without waiting for the entry to be saved. The form preserves the observed
+    label suggestions and category colours while its initial data loads.
 - **Accounts & Assets (`AccountsScreen`, `AssetsScreen`, `AccountDetailScreen`):**
   - Grouped by role/type into segmented stacks with group subtotals.
   - Each account row shows a type icon (checking, savings, cash, card, investment,
