@@ -1,6 +1,5 @@
 package io.github.flassuu.talex.ui.component
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
@@ -65,7 +64,6 @@ fun TalexMoreMenuButton(
             .size(40.dp)
             .offset(x = bleedRight)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
