@@ -33,8 +33,8 @@ surfaces are all presentation chrome and are easier to find in one place.
   header is 96 dp with 6 dp key-row gaps so both sizes clear the transaction
   card; the digit layout picker is a horizontal list of digit-only keypad
   schematic cards. The layout editors share one count badge component, with
-  limits shown as `count/limit` and a bounce/red-blink feedback when the user
-  tries to exceed one. The handle's release velocity chooses the snap point before drag position,
+  limits shown as `count/limit` and a one-shot red flash with a damped
+  horizontal shake when the user tries to exceed one. The handle's release velocity chooses the snap point before drag position,
   seeded into the spring, and catching the handle cancels the previous
   animation. Reduced motion keeps tracking but skips the fling and bounce; the
   caret blink runs in real time independent of the animation speed.

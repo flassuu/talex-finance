@@ -19,7 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material3.FilledTonalButton
@@ -41,7 +41,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -405,7 +404,16 @@ private fun FanSectorRow(
     val removeLabel = stringResource(R.string.settings_fan_remove)
     val moveUp = stringResource(R.string.settings_navigation_move_up)
     val moveDown = stringResource(R.string.settings_navigation_move_down)
+    val actions = buildList {
+        if (removeEnabled) {
+            add(CustomAccessibilityAction(removeLabel) { onRemove(); true })
+        }
+        add(CustomAccessibilityAction(moveUp) { onMoveUp(); true })
+        add(CustomAccessibilityAction(moveDown) { onMoveDown(); true })
+    }
     Surface(
+        onClick = onRemove,
+        enabled = removeEnabled,
         modifier = Modifier.fillMaxWidth().height(height),
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -415,13 +423,8 @@ private fun FanSectorRow(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .semantics {
-                    customActions = listOf(
-                        CustomAccessibilityAction(moveUp) { onMoveUp(); true },
-                        CustomAccessibilityAction(moveDown) { onMoveDown(); true },
-                    )
-                }
-                .padding(start = paddings.medium, end = paddings.tiny),
+                .semantics { customActions = actions }
+                .padding(start = paddings.medium, end = paddings.medium),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -436,13 +439,6 @@ private fun FanSectorRow(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = onRemove, enabled = removeEnabled) {
-                Icon(
-                    imageVector = Icons.Outlined.Close,
-                    contentDescription = removeLabel,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
             IconButton(onClick = {}, modifier = handleModifier) {
                 Icon(
                     imageVector = Icons.Outlined.DragHandle,
@@ -464,6 +460,7 @@ private fun AvailableTypeRow(
     onClick: () -> Unit,
 ) {
     val label = stringResource(type.labelRes)
+    val addLabel = stringResource(R.string.settings_fan_add)
     val content = if (enabled) {
         MaterialTheme.colorScheme.onSurface
     } else {
@@ -478,7 +475,7 @@ private fun AvailableTypeRow(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = paddings.medium, end = paddings.tiny),
+                .padding(start = paddings.medium, end = paddings.medium),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -494,6 +491,17 @@ private fun AvailableTypeRow(
                 color = content,
                 modifier = Modifier.weight(1f),
             )
+            Box(
+                modifier = Modifier.size(48.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Add,
+                    contentDescription = addLabel,
+                    tint = content,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }

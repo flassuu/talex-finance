@@ -447,7 +447,7 @@ private fun BlockRow(
                 .fillMaxWidth()
                 .height(height)
                 .semantics { customActions = actions }
-                .padding(start = paddings.medium, end = paddings.tiny),
+                .padding(start = paddings.medium, end = paddings.medium),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(

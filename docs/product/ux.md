@@ -469,9 +469,9 @@ type, so a refund, a transfer or a split is one release away instead of two taps
   ("Add: Expense", "Add: Transfer", and so on), so every type stays reachable
   with TalkBack without the gesture.
 - **Configuration.** **Settings ▸ Layouts ▸ Quick-add fan** lists two to five
-  active sectors with drag handles and add/remove actions from the five types;
-  the default is Transfer, Expense, Income, Refund. The order and the set live in
-  plaintext preferences (the ADR-0034 pattern).
+  active sectors with drag handles; tapping a sector removes it, and available
+  types show an add icon. The default is Transfer, Expense, Income, Refund. The
+  order and the set live in plaintext preferences (the ADR-0034 pattern).
 - **Accessibility.** The button exposes `onClick` and `onLongClick` actions, so a
   screen-reader user can reach the same destinations without the drag; the fan
   never becomes the only path to a type.
@@ -733,13 +733,17 @@ view:
 
 - **Layout editor counters and rows:** the Overview layout, Navigation and
   Quick-add fan editors share one row geometry, rounded group shapes and drag
-  handle; Fan rows carry no plus icon, and an empty available list shows a
-  placeholder. Every zone header shows a `LayoutCountBadge`: Dock shows
-  `count/3`, FAB and Hidden show plain counts; Fan Sectors shows `count/5` and
-  Add a type shows the remaining count; Overview Active and Inactive show plain
-  counts. Trying to push past a limit returns the extra item to another zone,
-  plays `Feel.Reject`, and bounces the counter while it blinks red. Navigation
-  opens directly on the persisted order instead of flashing the default order.
+  handle; the 48 dp count pill fixes the trailing axis so row handles and the
+  Fan's add icons center under it, including two-digit and `count/limit` pills.
+  Fan active rows keep only the drag handle (tap removes) and available rows
+  show the add icon; an empty available list shows a placeholder. Every zone
+  header shows a `LayoutCountBadge`: Dock shows `count/3`, FAB and Hidden show
+  plain counts; Fan Sectors shows `count/5` and Add a type shows the remaining
+  count; Overview Active and Inactive show plain counts. Trying to push past a
+  limit returns the extra item to another zone, plays `Feel.Reject`, and lights
+  the counter red once before fading out while shaking it horizontally with a
+  damped decay. Navigation opens directly on the persisted order instead of
+  flashing the default order.
 - **Settings sub-screens** follow the same pattern: the shared `SettingsSection`
   heading groups each screen into labelled sections (Layouts: Overview,
   Navigation, Quick-add fan, Calculator; Calculator: Keypad, Behaviour;

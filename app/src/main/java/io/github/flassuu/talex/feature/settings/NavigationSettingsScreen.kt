@@ -572,7 +572,7 @@ private fun DestinationRow(
             modifier = Modifier
                 .fillMaxSize()
                 .semantics { customActions = actions }
-                .padding(start = paddings.medium, end = paddings.tiny),
+                .padding(start = paddings.medium, end = paddings.medium),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
