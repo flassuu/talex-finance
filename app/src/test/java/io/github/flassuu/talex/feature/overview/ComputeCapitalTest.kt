@@ -291,6 +291,33 @@ class ComputeCapitalTest {
         assertEquals(60_000L, state.idle.amountMinor)
     }
 
+    @Test
+    fun spendingUsesExpenseMagnitudeAndIncomeCategoriesRollUp() {
+        val food = Category("food", CategoryKind.EXPENSE, "Food", null, archived = false)
+        val housing = Category("housing", CategoryKind.EXPENSE, "Housing", null, archived = false)
+        val salary = Category("salary", CategoryKind.INCOME, "Salary", null, archived = false)
+        val accounts = listOf(account("chk", AccountType.CHECKING, eur, 0))
+        val entries = listOf(
+            entry("e1", "chk", EntryType.EXPENSE, -1_000, LocalDate.of(2026, 3, 2), categoryId = "food"),
+            entry("e2", "chk", EntryType.EXPENSE, 2_000, LocalDate.of(2026, 3, 3), categoryId = "housing"),
+            entry("i1", "chk", EntryType.INCOME, 5_000, LocalDate.of(2026, 3, 1), categoryId = "salary"),
+        )
+        val state = computeCapital(
+            accounts = accounts,
+            entries = entries,
+            categories = listOf(food, housing, salary),
+            valuations = emptyList(),
+            base = eur,
+            rates = emptyMap(),
+            today = today,
+        )
+        assertEquals(3_000L, state.monthExpenses.amountMinor)
+        assertEquals(3_000L, state.topCategories.sumOf { it.amount.amountMinor })
+        assertEquals(5_000L, state.monthIncome.amountMinor)
+        assertEquals("salary", state.incomeCategories.single().category.id)
+        assertEquals(5_000L, state.incomeCategories.single().amount.amountMinor)
+    }
+
     private fun account(id: String, type: AccountType, currency: CurrencyCode, minor: Long) =
         Account(id, id, type, currency, archived = false, balance = Money(minor, currency))
 

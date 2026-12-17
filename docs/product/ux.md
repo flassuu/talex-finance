@@ -575,9 +575,15 @@ visual hierarchy (D-043):
      opens Transactions.
    - **Spending:** the ranked categories and the donut share one tile with an
      in-card `List / Donut` segmented toggle. The list shows the top five expense
-     categories in a segmented stack, each with its category colour on the share
-     bar and the share percentage; the donut shows the same split with a legend.
-     The header shows the selected month and opens Category Reports.
+     categories in a segmented stack: each row has a 36 dp category-tint tile with
+     the category icon (or a colour dot), the name and amount, a slim category
+     colour share bar and the share percentage; percentages always appear for the
+     selected month, even while it is still running. The donut fills about half
+     the card width (`weight 1.15`) with a narrower legend (`weight 0.85`) showing
+     the colour dot, name and percentage; inside the donut mode a second
+     `Expenses / Income` toggle switches the ring and legend between the month's
+     expense and income category splits. The header shows the selected month and
+     opens Category Reports.
    - **Investments:** total plus up to three investment accounts with balances;
      the header shows the account count and opens Accounts.
    - **Budgets:** when there is more than one budget, a combined total row,

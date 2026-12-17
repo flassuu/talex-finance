@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -124,6 +125,7 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import io.github.flassuu.talex.ui.component.capitalRoleLabel
 import io.github.flassuu.talex.ui.component.categoryDisplayName
+import io.github.flassuu.talex.ui.component.talexIconVector
 import io.github.flassuu.talex.ui.component.dockContentPadding
 import io.github.flassuu.talex.ui.component.formatMoney
 import io.github.flassuu.talex.ui.component.riskTierLabel
@@ -265,6 +267,7 @@ class OverviewViewModel @Inject constructor(
         val savingsRate: Double? = null,
         val netWorthTrends: Map<NetWorthRange, List<NetWorthPoint>> = emptyMap(),
         val topCategories: List<CategoryTotal> = emptyList(),
+        val incomeCategories: List<CategoryTotal> = emptyList(),
         val roleTotals: List<Pair<CapitalRole, Money>> = emptyList(),
         val riskTotals: List<Pair<RiskTier, Money>> = emptyList(),
         /** Share of medium and high risk in capital; drives the 80/20 alert (ADR-0035). */
@@ -365,6 +368,9 @@ class OverviewViewModel @Inject constructor(
                 topCategories = result.topCategories.map {
                     it.copy(color = resolved[it.category.id] ?: 0L)
                 },
+                incomeCategories = result.incomeCategories.map {
+                    it.copy(color = resolved[it.category.id] ?: 0L)
+                },
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
@@ -442,7 +448,7 @@ class OverviewViewModel @Inject constructor(
             if (factor <= 0.0) {
                 0L
             } else if (entry.sourceRuleId != null) {
-                (-convert(entry.amount) * factor).roundToLong()
+                (abs(convert(entry.amount)) * factor).roundToLong()
             } else {
                 val shares = if (entry.lines.isNotEmpty()) {
                     entry.lines.map { it.categoryId to it.amount }
@@ -450,12 +456,12 @@ class OverviewViewModel @Inject constructor(
                     listOfNotNull(entry.categoryId?.let { it to entry.amount })
                 }
                 (shares.filter { (categoryId, _) -> isUnnecessary(categoryId) }
-                    .sumOf { (_, amount) -> -convert(amount) } * factor).roundToLong()
+                    .sumOf { (_, amount) -> abs(convert(amount)) } * factor).roundToLong()
             }
         }
     val income = monthEntries.filter { it.type == EntryType.INCOME }.sumOf { convert(it.amount) }
     val expenses = monthEntries.filter { it.type == EntryType.EXPENSE }
-        .sumOf { entry -> (-convert(entry.amount) * refundFactor(entry, refunds)).roundToLong() }
+        .sumOf { entry -> (abs(convert(entry.amount)) * refundFactor(entry, refunds)).roundToLong() }
     val savingsRate = if (income > 0) (income - expenses).toDouble() / income else null
 
     // The net-worth trend: entry-based balances plus the latest valuation of each
@@ -509,11 +515,31 @@ class OverviewViewModel @Inject constructor(
         shares.forEach { (categoryId, amount) ->
             val category = categoryById[categoryId] ?: return@forEach
             val topId = category.parentId ?: category.id
-            val share = (-convert(amount) * factor).roundToLong()
+            val share = (abs(convert(amount)) * factor).roundToLong()
             categoryTotals[topId] = (categoryTotals[topId] ?: 0L) + share
         }
     }
     val topCategories = categoryTotals
+        .mapNotNull { (id, total) ->
+            categoryById[id]?.let { OverviewViewModel.CategoryTotal(it, Money(total, base)) }
+        }
+        .sortedByDescending { it.amount.amountMinor }
+        .take(5)
+
+    val incomeTotals = mutableMapOf<String, Long>()
+    monthEntries.filter { it.type == EntryType.INCOME }.forEach { entry ->
+        val shares = if (entry.lines.isNotEmpty()) {
+            entry.lines.map { it.categoryId to it.amount }
+        } else {
+            listOfNotNull(entry.categoryId?.let { it to entry.amount })
+        }
+        shares.forEach { (categoryId, amount) ->
+            val category = categoryById[categoryId] ?: return@forEach
+            val topId = category.parentId ?: category.id
+            incomeTotals[topId] = (incomeTotals[topId] ?: 0L) + abs(convert(amount))
+        }
+    }
+    val incomeCategories = incomeTotals
         .mapNotNull { (id, total) ->
             categoryById[id]?.let { OverviewViewModel.CategoryTotal(it, Money(total, base)) }
         }
@@ -651,7 +677,7 @@ class OverviewViewModel @Inject constructor(
             when (entry.type) {
                 EntryType.INCOME -> inc += convert(entry.amount)
                 EntryType.EXPENSE -> exp +=
-                    (convert(entry.amount) * -refundFactor(entry, refunds)).roundToLong()
+                    (abs(convert(entry.amount)) * refundFactor(entry, refunds)).roundToLong()
                 else -> Unit
             }
         }
@@ -668,6 +694,7 @@ class OverviewViewModel @Inject constructor(
         savingsRate = savingsRate,
         netWorthTrends = netWorthTrends,
         topCategories = topCategories,
+        incomeCategories = incomeCategories,
         roleTotals = roleTotals,
         riskTotals = riskTotals,
         riskyShare = riskyShare,
@@ -1023,7 +1050,9 @@ private fun OverviewBlockContent(
 
         OverviewBlock.CATEGORIES -> SpendingTile(
             categories = state.topCategories,
+            incomeCategories = state.incomeCategories,
             monthExpenses = state.monthExpenses,
+            monthIncome = state.monthIncome,
             monthShort = monthShort,
             showDonut = spendingAsDonut,
             onModeChange = { donut ->
@@ -2391,13 +2420,17 @@ private fun CashFlowBars(months: List<Pair<Long, Long>>, month: YearMonth) {
 @Composable
 private fun SpendingTile(
     categories: List<OverviewViewModel.CategoryTotal>,
+    incomeCategories: List<OverviewViewModel.CategoryTotal>,
     monthExpenses: Money,
+    monthIncome: Money,
     monthShort: String,
     showDonut: Boolean,
     onModeChange: (Boolean) -> Unit,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var donutIncome by rememberSaveable { mutableStateOf(false) }
+    val haptics = LocalTalexHaptics.current
     OverviewTile(
         title = stringResource(R.string.overview_block_categories),
         icon = overviewBlockIcon(OverviewBlock.CATEGORIES),
@@ -2416,10 +2449,26 @@ private fun SpendingTile(
             onSelect = onModeChange,
         )
         if (showDonut) {
+            TalexSegmentedPicker(
+                options = listOf(false, true),
+                selected = donutIncome,
+                label = { income ->
+                    stringResource(
+                        if (income) R.string.reports_income else R.string.reports_expenses,
+                    )
+                },
+                onSelect = { income ->
+                    haptics?.perform(Feel.ToggleOn)
+                    donutIncome = income
+                },
+            )
             SpendingDonutContent(
-                categories = categories,
-                monthExpenses = monthExpenses,
+                categories = if (donutIncome) incomeCategories else categories,
+                total = if (donutIncome) monthIncome else monthExpenses,
                 monthShort = monthShort,
+                emptyText = stringResource(
+                    if (donutIncome) R.string.overview_income_empty else R.string.top_categories_empty,
+                ),
             )
         } else {
             SpendingList(
@@ -2438,13 +2487,11 @@ private fun SpendingList(
     if (categories.isEmpty()) {
         OverviewEmptyText(stringResource(R.string.top_categories_empty))
     } else {
+        val totalMinor = monthExpenses.amountMinor.takeIf { it > 0L }
+            ?: categories.sumOf { it.amount.amountMinor.coerceAtLeast(0L) }.coerceAtLeast(1L)
         TalexSegmentedGroup {
             categories.forEachIndexed { index, total ->
-                val share = if (monthExpenses.amountMinor > 0) {
-                    total.amount.amountMinor.toFloat() / monthExpenses.amountMinor.toFloat()
-                } else {
-                    null
-                }
+                val share = total.amount.amountMinor.coerceAtLeast(0L).toFloat() / totalMinor.toFloat()
                 CategoryRow(
                     total = total,
                     share = share,
@@ -2459,7 +2506,7 @@ private fun SpendingList(
 @Composable
 private fun CategoryRow(
     total: OverviewViewModel.CategoryTotal,
-    share: Float?,
+    share: Float,
     index: Int,
     count: Int,
 ) {
@@ -2468,43 +2515,72 @@ private fun CategoryRow(
     } else {
         MaterialTheme.colorScheme.primary
     }
-    Column(
+    val icon = talexIconVector(total.category.icon)
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(segmentShape(index, count))
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = categoryDisplayName(total.category),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = formatMoney(total.amount),
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.amountSemantics(),
-            )
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(barColor.copy(alpha = 0.20f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = barColor,
+                    modifier = Modifier.size(18.dp),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(12.dp)
+                        .clip(CircleShape)
+                        .background(barColor),
+                )
+            }
         }
-        if (share != null) {
+        Spacer(Modifier.width(10.dp))
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = categoryDisplayName(total.category),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = formatMoney(total.amount),
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    modifier = Modifier.padding(start = 8.dp).amountSemantics(),
+                )
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LinearProgressIndicator(
                     progress = { share.coerceIn(0f, 1f) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(8.dp)
-                        .clip(CircleShape),
+                    modifier = Modifier.weight(1f).height(6.dp).clip(CircleShape),
                     color = barColor,
                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    drawStopIndicator = {},
+                    gapSize = 0.dp,
                 )
                 Text(
-                    text = formatPercent(share.toDouble()),
+                    text = formatSharePercent(share.toDouble()),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
                     modifier = Modifier.padding(start = 8.dp),
                 )
             }
@@ -2512,47 +2588,57 @@ private fun CategoryRow(
     }
 }
 
-/** A donut of the selected month's spending with a compact legend. */
+private data class DonutSlice(
+    val name: String,
+    val amountMinor: Long,
+    val color: Color,
+)
+
+/** A donut of the selected month's expenses or income with a compact legend. */
 @Composable
 private fun SpendingDonutContent(
     categories: List<OverviewViewModel.CategoryTotal>,
-    monthExpenses: Money,
+    total: Money,
     monthShort: String,
+    emptyText: String,
 ) {
     val fallback = remember { SeedColor.entries.map { Color(it.argb) } }
-    val total = monthExpenses.amountMinor.coerceAtLeast(0L)
+    val totalMinor = total.amountMinor.coerceAtLeast(0L)
     val other = stringResource(R.string.overview_donut_other)
     // The category's own colour, the same one the list and analytics use.
     val slices = categories.mapIndexed { index, item ->
-        Triple(
-            item.category.name,
-            item.amount.amountMinor,
-            if (item.color != 0L) Color(item.color) else fallback[index % fallback.size],
+        DonutSlice(
+            name = item.category.name,
+            amountMinor = item.amount.amountMinor.coerceAtLeast(0L),
+            color = if (item.color != 0L) Color(item.color) else fallback[index % fallback.size],
         )
-    }.toMutableList()
-    val shown = slices.sumOf { it.second }
-    val rest = total - shown
-    if (rest > 0L) slices += Triple(other, rest, MaterialTheme.colorScheme.outline)
-    if (total <= 0L || slices.isEmpty()) {
-        OverviewEmptyText(stringResource(R.string.top_categories_empty))
+    }.filter { it.amountMinor > 0L }.toMutableList()
+    val shown = slices.sumOf { it.amountMinor }
+    val rest = totalMinor - shown
+    if (rest > 0L) slices += DonutSlice(other, rest, MaterialTheme.colorScheme.outline)
+    if (totalMinor <= 0L || slices.isEmpty()) {
+        OverviewEmptyText(emptyText)
     } else {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(modifier = Modifier.size(132.dp), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier.weight(1.15f).aspectRatio(1f),
+                contentAlignment = Alignment.Center,
+            ) {
                 Canvas(Modifier.matchParentSize()) {
-                    val stroke = 18.dp.toPx()
+                    val stroke = 20.dp.toPx()
                     val inset = stroke / 2 + 2.dp.toPx()
                     val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
                     var start = -90f
                     val gap = if (slices.size > 1) 1.5f else 0f
-                    slices.forEachIndexed { index, (_, amount, color) ->
-                        val share = amount.toFloat() / total.toFloat()
+                    slices.forEach { slice ->
+                        val share = slice.amountMinor.toFloat() / totalMinor.toFloat()
                         val sweep = (share * 360f - gap).coerceAtLeast(0.5f)
                         drawArc(
-                            color = color,
+                            color = slice.color,
                             startAngle = start + gap / 2f,
                             sweepAngle = sweep,
                             useCenter = false,
@@ -2563,43 +2649,54 @@ private fun SpendingDonutContent(
                         start += share * 360f
                     }
                 }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     Text(
                         text = monthShort,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
                     )
                     Text(
-                        text = formatMoney(monthExpenses),
+                        text = formatMoney(total),
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.amountSemantics(),
+                        autoSize = TextAutoSize.StepBased(
+                            minFontSize = 10.sp,
+                            maxFontSize = 20.sp,
+                            stepSize = 1.sp,
+                        ),
                     )
                 }
             }
             Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.weight(0.85f),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                slices.take(5).forEach { (name, amount, color) ->
+                slices.take(5).forEach { slice ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
-                                .size(10.dp)
+                                .size(8.dp)
                                 .clip(CircleShape)
-                                .background(color),
+                                .background(slice.color),
                         )
                         Text(
-                            text = name,
+                            text = slice.name,
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f).padding(start = 6.dp),
                         )
                         Text(
-                            text = formatPercent(amount.toDouble() / total),
+                            text = formatSharePercent(slice.amountMinor.toDouble() / totalMinor),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
                         )
                     }
                 }
@@ -2607,6 +2704,13 @@ private fun SpendingDonutContent(
         }
     }
 }
+
+private fun formatSharePercent(share: Double): String =
+    if (share > 0.0 && share < 0.1) {
+        String.format(Locale.getDefault(), "%.1f%%", share * 100)
+    } else {
+        formatPercent(share)
+    }
 
 private fun formatPercent(value: Double): String =
     String.format(Locale.getDefault(), "%.0f%%", value * 100)

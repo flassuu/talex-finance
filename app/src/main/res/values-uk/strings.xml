@@ -282,6 +282,7 @@
     <string name="month_income">Доходи цього місяця</string>
     <string name="month_expenses">Витрати цього місяця</string>
     <string name="top_categories_empty">Цього місяця немає витрат</string>
+    <string name="overview_income_empty">Цього місяця немає доходів</string>
     <string name="net_worth">Чистий капітал</string>
     <string name="net_worth_hint">Готівка, активи та борги</string>
     <string name="capital_by_role">Капітал за роллю</string>

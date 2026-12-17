@@ -285,6 +285,7 @@
     <string name="month_income">Income this month</string>
     <string name="month_expenses">Expenses this month</string>
     <string name="top_categories_empty">No expenses this month</string>
+    <string name="overview_income_empty">No income this month</string>
     <string name="net_worth">Net worth</string>
     <string name="net_worth_hint">Cash, assets and debts</string>
     <string name="capital_by_role">Capital by role</string>

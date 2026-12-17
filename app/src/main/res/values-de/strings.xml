@@ -285,6 +285,7 @@
     <string name="month_income">Einnahmen in diesem Monat</string>
     <string name="month_expenses">Ausgaben in diesem Monat</string>
     <string name="top_categories_empty">Keine Ausgaben in diesem Monat</string>
+    <string name="overview_income_empty">Keine Einnahmen in diesem Monat</string>
     <string name="net_worth">Nettovermögen</string>
     <string name="net_worth_hint">Bargeld, Vermögenswerte und Schulden</string>
     <string name="capital_by_role">Kapital nach Rolle</string>

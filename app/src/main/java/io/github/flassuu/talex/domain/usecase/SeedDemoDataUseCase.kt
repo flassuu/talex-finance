@@ -144,7 +144,7 @@ class SeedDemoDataUseCase @Inject constructor(
                 RecurringInput(
                     accountId = checking.id,
                     type = EntryType.EXPENSE,
-                    amount = Money(amount, currency),
+                    amount = Money(-amount, currency),
                     description = title,
                     categoryId = byKey[key]?.id,
                     frequency = Frequency.MONTHLY,
