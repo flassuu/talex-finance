@@ -14,6 +14,7 @@ import io.github.flassuu.talex.domain.model.Goal
 import io.github.flassuu.talex.domain.model.RecurringRule
 import io.github.flassuu.talex.domain.model.Valuation
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
@@ -123,8 +124,18 @@ class ComputeCapitalTest {
             entry("e2", "chk", EntryType.EXPENSE, -2_000, LocalDate.of(2026, 3, 10)),
         )
         val state = computeCapital(accounts, entries, emptyList(), emptyList(), eur, emptyMap(), today)
-        assertEquals(3_000L, state.trend.last())
-        assertEquals(5_000L, state.trend[state.trend.size - 15])
+        val days = state.netWorthTrends.getValue(NetWorthRange.DAYS)
+        assertEquals(15, days.size)
+        assertEquals(LocalDate.of(2026, 3, 1), days.first().date)
+        assertEquals(5_000L, days.first().amountMinor)
+        assertEquals(3_000L, days.last().amountMinor)
+        val weeks = state.netWorthTrends.getValue(NetWorthRange.WEEKS)
+        assertTrue(weeks.size >= 26)
+        assertEquals(3_000L, weeks.last().amountMinor)
+        val months = state.netWorthTrends.getValue(NetWorthRange.MONTHS)
+        assertEquals(3, months.size)
+        assertTrue(months.last().amountMinor <= 3_000L)
+        assertEquals(3_000L, months.last().amountMinor)
     }
 
     @Test
@@ -135,8 +146,9 @@ class ComputeCapitalTest {
             Valuation("v2", "home", Money(200_000, eur), LocalDate.of(2026, 3, 10)),
         )
         val state = computeCapital(accounts, emptyList(), emptyList(), valuations, eur, emptyMap(), today)
-        assertEquals(200_000L, state.trend.last())
-        assertEquals(100_000L, state.trend[state.trend.size - 10])
+        val days = state.netWorthTrends.getValue(NetWorthRange.DAYS)
+        assertEquals(200_000L, days.last().amountMinor)
+        assertEquals(100_000L, days.first { it.date == LocalDate.of(2026, 3, 1) }.amountMinor)
     }
 
     @Test

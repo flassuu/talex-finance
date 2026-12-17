@@ -135,6 +135,7 @@ These are established by the project brief and are binding until superseded.
 | [ADR-0058](0058-list-sorting-rules.md) | Shared list sorting rules | Accepted |
 | [ADR-0059](0059-overview-tile-system.md) | Overview tile system | Accepted; extends ADR-0043 with the tile system and the merged spending block |
 | [ADR-0060](0060-account-balance-flags.md) | Account inclusion flags for Total balance and analytics | Accepted |
+| [ADR-0061](0061-overview-net-worth-scopes.md) | Net worth chart scopes and shared block icons | Accepted; extends ADR-0059 with the hero scopes and the block icon mapping |
 
 ## Open decisions
 

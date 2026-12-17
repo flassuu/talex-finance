@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -191,6 +192,16 @@ import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material3.DropdownMenuItem
+import io.github.flassuu.talex.ui.component.TalexMenu
+import io.github.flassuu.talex.ui.component.HIDDEN_AMOUNT
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import java.math.BigDecimal
+import java.math.RoundingMode
 import io.github.flassuu.talex.ui.haptics.Feel
 import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
 import io.github.flassuu.talex.ui.haptics.TalexHaptics
@@ -252,7 +263,7 @@ class OverviewViewModel @Inject constructor(
         val monthIncome: Money = Money.zero(CurrencyCode.EUR),
         val monthExpenses: Money = Money.zero(CurrencyCode.EUR),
         val savingsRate: Double? = null,
-        val trend: List<Long> = emptyList(),
+        val netWorthTrends: Map<NetWorthRange, List<NetWorthPoint>> = emptyMap(),
         val topCategories: List<CategoryTotal> = emptyList(),
         val roleTotals: List<Pair<CapitalRole, Money>> = emptyList(),
         val riskTotals: List<Pair<RiskTier, Money>> = emptyList(),
@@ -377,9 +388,6 @@ class OverviewViewModel @Inject constructor(
         selectedMonth.value = value
     }
 
-    companion object {
-        const val TREND_DAYS = 30
-    }
 }internal fun computeCapital(
     accounts: List<Account>,
     entries: List<Entry>,
@@ -450,26 +458,44 @@ class OverviewViewModel @Inject constructor(
         .sumOf { entry -> (-convert(entry.amount) * refundFactor(entry, refunds)).roundToLong() }
     val savingsRate = if (income > 0) (income - expenses).toDouble() / income else null
 
-    // The trend is net worth: entry-based balances plus the latest valuation of
-    // each asset on or before each day. Grouping first keeps it linear per day.
+    // The net-worth trend: entry-based balances plus the latest valuation of each
+    // asset on or before each day. The hero chart offers three scopes.
     val entriesByAccount = entries.groupBy { it.accountId }
     val valuationsByAccount = valuations.groupBy { it.accountId }
-    val trend = (0 until OverviewViewModel.TREND_DAYS).map { offset ->
-        val day = today.minusDays((OverviewViewModel.TREND_DAYS - 1 - offset).toLong())
-        accounts.sumOf { account ->
-            if (account.type.isValuationBased) {
-                valuationsByAccount[account.id].orEmpty()
-                    .filter { !it.date.isAfter(day) }
-                    .maxByOrNull { it.date }
-                    ?.let { convert(it.amount) }
-                    ?: 0L
-            } else {
-                entriesByAccount[account.id].orEmpty()
-                    .filter { !it.date.isAfter(day) }
-                    .sumOf { convert(it.amount) }
-            }
+    fun netWorthOn(day: LocalDate): Long = accounts.sumOf { account ->
+        if (account.type.isValuationBased) {
+            valuationsByAccount[account.id].orEmpty()
+                .filter { !it.date.isAfter(day) }
+                .maxByOrNull { it.date }
+                ?.let { convert(it.amount) }
+                ?: 0L
+        } else {
+            entriesByAccount[account.id].orEmpty()
+                .filter { it.deletedAt == null && !it.date.isAfter(day) }
+                .sumOf { convert(it.amount) }
         }
     }
+    val dayStart = today.withDayOfMonth(1)
+    val dayPoints = generateSequence(dayStart) { it.plusDays(1) }
+        .takeWhile { !it.isAfter(today) }
+        .map { NetWorthPoint(it, netWorthOn(it)) }
+        .toList()
+    val sixMonthsAgo = today.minusMonths(6)
+    val weekDates = generateSequence(today) { it.minusWeeks(1) }
+        .takeWhile { !it.isBefore(sixMonthsAgo) }
+        .toList()
+        .reversed()
+    val weekPoints = weekDates.map { NetWorthPoint(it, netWorthOn(it)) }
+    val monthPoints = (1..today.monthValue).map { monthNumber ->
+        val month = YearMonth.of(today.year, monthNumber)
+        val pointDate = minOf(month.atEndOfMonth(), today)
+        NetWorthPoint(pointDate, netWorthOn(pointDate))
+    }
+    val netWorthTrends = mapOf(
+        NetWorthRange.DAYS to dayPoints,
+        NetWorthRange.WEEKS to weekPoints,
+        NetWorthRange.MONTHS to monthPoints,
+    )
 
     val categoryTotals = mutableMapOf<String, Long>()
     monthEntries.filter { it.type == EntryType.EXPENSE }.forEach { entry ->
@@ -640,7 +666,7 @@ class OverviewViewModel @Inject constructor(
         monthIncome = Money(income, base),
         monthExpenses = Money(expenses, base),
         savingsRate = savingsRate,
-        trend = trend,
+        netWorthTrends = netWorthTrends,
         topCategories = topCategories,
         roleTotals = roleTotals,
         riskTotals = riskTotals,
@@ -965,8 +991,7 @@ private fun OverviewBlockContent(
     when (block) {
         OverviewBlock.NET_WORTH -> NetWorthHero(
             netWorth = state.netWorth,
-            trend = state.trend,
-            savingsRate = state.savingsRate,
+            trends = state.netWorthTrends,
             haptics = haptics,
             onClick = { onOpenRoute(Routes.ACCOUNTS) },
             modifier = modifier,
@@ -1227,7 +1252,7 @@ private fun InvestmentsTile(
 ) {
     OverviewTile(
         title = stringResource(R.string.overview_block_investments),
-        icon = Icons.Outlined.TrendingUp,
+        icon = overviewBlockIcon(OverviewBlock.INVESTMENTS),
         trailing = if (state.investmentCount > 0) {
             pluralStringResource(
                 R.plurals.overview_investment_accounts,
@@ -1268,7 +1293,7 @@ private fun BudgetsTile(
 ) {
     OverviewTile(
         title = stringResource(R.string.overview_block_budgets),
-        icon = Icons.Outlined.ReceiptLong,
+        icon = overviewBlockIcon(OverviewBlock.BUDGETS),
         trailing = monthShort,
         onClick = onOpen,
         modifier = modifier,
@@ -1310,7 +1335,7 @@ private fun GoalsTile(
 ) {
     OverviewTile(
         title = stringResource(R.string.overview_block_goals),
-        icon = Icons.Outlined.Savings,
+        icon = overviewBlockIcon(OverviewBlock.GOALS),
         onClick = onOpen,
         modifier = modifier,
     ) {
@@ -1353,7 +1378,7 @@ private fun AssetsTile(
 ) {
     OverviewTile(
         title = stringResource(R.string.overview_block_assets),
-        icon = Icons.Outlined.AccountBalance,
+        icon = overviewBlockIcon(OverviewBlock.ASSETS),
         onClick = onOpen,
         modifier = modifier,
     ) {
@@ -1414,7 +1439,7 @@ private fun SubscriptionsTile(
 ) {
     OverviewTile(
         title = stringResource(R.string.overview_block_subscriptions),
-        icon = Icons.Outlined.Repeat,
+        icon = overviewBlockIcon(OverviewBlock.SUBSCRIPTIONS),
         trailing = if (state.subscriptionCount > 0) {
             pluralStringResource(
                 R.plurals.overview_subscription_count,
@@ -1465,7 +1490,7 @@ private fun InsightsTile(
 
     OverviewTile(
         title = stringResource(R.string.overview_block_insights),
-        icon = Icons.Outlined.Lightbulb,
+        icon = overviewBlockIcon(OverviewBlock.INSIGHTS),
         onClick = onOpen,
         modifier = modifier,
     ) {
@@ -1594,31 +1619,52 @@ private fun InsightCount(label: String, count: Int, modifier: Modifier = Modifie
 @Composable
 private fun NetWorthHero(
     netWorth: Money,
-    trend: List<Long>,
-    savingsRate: Double?,
+    trends: Map<NetWorthRange, List<NetWorthPoint>>,
     haptics: TalexHaptics?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val today = remember { LocalDate.now() }
-    var selected by remember(trend) { mutableStateOf<Int?>(null) }
-    val delta = if (trend.size > 1) trend.last() - trend.first() else 0L
-    val deltaPercent = if (trend.size > 1 && trend.first() != 0L) {
-        delta.toDouble() / trend.first()
+    val fallbackToday = remember { LocalDate.now() }
+    var range by rememberSaveable { mutableStateOf(NetWorthRange.DAYS) }
+    var rangeMenuOpen by remember { mutableStateOf(false) }
+    val points = trends[range].orEmpty()
+    var selected by remember(points) { mutableStateOf<Int?>(null) }
+    val shownIndex = (selected ?: points.lastIndex).coerceIn(0, points.lastIndex.coerceAtLeast(0))
+    val shownPoint = points.getOrNull(shownIndex)
+    val shownValue = shownPoint?.amountMinor ?: netWorth.amountMinor
+    val shownDate = shownPoint?.date ?: fallbackToday
+    val previousValue = if (shownIndex > 0) points.getOrNull(shownIndex - 1)?.amountMinor else null
+    val delta = previousValue?.let { shownValue - it }
+    val deltaPercent = if (previousValue != null && previousValue != 0L && delta != null) {
+        delta.toDouble() / abs(previousValue)
     } else {
         null
     }
-    val deltaColor = when {
-        delta > 0 -> MaterialTheme.colorScheme.primary
-        delta < 0 -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    val changeText = when {
+        deltaPercent != null -> String.format(Locale.getDefault(), "%+.1f%%", deltaPercent * 100)
+        delta != null && previousValue != 0L -> {
+            val signed = if (delta >= 0) "+" else ""
+            signed + formatMoney(Money(delta, netWorth.currency))
+        }
+        delta == null -> "–"
+        else -> "0.0%"
     }
-    // A percenlabele off a near-zero base is noise; show the amount change instead.
-    val shownPercent = deltaPercent?.takeIf { abs(it) <= 1.0 }
-    val shownValue = selected?.let { trend.getOrNull(it) } ?: netWorth.amountMinor
-    val shownDate = selected?.let { today.minusDays((trend.size - 1 - it).toLong()) }
+    val deltaColor = when {
+        deltaPercent == null && (delta == null || delta == 0L) -> {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        }
+        (deltaPercent ?: delta?.toDouble()?.div(1.0) ?: 0.0) > 0.0 -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.error
+    }
     val hidden = LocalAmountsHidden.current
     val chartHidden = stringResource(R.string.cd_chart_hidden)
+    val previousLabel = stringResource(
+        when (range) {
+            NetWorthRange.DAYS -> R.string.overview_from_previous_day
+            NetWorthRange.WEEKS -> R.string.overview_from_previous_week
+            NetWorthRange.MONTHS -> R.string.overview_from_previous_month
+        },
+    )
 
     val clickModifier = Modifier.tactilePressable(role = Role.Button) {
         haptics?.perform(Feel.Tap)
@@ -1644,54 +1690,134 @@ private fun NetWorthHero(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Icon(
+                imageVector = overviewBlockIcon(OverviewBlock.NET_WORTH),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
             Text(
                 text = stringResource(R.string.net_worth),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.padding(start = 6.dp),
             )
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.padding(start = 2.dp).size(18.dp),
             )
+            Spacer(Modifier.weight(1f))
+            Box {
+                Row(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable {
+                            haptics?.perform(Feel.Tap)
+                            rangeMenuOpen = true
+                        }
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = netWorthRangeLabel(range),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Icon(
+                        imageVector = Icons.Outlined.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                TalexMenu(
+                    expanded = rangeMenuOpen,
+                    onDismissRequest = { rangeMenuOpen = false },
+                ) {
+                    NetWorthRange.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(netWorthRangeLabel(option)) },
+                            trailingIcon = if (option == range) {
+                                {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            onClick = {
+                                haptics?.perform(Feel.Tap)
+                                range = option
+                                rangeMenuOpen = false
+                            },
+                        )
+                    }
+                }
+            }
         }
-        Text(
-            text = formatMoney(Money(shownValue, netWorth.currency)),
-            style = MaterialTheme.typography.displayMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.amountSemantics(),
-            autoSize = TextAutoSize.StepBased(
-                minFontSize = 24.sp,
-                maxFontSize = 45.sp,
-                stepSize = 1.sp,
-            ),
-        )
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(top = 6.dp),
         ) {
-            DeltaPill(
-                delta = delta,
-                percent = shownPercent,
-                currency = netWorth.currency,
-                color = deltaColor,
+            Text(
+                text = stringResource(
+                    R.string.overview_balance_date,
+                    formatBalanceDate(shownDate),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
-            savingsRate?.let { SavingsRatePill(it) }
+            Text(
+                text = previousLabel,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
         }
-        if (trend.size > 1) {
-            Sparkline(
-                values = trend,
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = formatMoney(Money(shownValue, netWorth.currency)),
+                style = MaterialTheme.typography.displaySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).amountSemantics(),
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = 22.sp,
+                    maxFontSize = 36.sp,
+                    stepSize = 1.sp,
+                ),
+            )
+            Text(
+                text = changeText,
+                style = MaterialTheme.typography.titleLarge,
+                color = deltaColor,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+        if (points.isNotEmpty()) {
+            NetWorthChart(
+                points = points,
                 selected = selected,
+                range = range,
+                currency = netWorth.currency,
                 contentDescription = if (hidden) {
                     chartHidden
                 } else {
                     stringResource(
-                        R.string.cd_chart_sparkline,
-                        trend.size,
+                        R.string.cd_chart_net_worth,
                         formatMoney(Money(shownValue, netWorth.currency)),
                     )
                 },
@@ -1703,44 +1829,241 @@ private fun NetWorthHero(
                     }
                 },
                 onRelease = { selected = null },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(104.dp)
-                    .padding(top = 12.dp),
-            )
-            Text(
-                text = shownDate?.let { date ->
-                    "$date · " + formatMoney(Money(shownValue, netWorth.currency))
-                } ?: stringResource(R.string.overview_trend_30d),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                modifier = Modifier.fillMaxWidth().height(190.dp).padding(top = 12.dp),
             )
         }
     }
 }
 
 @Composable
-private fun DeltaPill(
-    delta: Long,
-    percent: Double?,
-    currency: CurrencyCode,
-    color: Color,
-) {
-    val text = if (percent != null) {
-        String.format(Locale.getDefault(), "%+.1f%%", percent * 100)
-    } else {
-        (if (delta >= 0) "+" else "") + formatMoney(Money(delta, currency))
-    }
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelMedium,
-        color = color,
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(color.copy(alpha = 0.14f))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+private fun netWorthRangeLabel(range: NetWorthRange): String = stringResource(
+    when (range) {
+        NetWorthRange.DAYS -> R.string.overview_range_days
+        NetWorthRange.WEEKS -> R.string.overview_range_weeks
+        NetWorthRange.MONTHS -> R.string.overview_range_months
+    },
+)
+
+private fun formatBalanceDate(date: LocalDate): String =
+    date.format(
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(Locale.getDefault()),
     )
+
+/** A compact axis label such as "3K €" or "1.2M €". */
+private fun compactMoney(minor: Long, currency: CurrencyCode): String {
+    val major = BigDecimal(minor).movePointLeft(currency.fractionDigits)
+    val absMajor = major.abs()
+    val divisor: BigDecimal
+    val suffix: String
+    when {
+        absMajor >= BigDecimal(1_000_000) -> {
+            divisor = BigDecimal(1_000_000)
+            suffix = "M"
+        }
+        absMajor >= BigDecimal(1_000) -> {
+            divisor = BigDecimal(1_000)
+            suffix = "K"
+        }
+        else -> {
+            divisor = BigDecimal.ONE
+            suffix = ""
+        }
+    }
+    val scaled = if (suffix.isEmpty()) {
+        absMajor.setScale(0, RoundingMode.HALF_UP)
+    } else {
+        absMajor.divide(divisor, 1, RoundingMode.HALF_UP).stripTrailingZeros()
+    }
+    val sign = if (major.signum() < 0) "-" else ""
+    return sign + scaled.toPlainString() + suffix + "\u00A0" + currency.symbol
+}
+
+@Composable
+private fun NetWorthChart(
+    points: List<NetWorthPoint>,
+    selected: Int?,
+    range: NetWorthRange,
+    currency: CurrencyCode,
+    contentDescription: String?,
+    onPress: () -> Unit,
+    onSelect: (Int) -> Unit,
+    onRelease: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val values = points.map { it.amountMinor }
+    val min = values.minOrNull() ?: 0L
+    val max = values.maxOrNull() ?: 0L
+    val rawRange = max - min
+    val pad = if (rawRange > 0L) maxOf(rawRange / 8, 1L) else maxOf(abs(max) / 20, 1L)
+    val chartMin = min - pad
+    val chartMax = max + pad
+    val midValue = chartMin + (chartMax - chartMin) / 2
+    val hidden = LocalAmountsHidden.current
+    fun axisLabel(value: Long): String =
+        if (hidden) HIDDEN_AMOUNT else compactMoney(value, currency)
+    val yLabels = listOf(axisLabel(chartMax), axisLabel(midValue), axisLabel(chartMin))
+    val xFormatter = remember(range) {
+        DateTimeFormatter.ofPattern(
+            if (range == NetWorthRange.MONTHS) "LLL" else "d MMM",
+            Locale.getDefault(),
+        )
+    }
+    val xLabelIndices = remember(points.size) {
+        if (points.size <= 5) {
+            points.indices.toList()
+        } else {
+            listOf(0, points.size / 4, points.size / 2, points.size * 3 / 4, points.lastIndex)
+                .distinct()
+        }
+    }
+    val xLabels = xLabelIndices.map { index ->
+        points[index].date.format(xFormatter).removeSuffix(".")
+    }
+    val lineColor = MaterialTheme.colorScheme.primary
+    val fillColor = lineColor.copy(alpha = 0.22f)
+    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+
+    Column(modifier = modifier) {
+        Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            Column(
+                modifier = Modifier.width(52.dp).fillMaxHeight().padding(vertical = 2.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.End,
+            ) {
+                yLabels.forEach { label ->
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Canvas(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .semantics {
+                        if (contentDescription != null) this.contentDescription = contentDescription
+                    }
+                    .pointerInput(points) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown()
+                            down.consume()
+                            onPress()
+                            onSelect(indexAt(down.position.x, size.width, points.size))
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) {
+                                    change.consume()
+                                    onRelease()
+                                    break
+                                }
+                                onSelect(indexAt(change.position.x, size.width, points.size))
+                                change.consume()
+                            }
+                        }
+                    },
+            ) {
+                if (points.isEmpty()) return@Canvas
+                val topPad = 5.dp.toPx()
+                val bottomPad = 5.dp.toPx()
+                val usableHeight = (size.height - topPad - bottomPad).coerceAtLeast(1f)
+                val span = (chartMax - chartMin).coerceAtLeast(1L)
+                fun x(index: Int): Float =
+                    if (points.size == 1) size.width - 6.dp.toPx()
+                    else size.width * index / (points.size - 1).toFloat()
+                fun y(value: Long): Float =
+                    topPad + (1f - (value - chartMin).toFloat() / span.toFloat()) * usableHeight
+                val gridDash = PathEffect.dashPathEffect(
+                    floatArrayOf(6.dp.toPx(), 6.dp.toPx()),
+                    0f,
+                )
+                for (line in 0..2) {
+                    val gy = topPad + usableHeight * line / 2f
+                    drawLine(
+                        color = gridColor,
+                        start = Offset(0f, gy),
+                        end = Offset(size.width, gy),
+                        strokeWidth = 1.dp.toPx(),
+                        pathEffect = gridDash,
+                    )
+                }
+                if (points.size == 1) {
+                    val point = Offset(x(0), y(points[0].amountMinor))
+                    drawCircle(color = lineColor, radius = 5.dp.toPx(), center = point)
+                    return@Canvas
+                }
+                val plotted = points.mapIndexed { index, point ->
+                    Offset(x(index), y(point.amountMinor))
+                }
+                val line = Path().apply {
+                    moveTo(plotted.first().x, plotted.first().y)
+                    for (i in 1 until plotted.size) {
+                        val previous = plotted[i - 1]
+                        val current = plotted[i]
+                        val midX = (previous.x + current.x) / 2f
+                        cubicTo(midX, previous.y, midX, current.y, current.x, current.y)
+                    }
+                }
+                val fill = Path().apply {
+                    moveTo(plotted.first().x, size.height)
+                    lineTo(plotted.first().x, plotted.first().y)
+                    for (i in 1 until plotted.size) {
+                        val previous = plotted[i - 1]
+                        val current = plotted[i]
+                        val midX = (previous.x + current.x) / 2f
+                        cubicTo(midX, previous.y, midX, current.y, current.x, current.y)
+                    }
+                    lineTo(plotted.last().x, size.height)
+                    close()
+                }
+                drawPath(fill, brush = Brush.verticalGradient(listOf(fillColor, Color.Transparent)))
+                drawPath(
+                    path = line,
+                    color = lineColor,
+                    style = Stroke(
+                        width = 2.5.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round,
+                    ),
+                )
+                val markerIndex = (selected ?: points.lastIndex).coerceIn(0, points.lastIndex)
+                val marker = plotted[markerIndex]
+                drawLine(
+                    color = lineColor.copy(alpha = 0.5f),
+                    start = marker,
+                    end = Offset(marker.x, size.height),
+                    strokeWidth = 1.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(
+                        floatArrayOf(4.dp.toPx(), 4.dp.toPx()),
+                        0f,
+                    ),
+                )
+                drawCircle(color = lineColor, radius = 5.dp.toPx(), center = marker)
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 60.dp, top = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            xLabels.forEach { label ->
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+private fun indexAt(x: Float, width: Int, count: Int): Int {
+    if (width <= 0 || count <= 1) return 0
+    return ((x / width) * (count - 1)).roundToInt().coerceIn(0, count - 1)
 }
 
 @Composable
@@ -1754,96 +2077,6 @@ private fun SavingsRatePill(rate: Double) {
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(horizontal = 10.dp, vertical = 4.dp),
     )
-}
-
-@Composable
-private fun Sparkline(
-    values: List<Long>,
-    selected: Int?,
-    contentDescription: String?,
-    onPress: () -> Unit,
-    onSelect: (Int) -> Unit,
-    onRelease: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val lineColor = MaterialTheme.colorScheme.primary
-    val fillColor = lineColor.copy(alpha = 0.18f)
-    val markerColor = MaterialTheme.colorScheme.onSurface
-
-    Canvas(
-        modifier = modifier
-            .semantics { if (contentDescription != null) this.contentDescription = contentDescription }
-            .pointerInput(values) {
-            awaitEachGesture {
-                val down = awaitFirstDown()
-                down.consume()
-                onPress()
-                onSelect(indexAt(down.position.x, size.width, values.size))
-                while (true) {
-                    val event = awaitPointerEvent()
-                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                    if (!change.pressed) {
-                        change.consume()
-                        onRelease()
-                        break
-                    }
-                    onSelect(indexAt(change.position.x, size.width, values.size))
-                    change.consume()
-                }
-            }
-        },
-    ) {
-        if (values.size < 2) return@Canvas
-        val min = values.minOrNull() ?: 0L
-        val max = values.maxOrNull() ?: 0L
-        val range = (max - min).coerceAtLeast(1L)
-        val topPadding = 8.dp.toPx()
-        val usableHeight = (size.height - topPadding).coerceAtLeast(1f)
-        fun x(index: Int): Float = size.width * index / (values.size - 1).toFloat()
-        fun y(value: Long): Float =
-            topPadding + (1f - (value - min).toFloat() / range) * usableHeight
-
-        val points = values.mapIndexed { index, value -> Offset(x(index), y(value)) }
-        val line = Path().apply {
-            moveTo(points.first().x, points.first().y)
-            for (i in 1 until points.size) {
-                val previous = points[i - 1]
-                val current = points[i]
-                val midX = (previous.x + current.x) / 2f
-                cubicTo(midX, previous.y, midX, current.y, current.x, current.y)
-            }
-        }
-        val fill = Path().apply {
-            moveTo(points.first().x, size.height)
-            lineTo(points.first().x, points.first().y)
-            for (i in 1 until points.size) {
-                val previous = points[i - 1]
-                val current = points[i]
-                val midX = (previous.x + current.x) / 2f
-                cubicTo(midX, previous.y, midX, current.y, current.x, current.y)
-            }
-            lineTo(points.last().x, size.height)
-            close()
-        }
-        drawPath(fill, brush = Brush.verticalGradient(listOf(fillColor, Color.Transparent)))
-        drawPath(line, color = lineColor, style = Stroke(width = 3.dp.toPx()))
-
-        selected?.let { index ->
-            val point = points[index.coerceIn(0, points.lastIndex)]
-            drawLine(
-                color = markerColor.copy(alpha = 0.35f),
-                start = Offset(point.x, 0f),
-                end = Offset(point.x, size.height),
-                strokeWidth = 1.dp.toPx(),
-            )
-            drawCircle(color = markerColor, radius = 4.dp.toPx(), center = point)
-        }
-    }
-}
-
-private fun indexAt(x: Float, width: Int, count: Int): Int {
-    if (width <= 0 || count <= 1) return 0
-    return ((x / width) * (count - 1)).roundToInt().coerceIn(0, count - 1)
 }
 
 @Composable
@@ -1861,14 +2094,13 @@ private fun CapitalTrio(
 
     OverviewTile(
         title = stringResource(R.string.overview_block_capital),
-        icon = Icons.Outlined.AccountBalanceWallet,
+        icon = overviewBlockIcon(OverviewBlock.CAPITAL),
         modifier = modifier,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricTile(
                 title = stringResource(R.string.capital_works),
                 value = formatMoney(state.works),
-                hint = stringResource(R.string.capital_works_hint),
                 share = worksShare,
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -1877,33 +2109,31 @@ private fun CapitalTrio(
                 modifier = Modifier.weight(1f),
             )
             MetricTile(
-                title = stringResource(R.string.capital_idle),
-                value = formatMoney(state.idle),
-                hint = stringResource(R.string.capital_idle_hint),
-                share = idleShare,
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                title = stringResource(R.string.capital_lost),
+                value = formatMoney(state.lost),
+                share = lostShare,
+                containerColor = if (lostAccent) {
+                    MaterialTheme.colorScheme.errorContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                },
+                contentColor = if (lostAccent) {
+                    MaterialTheme.colorScheme.onErrorContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
                 valueStyle = MaterialTheme.typography.titleLarge,
-                onClick = { onOpenRoute(Routes.ACCOUNTS) },
+                onClick = { onOpenRoute(Routes.RECURRING) },
                 modifier = Modifier.weight(1f),
             )
         }
         MetricTile(
-            title = stringResource(R.string.capital_lost),
-            value = formatMoney(state.lost),
-            hint = stringResource(R.string.capital_lost_hint),
-            share = lostShare,
-            containerColor = if (lostAccent) {
-                MaterialTheme.colorScheme.errorContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerHigh
-            },
-            contentColor = if (lostAccent) {
-                MaterialTheme.colorScheme.onErrorContainer
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-            onClick = { onOpenRoute(Routes.RECURRING) },
+            title = stringResource(R.string.capital_idle),
+            value = formatMoney(state.idle),
+            share = idleShare,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            onClick = { onOpenRoute(Routes.ACCOUNTS) },
         )
     }
 }
@@ -1930,7 +2160,7 @@ private fun CapitalProfile(
     }
     OverviewTile(
         title = stringResource(R.string.overview_block_profile),
-        icon = Icons.Outlined.PieChart,
+        icon = overviewBlockIcon(OverviewBlock.CAPITAL_PROFILE),
         modifier = modifier,
     ) {
         ProfileCard(
@@ -2068,7 +2298,7 @@ private fun MonthlyCashFlow(
     } ?: monthShort
     OverviewTile(
         title = stringResource(R.string.overview_block_cash_flow),
-        icon = Icons.Outlined.SwapHoriz,
+        icon = overviewBlockIcon(OverviewBlock.CASH_FLOW),
         trailing = monthShort,
         onClick = onOpen,
         modifier = modifier,
@@ -2170,7 +2400,7 @@ private fun SpendingTile(
 ) {
     OverviewTile(
         title = stringResource(R.string.overview_block_categories),
-        icon = Icons.Outlined.Category,
+        icon = overviewBlockIcon(OverviewBlock.CATEGORIES),
         trailing = monthShort,
         onClick = onOpen,
         modifier = modifier,

@@ -273,11 +273,8 @@
 
     <!-- Overview -->
     <string name="capital_works">Працює</string>
-    <string name="capital_works_hint">Інвестиції та активи</string>
     <string name="capital_idle">Без діла</string>
-    <string name="capital_idle_hint">Поточні, ощадні та готівка</string>
     <string name="capital_lost">Втрачено</string>
-    <string name="capital_lost_hint">Підписки й непотрібні витрати цього місяця</string>
     <string name="savings_rate">Норма заощаджень</string>
     <string name="savings_rate_none">Цього місяця немає доходу</string>
     <string name="cash_trend">Динаміка чистого капіталу (30 днів)</string>
@@ -693,7 +690,6 @@
     <string name="cd_chart_income_expenses">Графік доходів і витрат. Доходи %1$s, витрати %2$s.</string>
     <string name="cd_chart_cash_flow">Графік грошового потоку. Разом %1$s.</string>
     <string name="cd_chart_net_worth">Графік чистого капіталу. Останнє значення %1$s.</string>
-    <string name="cd_chart_sparkline">Чистий капітал за останні %1$d днів. Останнє значення %2$s.</string>
     <string name="cd_chart_categories">Розподіл топ-категорій за %1$d категоріями.</string>
 
     <!-- Phase 8 -->
@@ -792,6 +788,13 @@
     <string name="overview_month_picker_title">Виберіть місяць</string>
     <string name="overview_layout_empty">Усі блоки приховано. Увімкніть їх у Налаштування > Розкладки.</string>
     <string name="overview_layout_hint">Перетягніть за ручку, щоб змінити порядок. Перетягуйте блоки між Активні та Неактивні, щоб показати або приховати їх.</string>
+    <string name="overview_range_days">Дні</string>
+    <string name="overview_range_weeks">Тижні</string>
+    <string name="overview_range_months">Місяці</string>
+    <string name="overview_balance_date">Баланс – %1$s</string>
+    <string name="overview_from_previous_day">до попереднього дня</string>
+    <string name="overview_from_previous_week">до попереднього тижня</string>
+    <string name="overview_from_previous_month">до попереднього місяця</string>
     <string name="overview_block_net_worth">Чистий капітал</string>
     <string name="overview_block_capital">Розподіл капіталу</string>
     <string name="overview_block_profile">Профіль капіталу</string>
@@ -895,7 +898,6 @@
     <string name="new_refund_title">Новий рефанд</string>
     <string name="previous_day_action">Попередній день</string>
     <string name="next_day_action">Наступний день</string>
-    <string name="overview_trend_30d">Тренд за 30 днів</string>
     <string name="cd_search_history">Пошук в історії</string>
     <string name="settings_fan_size_value">Розмір: %1$d%%</string>
     <string name="settings_fan_size_hint">Від поточного розміру до найбільшого.</string>

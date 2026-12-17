@@ -524,29 +524,37 @@ visual hierarchy (D-043):
    dedicated **Insights** screen reached from the dock or the FAB menu. The
    Overview stays a pure capital dashboard and no longer renders a banner or an
    advice list.
-3. **Hero Card – Net Worth & 30-Day Interactive Sparkline:**
+3. **Hero Card – Net Worth & Interactive Trend:**
    - Large container (`RoundedCornerShape(28.dp)`, `surfaceContainerLow` with a
      subtle tonal gradient and `1.dp` `outlineVariant` border); the header carries
-     a chevron and tapping the card opens Accounts.
-   - Displays the `Net worth` label, the primary balance in `displayMedium` Bold
-     (`tnum`), and the 30-day delta pill (`+X.X%` or amount change) with a
-     `Savings rate` badge.
-   - **Interactive sparkline (Traffic Light pattern):** the 30-day net-worth trend
-     is drawn across the bottom of the Hero card with a smooth cubic path and
-     gradient fill. Pressing and holding or scrubbing across the Hero card
-     (`Feel.Press` on down, `Feel.Tick` as the scrubbed day changes) scales the
-     main number slightly and reveals the exact date and net-worth value at the
-     finger position.
-4. **Capital Split – `Works / Idle / Lost` Trio:**
+     the block icon, the `Net worth` label, a chevron and a `Days / Weeks / Months`
+     dropdown on the right. Tapping the card opens Accounts.
+   - Below the header a two-column summary: on the left `Balance – <date>` and the
+     current balance in `displayMedium` Bold (`tnum`); on the right
+     `from previous day/week/month` and the signed relative change (`+X.X%`, or a
+     signed amount when the previous value is zero, or an en dash with no previous
+     point).
+   - **Scopes:** `Days` shows the current month day by day; `Weeks` shows the last
+     six months sampled weekly; `Months` shows the current year month by month
+     through today. The selected range is remembered for the composition.
+   - **Interactive chart:** smooth cubic line with gradient fill, three dashed
+     horizontal grid lines with compact `K / M` axis labels on the left, and
+     evenly spaced date/month labels below. The latest point has a dot and dashed
+     vertical guide. Pressing and holding or scrubbing (`Feel.Press` on down,
+     `Feel.Tick` as the point changes) moves the marker and updates the balance,
+     date and relative change; releasing returns to the latest point.
+4. **Capital Split – `Works / Lost / Idle` Trio:**
    - Below the Hero card, the 2+1 high-contrast grid (inspired by Tomato's paired
      `Focus / Break` tiles) sits inside the shared card-tier `OverviewTile` shell
-     under a `Capital split` header with an icon:
+     under a `Capital split` header with an icon, without descriptions under the
+     values:
      - **Works** (`primaryContainer` / `onPrimaryContainer`): investment +
        valuation assets; opens Assets.
-     - **Idle** (`secondaryContainer` / `onSecondaryContainer`): checking, savings,
-       cash; opens Accounts.
-     - **Lost** (`surfaceContainerHigh` with `error` accent when `> 0`): recurring
-       subscriptions + unnecessary category spending; opens Recurring.
+     - **Lost** (`surfaceContainerHigh` with `error` accent when `> 0`, top-right
+       alongside Works): recurring subscriptions + unnecessary category spending;
+       opens Recurring.
+     - **Idle** (`secondaryContainer` / `onSecondaryContainer`, full-width bottom
+       row): checking, savings, cash; opens Accounts.
    - Each tile shows a concise title, the amount in `headlineSmall` SemiBold
      (`tnum`), and a percentage share bar. Tapping a tile plays `Feel.Tap` and
      uses the shared `0.97f` tactile press.
@@ -616,8 +624,9 @@ depth for power users"):
   Insights. The old separate donut block is merged into Spending; its legacy
   `donut` key is ignored on load.
 - **Layout editor:** opened from **Settings ▸ Layouts ▸ Overview** or the
-  Overview top-bar capsule's **Edit layout** action, it lists the blocks with
-  drag handles in Active and Inactive zones and a `Reset to default` action.
+  Overview top-bar capsule's **Edit layout** action, it lists the blocks with the
+  same icon as the tile, drag handles in Active and Inactive zones and a
+  `Reset to default` action.
   Dragging a block between the zones shows or hides it with the same drag
   physics as the other layout editors, and the empty state points to
   **Settings ▸ Layouts**.
