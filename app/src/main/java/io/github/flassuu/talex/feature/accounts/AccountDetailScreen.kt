@@ -59,9 +59,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.component.HeroAmountCard
 import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.ui.component.TalexTextField
 import io.github.flassuu.talex.ui.component.TalexSegmentedPicker
+import io.github.flassuu.talex.ui.component.TonalAmountField
+import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.MoneyFormat
 import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
@@ -523,6 +526,7 @@ fun AccountDetailScreen(
         EditAccountDialog(
             form = state.form,
             saving = state.saving,
+            currency = account?.currency ?: CurrencyCode.EUR,
             onDismiss = viewModel::cancelEdit,
             onNameChange = viewModel::onNameChange,
             onTypeChange = viewModel::onTypeChange,
@@ -543,14 +547,12 @@ fun AccountDetailScreen(
             title = { Text(stringResource(R.string.adjust_balance)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TalexTextField(
+                    HeroAmountCard(
                         value = state.adjustText,
-                        onValueChange = viewModel::onAdjustChange,
+                        currency = account?.currency ?: CurrencyCode.EUR,
                         label = stringResource(R.string.new_balance_label),
-                        singleLine = true,
+                        onValueChange = viewModel::onAdjustChange,
                         isError = state.adjustError == AppError.AMOUNT_INVALID,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth(),
                     )
                     state.adjustError?.let { error ->
                         Text(
@@ -754,6 +756,7 @@ private fun ValuationRow(
 private fun EditAccountDialog(
     form: AccountDetailViewModel.FormState,
     saving: Boolean,
+    currency: CurrencyCode,
     onDismiss: () -> Unit,
     onNameChange: (String) -> Unit,
     onTypeChange: (AccountType) -> Unit,
@@ -824,13 +827,12 @@ private fun EditAccountDialog(
                         label = { riskTierLabel(it) },
                         onSelect = onRiskChange,
                     )
-                    TalexTextField(
+                    TonalAmountField(
                         value = form.referenceCashFlow,
                         onValueChange = onReferenceCashFlowChange,
                         label = stringResource(R.string.reference_cash_flow_label),
-                        singleLine = true,
+                        currency = currency,
                         isError = form.error == AppError.AMOUNT_INVALID,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }

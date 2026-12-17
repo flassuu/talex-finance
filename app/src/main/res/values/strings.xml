@@ -531,6 +531,7 @@
     <string name="settings_exchange_rates_hint">Manage stored rates, choose when to fetch them and which pairs sync.</string>
     <string name="settings_open_rates">Open exchange rates</string>
     <string name="currency_picker_title">Choose currency</string>
+    <string name="currency_picker_rates_hint">Only the base currency and currencies with a stored exchange rate are listed. Add more in Settings → Currency → Exchange rates.</string>
     <string name="currency_search_label">Search</string>
     <string name="rates_title">Exchange rates</string>
     <string name="rates_base_label">Base currency: %1$s</string>

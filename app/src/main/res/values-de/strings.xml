@@ -531,6 +531,7 @@
     <string name="settings_exchange_rates_hint">Verwalte gespeicherte Kurse, wähle die Aktualisierung und welche Paare synchronisiert werden.</string>
     <string name="settings_open_rates">Wechselkurse öffnen</string>
     <string name="currency_picker_title">Währung wählen</string>
+    <string name="currency_picker_rates_hint">Angezeigt werden nur die Basiswährung und Währungen mit gespeichertem Wechselkurs. Weitere fügst du unter Einstellungen → Währung &amp; Kurse → Wechselkurse hinzu.</string>
     <string name="currency_search_label">Suche</string>
     <string name="rates_title">Wechselkurse</string>
     <string name="rates_base_label">Basiswährung: %1$s</string>

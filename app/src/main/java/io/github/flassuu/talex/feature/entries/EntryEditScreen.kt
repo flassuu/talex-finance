@@ -1483,14 +1483,12 @@ fun EntryEditScreen(
                         text = stringResource(R.string.create_refund_hint),
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    OutlinedTextField(
+                    TonalAmountField(
                         value = state.refundAmount,
                         onValueChange = viewModel::onRefundAmountChange,
-                        label = { Text(stringResource(R.string.entry_amount_label)) },
-                        singleLine = true,
+                        label = stringResource(R.string.entry_amount_label),
+                        currency = selectedAccount?.currency ?: CurrencyCode.EUR,
                         isError = state.refundError == AppError.AMOUNT_INVALID,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth(),
                     )
                     state.refundError?.let { error ->
                         Text(

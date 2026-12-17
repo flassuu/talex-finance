@@ -138,6 +138,7 @@ These are established by the project brief and are binding until superseded.
 | [ADR-0061](0061-overview-net-worth-scopes.md) | Net worth chart scopes and shared block icons | Accepted; extends ADR-0059 with the hero scopes and the block icon mapping |
 | [ADR-0062](0062-skip-passphrase-and-demo-unlock.md) | Skip passphrase setting and demo auto-unlock | Accepted; extends ADR-0030 and ADR-0031 |
 | [ADR-0063](0063-analytics-balance-scope.md) | Analytics balance governs every metric except Total balance | Accepted; supersedes the capital-metric exception of ADR-0060 |
+| [ADR-0064](0064-money-form-field-order.md) | Canonical money-form field order and rate-backed currency pickers | Accepted |
 
 ## Open decisions
 

@@ -679,6 +679,28 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
      otherwise) without stealing focus or closing the keyboard; clicking a
      suggestion adds it as a chip immediately. A missing label is created
      immediately so it appears on Labels and in filters.
+   - **Canonical field order (ADR-0064):** every money form starts with the
+     amount — right after the type selector when one exists — before name,
+     description, account or category: transaction (type → amount →
+     description → account → category → date → payee → labels), budget (amount
+     → category), goal (amount → name → currency → target date), recurring
+     (type → amount → description → account → category → frequency → anchor
+     date → active), account create (amount → name → type → currency →
+     switches → icon), valuation (amount → account → date), goal contribution
+     (amount → hint → date → note), adjust balance (amount), refund dialog
+     (amount) and the account-edit reference cash flow. Every amount opens the
+     shared calculator: primary amounts through `HeroAmountCard`, secondary
+     amounts (split lines, transfer destination, refund, reference cash flow)
+     through `TonalAmountField`; no amount field uses the system decimal
+     keyboard. The onboarding setup wizard is the only exception, as it runs
+     before the shell hosts the calculator.
+   - **Rate-backed currency pickers (ADR-0064):** the account-create and goal
+     currency pickers offer only the base currency and currencies with a
+     stored exchange rate (`pickableCurrencies`), with a hint pointing to
+     Settings → Currency → Exchange rates. The Change base currency screen and
+     the Add rate dialog keep the full ISO 4217 list because they are where
+     new currencies are added. An edited goal keeps showing its stored
+     currency even if the rate was later removed.
 4. **Spring-driven Calculator Sheet:**
    - The sheet opens by morphing out of the dock: the panel scales up from the
      dock height with its bottom edge anchored at the dock while the dock fades

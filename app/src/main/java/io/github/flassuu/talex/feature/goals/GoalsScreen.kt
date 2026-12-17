@@ -62,8 +62,8 @@ import io.github.flassuu.talex.ui.component.TalexMorphSurface
 import io.github.flassuu.talex.ui.component.TalexMoreMenuButton
 import io.github.flassuu.talex.ui.component.TalexTextField
 import io.github.flassuu.talex.ui.component.TalexPickerField
+import io.github.flassuu.talex.ui.component.CurrencySelector
 import io.github.flassuu.talex.ui.component.HeroAmountCard
-import io.github.flassuu.talex.ui.component.TalexSegmentedPicker
 import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.money.MoneyFormat
@@ -72,7 +72,9 @@ import io.github.flassuu.talex.core.result.Outcome
 import io.github.flassuu.talex.core.undo.UndoBus
 import io.github.flassuu.talex.domain.model.Goal
 import io.github.flassuu.talex.domain.model.GoalInput
+import io.github.flassuu.talex.domain.money.pickableCurrencies
 import io.github.flassuu.talex.domain.repository.GoalRepository
+import io.github.flassuu.talex.domain.repository.RateRepository
 import io.github.flassuu.talex.domain.repository.SettingsRepository
 import io.github.flassuu.talex.ui.component.EmptyStateCard
 import io.github.flassuu.talex.ui.component.TalexScreen
@@ -105,6 +107,7 @@ import javax.inject.Inject
 class GoalsViewModel @Inject constructor(
     private val goalRepository: GoalRepository,
     private val settingsRepository: SettingsRepository,
+    private val rateRepository: RateRepository,
     private val undoBus: UndoBus,
 ) : ViewModel() {
 
@@ -120,12 +123,23 @@ class GoalsViewModel @Inject constructor(
     data class UiState(
         val goals: List<Goal> = emptyList(),
         val form: FormState? = null,
+        val availableCurrencies: List<CurrencyCode> = emptyList(),
     )
 
     private val form = MutableStateFlow<FormState?>(null)
 
-    val uiState: StateFlow<UiState> = combine(goalRepository.observeGoals(), form) { goals, f ->
-        UiState(goals, f)
+    val uiState: StateFlow<UiState> = combine(
+        goalRepository.observeGoals(),
+        settingsRepository.observeBaseCurrency(),
+        rateRepository.observeAll(),
+        form,
+    ) { goals, base, rates, f ->
+        val available = pickableCurrencies(base ?: CurrencyCode.EUR, rates).toMutableList()
+        // An existing goal keeps showing its own currency even when the rate
+        // was removed after the goal had been created.
+        val current = f?.currency
+        if (current != null && current !in available) available.add(current)
+        UiState(goals, f, available)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
     fun openCreate() {
@@ -256,6 +270,7 @@ fun GoalsScreen(
     state.form?.let { form ->
         GoalDialog(
             form = form,
+            availableCurrencies = state.availableCurrencies,
             onDismiss = viewModel::closeForm,
             onNameChange = viewModel::onNameChange,
             onTargetChange = viewModel::onTargetChange,
@@ -366,6 +381,7 @@ private fun GoalCard(
 @Composable
 private fun GoalDialog(
     form: GoalsViewModel.FormState,
+    availableCurrencies: List<CurrencyCode>,
     onDismiss: () -> Unit,
     onNameChange: (String) -> Unit,
     onTargetChange: (String) -> Unit,
@@ -385,6 +401,13 @@ private fun GoalDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                HeroAmountCard(
+                    value = form.target,
+                    currency = form.currency,
+                    label = stringResource(R.string.goal_target_label),
+                    onValueChange = onTargetChange,
+                    isError = form.error == AppError.AMOUNT_INVALID,
+                )
                 TalexTextField(
                     value = form.name,
                     onValueChange = onNameChange,
@@ -393,18 +416,13 @@ private fun GoalDialog(
                     isError = form.error == AppError.NAME_REQUIRED || form.error == AppError.NAME_TOO_LONG,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                HeroAmountCard(
-                    value = form.target,
-                    currency = form.currency,
-                    label = stringResource(R.string.goal_target_label),
-                    onValueChange = onTargetChange,
-                    isError = form.error == AppError.AMOUNT_INVALID,
-                )
-                TalexSegmentedPicker(
-                    options = CurrencyCode.common,
+                CurrencySelector(
                     selected = form.currency,
-                    label = { it.value },
-                    onSelect = { if (form.id == null) onCurrencyChange(it) },
+                    onSelect = onCurrencyChange,
+                    label = stringResource(R.string.goal_currency_label),
+                    enabled = form.id == null,
+                    currencies = availableCurrencies,
+                    hint = stringResource(R.string.currency_picker_rates_hint),
                 )
                 TalexPickerField(
                     label = stringResource(R.string.goal_target_date_label),

@@ -542,6 +542,7 @@
     <string name="settings_exchange_rates_hint">Керуйте збереженими курсами, оберіть, коли їх оновлювати, і які пари синхронізувати.</string>
     <string name="settings_open_rates">Відкрити курси валют</string>
     <string name="currency_picker_title">Оберіть валюту</string>
+    <string name="currency_picker_rates_hint">Показано лише базову валюту та валюти зі збереженим курсом. Додайте нові в Налаштування → Валюта та курси → Курси валют.</string>
     <string name="currency_search_label">Пошук</string>
     <string name="rates_title">Курси валют</string>
     <string name="rates_base_label">Основна валюта: %1$s</string>

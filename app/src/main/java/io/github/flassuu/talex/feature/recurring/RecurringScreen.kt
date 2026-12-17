@@ -630,12 +630,6 @@ private fun RecurringDialog(
                     accentContainer = amountAccent.first,
                     accentContent = amountAccent.second,
                 )
-                TalexPickerField(
-                    label = stringResource(R.string.entry_account_label),
-                    value = selectedAccount?.let { it.name + " (" + it.currency.value + ")" }
-                        ?: stringResource(R.string.entry_account_label),
-                    onClick = { showAccountPicker = true },
-                )
                 TalexTextField(
                     value = form.description,
                     onValueChange = onDescriptionChange,
@@ -643,6 +637,12 @@ private fun RecurringDialog(
                     singleLine = true,
                     isError = form.error == AppError.DESCRIPTION_REQUIRED,
                     modifier = Modifier.fillMaxWidth(),
+                )
+                TalexPickerField(
+                    label = stringResource(R.string.entry_account_label),
+                    value = selectedAccount?.let { it.name + " (" + it.currency.value + ")" }
+                        ?: stringResource(R.string.entry_account_label),
+                    onClick = { showAccountPicker = true },
                 )
                 TalexPickerField(
                     label = stringResource(R.string.entry_category_label),

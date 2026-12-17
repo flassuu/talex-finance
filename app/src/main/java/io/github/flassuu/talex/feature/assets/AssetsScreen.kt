@@ -55,6 +55,7 @@ import io.github.flassuu.talex.R
 import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.ui.component.TalexMenu
 import io.github.flassuu.talex.ui.component.TalexTextField
+import io.github.flassuu.talex.ui.component.HeroAmountCard
 import io.github.flassuu.talex.ui.component.TalexPickerField
 import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.Money
@@ -379,20 +380,18 @@ private fun ValuationDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                HeroAmountCard(
+                    value = form.amount,
+                    currency = selected?.currency ?: CurrencyCode.EUR,
+                    label = stringResource(R.string.valuation_amount_label),
+                    onValueChange = onAmountChange,
+                    isError = form.error == AppError.AMOUNT_INVALID,
+                )
                 AccountField(
                     label = stringResource(R.string.entry_account_label),
                     selected = selected,
                     options = accounts,
                     onSelect = onAccountChange,
-                )
-                TalexTextField(
-                    value = form.amount,
-                    onValueChange = onAmountChange,
-                    label = stringResource(R.string.valuation_amount_label),
-                    singleLine = true,
-                    isError = form.error == AppError.AMOUNT_INVALID,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
                 )
                 TalexPickerField(
                     label = stringResource(R.string.entry_date_label),

@@ -8,6 +8,8 @@ All notable changes to Talex are documented here. The format follows
 
 ### Changed
 
+- All money forms now share one field order led by the amount: budgets (amount → category), goals (amount → name → currency → target date), recurring rules (type → amount → description → account → category → frequency → anchor date → active) and valuations (amount → account → date). Goal contributions, valuations, refunds, balance adjustment and the account-edit reference cash flow enter their amounts through the shared calculator (`HeroAmountCard` / `TonalAmountField`) instead of a decimal keyboard (ADR-0064).
+- Account-create and goal currency pickers list only the base currency and currencies with a stored exchange rate, with a hint pointing to Settings → Currency → Exchange rates; the Change base currency screen and the Add rate dialog keep the full ISO 4217 list (ADR-0064).
 - Icon selection in account, category and label dialogs is now a compact preview field with a pencil button that opens a scrollable grouped icon sheet. The curated Material Outlined icon set grows from 35 to 73 icons with new food, home, transport, shopping, health, leisure, finance, work and other icons.
 - Spending donut: thicker 26 dp ring, slightly smaller half-width donut with only the month and year in the centre, and a right column with a `Total` amount and category amounts in currency instead of percentages. Other Overview tiles use at least `bodyMedium` text (Net worth untouched), Budgets/Goals/Subscriptions rows get 16 dp vertical gaps, and the Assets and liabilities tile drops its descriptive hints.
 - Capital split rows become neutral cards with the tinted rectangle moved to the amount on the left and a neutral share bar on the right; the order is Works, Idle, Lost.

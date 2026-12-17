@@ -55,8 +55,10 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.ui.component.TalexDialog
+import io.github.flassuu.talex.ui.component.HeroAmountCard
 import io.github.flassuu.talex.ui.component.TalexTextField
 import io.github.flassuu.talex.ui.component.TalexPickerField
+import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.MoneyFormat
 import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
@@ -218,6 +220,7 @@ fun GoalDetailScreen(
     state.form?.let { form ->
         ContributionDialog(
             form = form,
+            currency = goal?.currency ?: CurrencyCode.EUR,
             onDismiss = viewModel::closeForm,
             onAmountChange = viewModel::onAmountChange,
             onNoteChange = viewModel::onNoteChange,
@@ -338,6 +341,7 @@ private fun ContributionRow(
 @Composable
 private fun ContributionDialog(
     form: GoalDetailViewModel.FormState,
+    currency: CurrencyCode,
     onDismiss: () -> Unit,
     onAmountChange: (String) -> Unit,
     onNoteChange: (String) -> Unit,
@@ -354,14 +358,12 @@ private fun ContributionDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                TalexTextField(
+                HeroAmountCard(
                     value = form.amount,
-                    onValueChange = onAmountChange,
+                    currency = currency,
                     label = stringResource(R.string.contribution_amount_label),
-                    singleLine = true,
+                    onValueChange = onAmountChange,
                     isError = form.error == AppError.AMOUNT_INVALID,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
                     text = stringResource(R.string.contribution_hint),

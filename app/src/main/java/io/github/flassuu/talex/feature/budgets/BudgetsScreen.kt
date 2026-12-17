@@ -501,19 +501,19 @@ private fun BudgetDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                TalexPickerField(
-                    label = stringResource(R.string.entry_category_label),
-                    value = selected?.let { categoryDisplayName(it) }
-                        ?: stringResource(R.string.category_none),
-                    enabled = !form.editing,
-                    onClick = { showPicker = true },
-                )
                 HeroAmountCard(
                     value = form.amount,
                     currency = currency,
                     label = stringResource(R.string.budget_limit_label),
                     onValueChange = onAmountChange,
                     isError = form.error == AppError.AMOUNT_INVALID,
+                )
+                TalexPickerField(
+                    label = stringResource(R.string.entry_category_label),
+                    value = selected?.let { categoryDisplayName(it) }
+                        ?: stringResource(R.string.category_none),
+                    enabled = !form.editing,
+                    onClick = { showPicker = true },
                 )
                 form.error?.let { error ->
                     Text(

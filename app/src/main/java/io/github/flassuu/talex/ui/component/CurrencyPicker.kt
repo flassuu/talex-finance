@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,6 +37,9 @@ fun CurrencySelector(
     onSelect: (CurrencyCode) -> Unit,
     modifier: Modifier = Modifier,
     label: String = stringResource(R.string.account_currency_label),
+    enabled: Boolean = true,
+    currencies: List<CurrencyCode>? = null,
+    hint: String? = null,
 ) {
     var showDialog by remember { mutableStateOf(false) }
     TalexPickerField(
@@ -43,6 +47,7 @@ fun CurrencySelector(
         value = "${selected.value} – ${selected.displayName()}",
         onClick = { showDialog = true },
         modifier = modifier,
+        enabled = enabled,
     )
     if (showDialog) {
         CurrencyPickerDialog(
@@ -52,6 +57,8 @@ fun CurrencySelector(
                 showDialog = false
             },
             onDismiss = { showDialog = false },
+            currencies = currencies,
+            hint = hint,
         )
     }
 }
@@ -61,14 +68,21 @@ fun CurrencyPickerDialog(
     selected: CurrencyCode,
     onSelect: (CurrencyCode) -> Unit,
     onDismiss: () -> Unit,
+    currencies: List<CurrencyCode>? = null,
+    hint: String? = null,
 ) {
     var query by remember { mutableStateOf("") }
-    val filtered = remember(query) {
-        val all = CurrencyCode.all
+    val filtered = remember(query, currencies) {
+        val all = currencies ?: CurrencyCode.all
+        val ordered = when {
+            currencies != null -> currencies
+            query.isBlank() -> CurrencyCode.common + all.filter { it !in CurrencyCode.common }
+            else -> all
+        }
         if (query.isBlank()) {
-            CurrencyCode.common + all.filter { it !in CurrencyCode.common }
+            ordered
         } else {
-            all.filter { code ->
+            ordered.filter { code ->
                 code.value.contains(query, ignoreCase = true) ||
                     code.displayName().contains(query, ignoreCase = true)
             }
@@ -107,6 +121,14 @@ fun CurrencyPickerDialog(
                             onClick = { onSelect(code) },
                         )
                     }
+                }
+                if (hint != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = hint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         },

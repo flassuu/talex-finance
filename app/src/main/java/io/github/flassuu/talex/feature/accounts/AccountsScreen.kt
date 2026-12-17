@@ -91,6 +91,7 @@ import io.github.flassuu.talex.domain.model.Account
 import io.github.flassuu.talex.domain.model.AccountType
 import io.github.flassuu.talex.domain.model.countsTowardAnalytics
 import io.github.flassuu.talex.domain.model.Rate
+import io.github.flassuu.talex.domain.money.pickableCurrencies
 import io.github.flassuu.talex.domain.repository.AccountRepository
 import io.github.flassuu.talex.domain.repository.RateRepository
 import io.github.flassuu.talex.domain.repository.SettingsRepository
@@ -151,6 +152,7 @@ class AccountsViewModel @Inject constructor(
         val totalBalance: Money = Money.zero(CurrencyCode.EUR),
         val eligibleAccountCount: Int = 0,
         val includedAccountCount: Int = 0,
+        val availableCurrencies: List<CurrencyCode> = emptyList(),
     )
 
     private val createOpen = MutableStateFlow(false)
@@ -191,6 +193,7 @@ class AccountsViewModel @Inject constructor(
             totalBalance = computeTotalBalance(accounts, base, latestRates),
             eligibleAccountCount = eligible.size,
             includedAccountCount = eligible.count { it.includeInTotalBalance },
+            availableCurrencies = pickableCurrencies(base, rates),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
@@ -392,6 +395,7 @@ fun AccountsScreen(
         CreateAccountDialog(
             form = state.form,
             saving = state.saving,
+            availableCurrencies = state.availableCurrencies,
             onDismiss = viewModel::closeCreate,
             onNameChange = viewModel::onNameChange,
             onTypeChange = viewModel::onTypeChange,
@@ -542,6 +546,7 @@ private fun AccountRow(
 private fun CreateAccountDialog(
     form: AccountsViewModel.FormState,
     saving: Boolean,
+    availableCurrencies: List<CurrencyCode>,
     onDismiss: () -> Unit,
     onNameChange: (String) -> Unit,
     onTypeChange: (AccountType) -> Unit,
@@ -586,6 +591,8 @@ private fun CreateAccountDialog(
                     selected = form.currency,
                     onSelect = onCurrencyChange,
                     label = stringResource(R.string.account_currency_label),
+                    currencies = availableCurrencies,
+                    hint = stringResource(R.string.currency_picker_rates_hint),
                 )
                 AccountInclusionSwitches(
                     includeInTotalBalance = form.includeInTotalBalance,
