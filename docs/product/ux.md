@@ -731,7 +731,7 @@ view:
    - Three segmented groups (`2.dp` intra-group gap, `14.dp` inter-group spacing):
      - **Group 1 – Experience & Finance:**
        - **Appearance** (*Theme, Dynamic color, Pure black, Blur, Font, Haptics*) -> opens `AppearanceSettingsScreen`.
-       - **Layouts** (*Overview, navigation, fan and calculator*) -> opens `LayoutsSettingsScreen`, which lists **Overview** (`OverviewLayoutScreen`), **Navigation** (`NavigationSettingsScreen`), **Quick-add fan** (`FanSettingsScreen`) and **Calculator** (`CalculatorSettingsScreen`).
+       - **Layouts** (*Overview, navigation, fan and calculator*, house icon) -> opens `LayoutsSettingsScreen`, which lists **Overview** (`OverviewLayoutScreen`, house icon), **Navigation** (`NavigationSettingsScreen`), **Quick-add fan** (`FanSettingsScreen`) and **Calculator** (`CalculatorSettingsScreen`).
        - **Currency & Rates** (*Base currency, Exchange rates, Auto-refresh*) -> opens `RatesScreen` / `ChangeBaseCurrencyScreen`.
        - **Categories** (*Create, edit, unnecessary flag, archive*) -> opens `CategoriesScreen`.
        - **Labels** (*Rename and delete labels*) -> opens `LabelsScreen`.
@@ -839,7 +839,7 @@ Accessibility is a release requirement (Phase 7.7):
    Pure Black (AMOLED) themes.
 3. **TalkBack and Amount Privacy (`LocalAmountsHidden`):**
    - When `amountsHidden` is active, `formatMoney` masks the visual string
-     (`•••••`) **and** replaces the accessibility `contentDescription` with a
+     (`★★★★★`) **and** replaces the accessibility `contentDescription` with a
      localized `"Amount hidden"` label so TalkBack never speaks hidden balances
      aloud.
    - Canvas charts (Overview sparkline, Analytics bar/line/donut charts) expose a

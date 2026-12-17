@@ -11,7 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.ViewCarousel
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -59,7 +59,7 @@ fun LayoutsSettingsScreen(
                     subtitle = stringResource(R.string.settings_layouts_overview_hint),
                     index = 0,
                     count = 4,
-                    leadingIcon = Icons.Outlined.ViewCarousel,
+                    leadingIcon = Icons.Outlined.Home,
                     onClick = onOpenOverviewLayout,
                 )
                 SegmentedListItem(

@@ -41,7 +41,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material.icons.outlined.ViewCarousel
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Card
@@ -624,7 +624,7 @@ fun OverviewScreen(
                         onClick = privacy::toggle,
                     ),
                     TalexCapsuleAction(
-                        icon = Icons.Outlined.ViewCarousel,
+                        icon = Icons.Outlined.Home,
                         contentDescription = stringResource(R.string.overview_open_layout),
                         onClick = onOpenLayout,
                     ),

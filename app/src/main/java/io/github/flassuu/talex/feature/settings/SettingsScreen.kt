@@ -27,7 +27,7 @@ import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material.icons.outlined.ViewCarousel
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -143,7 +143,7 @@ fun SettingsScreen(
                     HubItem(
                         R.string.settings_layouts_title,
                         R.string.settings_layouts_hint,
-                        Icons.Outlined.ViewCarousel,
+                        Icons.Outlined.Home,
                         onOpenLayouts,
                     ),
                     HubItem(
