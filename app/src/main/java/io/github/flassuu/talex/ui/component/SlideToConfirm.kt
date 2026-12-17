@@ -33,8 +33,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -89,6 +91,7 @@ fun SlideToConfirm(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val progress = remember { Animatable(if (confirmed) 1f else 0f) }
+    var dragValue by remember { mutableStateOf(if (confirmed) 1f else 0f) }
     val active by remember { derivedStateOf { progress.value > 0.02f } }
     val completed by remember { derivedStateOf { confirmed || progress.value >= 0.985f } }
     val confirmLabel = stringResource(R.string.slide_to_confirm_action)
@@ -142,18 +145,21 @@ fun SlideToConfirm(
                 .matchParentSize()
                 .draggable(
                     state = rememberDraggableState { delta ->
-                        scope.launch {
-                            progress.snapTo((progress.value + delta / travelPx).coerceIn(0f, 1f))
-                        }
+                        dragValue = (dragValue + delta / travelPx).coerceIn(0f, 1f)
+                        scope.launch { progress.snapTo(dragValue) }
                     },
                     orientation = Orientation.Horizontal,
                     enabled = enabled && !confirmed,
-                    onDragStarted = { haptics?.perform(Feel.Press) },
+                    onDragStarted = {
+                        dragValue = progress.value
+                        haptics?.perform(Feel.Press)
+                    },
                     onDragStopped = { velocity ->
                         val perSecond = velocity / travelPx
-                        val complete = progress.value >= SlideCompleteFraction ||
+                        val complete = dragValue >= SlideCompleteFraction ||
                             perSecond >= SlideFlickFraction
                         if (complete) {
+                            dragValue = 1f
                             progress.animateTo(
                                 targetValue = 1f,
                                 animationSpec = if (reduced) {
@@ -166,13 +172,14 @@ fun SlideToConfirm(
                             haptics?.perform(Feel.Confirm)
                             onConfirm()
                         } else {
+                            dragValue = 0f
                             progress.animateTo(
                                 targetValue = 0f,
                                 animationSpec = if (reduced) {
-                                    tween(durationMillis = 100)
+                                    tween(durationMillis = 120)
                                 } else {
                                     // A snap-back is quick: the UI should not argue.
-                                    spring(dampingRatio = 1f, stiffness = 640f)
+                                    spring(dampingRatio = 0.8f, stiffness = 460f)
                                 },
                                 initialVelocity = perSecond,
                             )

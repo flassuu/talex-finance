@@ -342,6 +342,9 @@ class SettingsViewModel @Inject constructor(
     fun confirmWipeStep(step: WipeStep) =
         local.update { it.copy(wipe = it.wipe.confirmed(step)) }
 
+    /** Clears the three wipe confirmations when the danger dialog closes. */
+    fun resetWipe() = local.update { it.copy(wipe = WipeState()) }
+
     /**
      * Wipes the whole profile once all three confirmations are on. The session
      * moves to first-run setup, so the shell closes itself and shows onboarding.

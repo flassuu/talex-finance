@@ -28,12 +28,14 @@ enum class Feel {
     Rise,
     Fall,
     Detach,
+    Warning,
 }
 
 /** The platform boundary; a fake implementation makes [TalexHaptics] testable. */
 interface HapticSink {
     fun perform(feel: Feel)
     fun cascade(count: Int)
+    fun hold(intensity: Float) {}
 }
 
 /**
@@ -61,6 +63,12 @@ class TalexHaptics(
     fun cascade(count: Int) {
         if (!enabled || count <= 0) return
         sink.cascade(count)
+    }
+
+    /** A continuous rising buzz for a press-and-hold control; callers pace it. */
+    fun hold(intensity: Float) {
+        if (!enabled) return
+        sink.hold(intensity.coerceIn(0f, 1f))
     }
 
     private companion object {
@@ -107,6 +115,24 @@ class AndroidHapticSink(context: Context) : HapticSink {
             runCatching {
                 device.vibrate(oneShot(feel))
             }.onFailure { Log.w(TAG, "Haptic fallback $feel failed", it) }
+        }
+    }
+
+    override fun hold(intensity: Float) {
+        val device = vibrator?.takeIf { it.hasVibrator() } ?: return
+        val level = intensity.coerceIn(0f, 1f)
+        val duration = (24 + 44 * level).toLong()
+        val amplitude = (70 + 185 * level).toInt().coerceIn(1, 255)
+        val effect = VibrationEffect.createOneShot(duration, amplitude)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                device.vibrate(
+                    effect,
+                    VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH),
+                )
+            } else {
+                device.vibrate(effect)
+            }
         }
     }
 
@@ -163,10 +189,19 @@ class AndroidHapticSink(context: Context) : HapticSink {
             VibrationEffect.Composition.PRIMITIVE_QUICK_RISE,
             VibrationEffect.Composition.PRIMITIVE_THUD,
         )
+
+        Feel.Warning -> intArrayOf(VibrationEffect.Composition.PRIMITIVE_CLICK)
     }
 
-    private fun oneShot(feel: Feel): VibrationEffect =
+    private fun oneShot(feel: Feel): VibrationEffect = if (feel == Feel.Warning) {
+        VibrationEffect.createWaveform(
+            longArrayOf(0, 70, 150, 90),
+            intArrayOf(0, 255, 0, 255),
+            -1,
+        )
+    } else {
         VibrationEffect.createOneShot(legacyDuration(feel), 200)
+    }
 
     /** A short tick train for devices that cannot play composition primitives. */
     private fun cascadeWaveform(count: Int): VibrationEffect {
@@ -247,6 +282,11 @@ class AndroidHapticSink(context: Context) : HapticSink {
                 composition.addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.5f)
                 composition.addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 0.65f, 18)
             }
+
+            Feel.Warning -> {
+                composition.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f)
+                composition.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f, 150)
+            }
         }
         return composition.compose()
     }
@@ -278,6 +318,7 @@ class AndroidHapticSink(context: Context) : HapticSink {
         Feel.Confirm -> 40L
         Feel.Reject -> 50L
         Feel.Detach -> 30L
+        Feel.Warning -> 70L
     }
 
     private companion object {

@@ -2,8 +2,12 @@ package io.github.flassuu.talex.feature.settings
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +45,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,9 +56,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.flassuu.talex.R
@@ -68,6 +80,11 @@ import io.github.flassuu.talex.ui.component.TalexSnackbarHost
 import io.github.flassuu.talex.ui.component.errorMessage
 import io.github.flassuu.talex.ui.component.segmentShape
 import io.github.flassuu.talex.ui.component.showTalexSnackbar
+import io.github.flassuu.talex.ui.haptics.Feel
+import io.github.flassuu.talex.ui.haptics.LocalTalexHaptics
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun BackupSettingsScreen(
@@ -75,6 +92,8 @@ fun BackupSettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val haptics = LocalTalexHaptics.current
+    var dangerOpen by remember { mutableStateOf(false) }
     val hostState = remember { SnackbarHostState() }
     val messageText = state.message?.let { message ->
         message.successRes?.let { stringResource(it) } ?: message.error?.let { errorMessage(it) }
@@ -224,13 +243,44 @@ fun BackupSettingsScreen(
                 }
             }
 
-            DangerZone(
-                state = state.wipe,
-                busy = state.busy,
-                onConfirm = viewModel::confirmWipeStep,
-                onWipe = viewModel::wipeAllData,
-            )
+            SettingsSection(stringResource(R.string.settings_wipe_title))
+
+            Button(
+                onClick = {
+                    haptics?.perform(Feel.Warning)
+                    dangerOpen = true
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                ),
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(18.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.WarningAmber,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = stringResource(R.string.settings_wipe_action),
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
         }
+    }
+
+    if (dangerOpen) {
+        DangerZoneDialog(
+            state = state.wipe,
+            busy = state.busy,
+            onConfirm = viewModel::confirmWipeStep,
+            onWipe = viewModel::wipeAllData,
+            onDismiss = {
+                dangerOpen = false
+                viewModel.resetWipe()
+            },
+        )
     }
 
     state.restore?.let { restore ->
@@ -402,88 +452,191 @@ private fun datasetIcon(dataset: CsvDataset): ImageVector = when (dataset) {
 
 /**
  * The triple-confirmed wipe (ADR-0045, amended by ADR-0053): three slide-to-
- * confirm rows, one per consent, and the destructive button unlocks only after
- * every row has been dragged to its end.
+ * confirm rows, one per consent, and a press-and-hold button that unlocks only
+ * after every row has been dragged to its end.
  */
 @Composable
-private fun DangerZone(
+private fun DangerZoneDialog(
     state: SettingsViewModel.WipeState,
     busy: Boolean,
     onConfirm: (SettingsViewModel.WipeStep) -> Unit,
     onWipe: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
-    SettingsSection(stringResource(R.string.settings_wipe_title))
+    TalexDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_wipe_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Outlined.WarningAmber,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onError,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.settings_wipe_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 12.dp),
+                    )
+                }
+                SlideToConfirm(
+                    label = stringResource(R.string.settings_wipe_step_understood),
+                    confirmed = state.understood,
+                    onConfirm = { onConfirm(SettingsViewModel.WipeStep.UNDERSTOOD) },
+                    enabled = !busy,
+                )
+                SlideToConfirm(
+                    label = stringResource(R.string.settings_wipe_step_backup),
+                    confirmed = state.backedUp,
+                    onConfirm = { onConfirm(SettingsViewModel.WipeStep.BACKED_UP) },
+                    enabled = !busy,
+                )
+                SlideToConfirm(
+                    label = stringResource(R.string.settings_wipe_step_irreversible),
+                    confirmed = state.irreversible,
+                    onConfirm = { onConfirm(SettingsViewModel.WipeStep.IRREVERSIBLE) },
+                    enabled = !busy,
+                )
+                Text(
+                    text = stringResource(R.string.settings_wipe_hold_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                HoldToDeleteButton(
+                    enabled = state.armed && !busy,
+                    onComplete = onWipe,
+                )
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel_action))
+            }
+        },
+    )
+}
 
-    Column(
+/**
+ * A destructive button that fills while pressed for five seconds and buzzes
+ * with rising intensity; releasing early resets the timer and the fill.
+ */
+@Composable
+private fun HoldToDeleteButton(
+    enabled: Boolean,
+    onComplete: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val haptics = LocalTalexHaptics.current
+    val scope = rememberCoroutineScope()
+    val progress = remember { Animatable(0f) }
+    var holdJob by remember { mutableStateOf<Job?>(null) }
+    var completed by remember { mutableStateOf(false) }
+    val currentEnabled by rememberUpdatedState(enabled)
+    val currentComplete by rememberUpdatedState(onComplete)
+    val shape = RoundedCornerShape(18.dp)
+    val label = stringResource(R.string.settings_wipe_action)
+
+    fun startHold() {
+        if (!currentEnabled || holdJob != null) return
+        completed = false
+        haptics?.perform(Feel.Press)
+        holdJob = scope.launch {
+            try {
+                progress.snapTo(0f)
+                val animation = launch {
+                    progress.animateTo(1f, tween(durationMillis = 5_000, easing = LinearEasing))
+                }
+                while (progress.value < 1f) {
+                    delay(80)
+                    val fraction = progress.value.coerceIn(0f, 1f)
+                    if (fraction > 0f) haptics?.hold(0.2f + 0.8f * fraction)
+                }
+                animation.join()
+                completed = true
+                haptics?.perform(Feel.Warning)
+                currentComplete()
+            } finally {
+                holdJob = null
+            }
+        }
+    }
+
+    fun cancelHold() {
+        val job = holdJob
+        holdJob = null
+        job?.cancel()
+        if (!completed) {
+            scope.launch { progress.animateTo(0f, tween(durationMillis = 160)) }
+        }
+    }
+
+    val fraction = progress.value.coerceIn(0f, 1f)
+    val contentColor = when {
+        fraction > 0.5f -> scheme.onError
+        enabled -> scheme.onSurface
+        else -> scheme.onSurfaceVariant.copy(alpha = 0.6f)
+    }
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.22f))
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.error.copy(alpha = 0.35f),
-                shape = RoundedCornerShape(20.dp),
+            .height(56.dp)
+            .clip(shape)
+            .background(
+                if (enabled) {
+                    scheme.surfaceContainerHighest
+                } else {
+                    scheme.surfaceContainerHighest.copy(alpha = 0.55f)
+                },
             )
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(40.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Outlined.WarningAmber,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onError,
-                        modifier = Modifier.size(22.dp),
+            .drawBehind {
+                if (fraction > 0f) {
+                    drawRoundRect(
+                        color = scheme.error,
+                        size = Size(size.width * fraction, size.height),
+                        cornerRadius = CornerRadius(size.height / 2f),
                     )
                 }
             }
-            Text(
-                text = stringResource(R.string.settings_wipe_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 12.dp),
-            )
-        }
-        SlideToConfirm(
-            label = stringResource(R.string.settings_wipe_step_understood),
-            confirmed = state.understood,
-            onConfirm = { onConfirm(SettingsViewModel.WipeStep.UNDERSTOOD) },
-            enabled = !busy,
-        )
-        SlideToConfirm(
-            label = stringResource(R.string.settings_wipe_step_backup),
-            confirmed = state.backedUp,
-            onConfirm = { onConfirm(SettingsViewModel.WipeStep.BACKED_UP) },
-            enabled = !busy,
-        )
-        SlideToConfirm(
-            label = stringResource(R.string.settings_wipe_step_irreversible),
-            confirmed = state.irreversible,
-            onConfirm = { onConfirm(SettingsViewModel.WipeStep.IRREVERSIBLE) },
-            enabled = !busy,
-        )
-        Button(
-            onClick = onWipe,
-            enabled = state.armed && !busy,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.error,
-                contentColor = MaterialTheme.colorScheme.onError,
-            ),
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            shape = RoundedCornerShape(18.dp),
-        ) {
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput
+                detectTapGestures(
+                    onPress = {
+                        startHold()
+                        tryAwaitRelease()
+                        cancelHold()
+                    },
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 imageVector = Icons.Outlined.WarningAmber,
                 contentDescription = null,
+                tint = contentColor,
                 modifier = Modifier.size(20.dp),
             )
             Text(
-                text = stringResource(R.string.settings_wipe_action),
+                text = label,
+                color = contentColor,
+                style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(start = 8.dp),
             )
         }
