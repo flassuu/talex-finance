@@ -2109,7 +2109,6 @@ private fun CapitalTrio(
     val worksShare = state.works.amountMinor.coerceAtLeast(0L).toFloat() / total.toFloat()
     val idleShare = state.idle.amountMinor.coerceAtLeast(0L).toFloat() / total.toFloat()
     val lostShare = state.lost.amountMinor.coerceAtLeast(0L).toFloat() / total.toFloat()
-    val lostAccent = state.lost.amountMinor > 0L
 
     OverviewTile(
         title = stringResource(R.string.overview_block_capital),
@@ -2131,16 +2130,8 @@ private fun CapitalTrio(
                 title = stringResource(R.string.capital_lost),
                 value = formatMoney(state.lost),
                 share = lostShare,
-                containerColor = if (lostAccent) {
-                    MaterialTheme.colorScheme.errorContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh
-                },
-                contentColor = if (lostAccent) {
-                    MaterialTheme.colorScheme.onErrorContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
                 valueStyle = MaterialTheme.typography.titleLarge,
                 onClick = { onOpenRoute(Routes.RECURRING) },
                 modifier = Modifier.weight(1f),

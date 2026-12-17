@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -360,11 +361,16 @@ fun MetricTile(
         }
         if (share != null) {
             Spacer(Modifier.size(6.dp))
+            val clamped = share.coerceIn(0f, 1f)
+            // A tiny non-zero share stays visible instead of collapsing to a dot.
+            val visibleShare = if (clamped > 0f) clamped.coerceAtLeast(0.04f) else 0f
             LinearProgressIndicator(
-                progress = { share.coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 6.dp),
+                progress = { visibleShare },
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
                 color = contentColor,
                 trackColor = contentColor.copy(alpha = 0.2f),
+                drawStopIndicator = {},
+                gapSize = 0.dp,
             )
         }
     }

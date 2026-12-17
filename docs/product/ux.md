@@ -550,14 +550,15 @@ visual hierarchy (D-043):
      values:
      - **Works** (`primaryContainer` / `onPrimaryContainer`): investment +
        valuation assets; opens Assets.
-     - **Lost** (`surfaceContainerHigh` with `error` accent when `> 0`, top-right
-       alongside Works): recurring subscriptions + unnecessary category spending;
-       opens Recurring.
+     - **Lost** (`surfaceContainerHigh` / `onSurface`, top-right alongside Works):
+       recurring subscriptions + unnecessary category spending; opens Recurring.
+       A tiny non-zero share keeps a minimum visible bar segment (4%).
      - **Idle** (`secondaryContainer` / `onSecondaryContainer`, full-width bottom
        row): checking, savings, cash; opens Accounts.
    - Each tile shows a concise title, the amount in `headlineSmall` SemiBold
-     (`tnum`), and a percentage share bar. Tapping a tile plays `Feel.Tap` and
-     uses the shared `0.97f` tactile press.
+     (`tnum`), and a percentage share bar with no stop dot, rounded ends and a
+     minimum 4% segment for any non-zero share. Tapping a tile plays `Feel.Tap`
+     and uses the shared `0.97f` tactile press.
 5. **Card-tier tiles (`OverviewTile`):**
    - Every block below the hero tier shares one container: `RoundedCornerShape(24.dp)`,
      `surfaceContainerLow`, a `1 dp` `outlineVariant` rim at `0.35` alpha, and a

@@ -43,6 +43,7 @@ All notable changes to Talex are documented here. The format follows
 
 ### Fixed
 
+- Capital split no longer paints the Lost tile bright red: it uses the neutral `surfaceContainerHigh` tile like the other capital tiles; share bars across metric tiles drop the stop-indicator dot and keep a minimum 4% fill so a small non-zero Lost share stays visible.
 - The demo profile never shows the unlock screen: background timeouts no longer lock it, auto-unlock runs on every lock/cold start, and a loading surface replaces the brief passphrase-screen flash; a lost demo key falls back to first-run setup instead of blocking the vault (ADR-0062).
 - The Activity window background follows the active theme behind the transparent system bars, so changing the language no longer leaves gray strips at the top and bottom after recreation.
 - Large filter and picker sheets now open expanded with a fixed header and scrollable list, so long account, category, refund and label lists scroll smoothly without jumping.
