@@ -15,7 +15,7 @@ surfaces are all presentation chrome and are easier to find in one place.
 ## Decision
 
 - **Layouts hub:** Settings gets one **Layouts** entry that opens a sub-screen
-  listing Overview layout, Navigation, Quick-add fan and Calculator. The
+  listing Overview, Navigation, Quick-add fan and Calculator. The
   Overview top bar drops its edit action; the editor and empty-state hint point
   to Settings ▸ Layouts. Navigation and Quick-add fan leave the Settings hub.
 - **Calculator preferences:** the calculator keeps per-user choices in the

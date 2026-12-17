@@ -81,7 +81,7 @@ fun CalculatorSettingsScreen(
         topBar = {
             TalexLargeTopBar(
                 title = stringResource(R.string.settings_calculator_title),
-                subtitle = stringResource(R.string.settings_calculator_subtitle),
+                subtitle = stringResource(R.string.settings_layouts_title),
                 onBack = onBack,
             )
         },

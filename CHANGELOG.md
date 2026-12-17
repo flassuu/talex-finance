@@ -11,18 +11,19 @@ All notable changes to Talex are documented here. The format follows
 - Appearance, Security, Insights, Backup and restore, Currency, Language and About now share one settings style: the same section headings, grouped cards and `titleMedium` card titles; Dynamic color sits below the color scheme, and the animation speed card matches the other cards.
 - Overview no longer shows the edit-layout action; its editor is reached from Settings > Layouts, and the empty state points there.
 - The calculator panel is trimmed further in both sizes (96 dp header and 6 dp key-row gaps) so it sits cleanly below the transaction card; its digit layout is chosen from a horizontal list of digit-only schematic keypad cards.
-- The Overview layout, Navigation and Fan editors share the same row geometry and drag handles, with handles centered on fixed-width count pills; every Fan row has a drag handle and types move between Sectors and Add a type by drag, with a placeholder when every type is active. All layout section headers show a count pill, with limits such as `3/3` on the Dock and `3/5` on the Fan.
+- The Overview, Navigation and Fan editors share one layout scaffold: a `Layouts` subtitle, short matching hints, section headers, empty rows, row geometry, drag handles centered on fixed-width count pills, and a `Reset to default` button with the same spacing. Every Fan row has a drag handle and types move between Sectors and Available by drag, with a placeholder when every type is active.
 
 ### Added
 
 - Appearance is grouped into Colors, Effects, Interface and Motion sections, and a new animation speed slider (0.75× to 2.5×, default 1×) scales every animation in the app.
-- A Layouts hub in Settings gathers Overview layout, Navigation, Quick-add fan and Calculator layout; the Calculator screen offers Normal or Reversed digit rows, a Smaller or Larger opening size, and auto-open on new transactions. The choices live in plaintext `talex.calculator` preferences and in the settings export (ADR-0057).
+- A Layouts hub in Settings gathers Overview, Navigation, Quick-add fan and Calculator layout; the Calculator screen offers Normal or Reversed digit rows, a Smaller or Larger opening size, and auto-open on new transactions. The choices live in plaintext `talex.calculator` preferences and in the settings export (ADR-0057).
 
 ### Fixed
 
 - Calculator handle flings use the release velocity to choose the snap point: a flick down collapses an expanded panel to compact, a flick up expands it, and catching the handle mid-spring stops the old animation.
 - The animation speed slider now also scales the staggered tile and FAB-menu appearance delays, while the calculator caret blinks in real time and ignores the speed.
 - Navigation layout no longer flashes the default order before the persisted one when opened, and a way-over-limit drop flashes the counter red once, fades it out and shakes it horizontally with a reject haptic.
+- The Fan editor rebuilds its flat list on every drop so the Available placeholder returns after the last type moves into Sectors, letting types be dragged back to the lower list again.
 
 ## [0.9.1] - 2026-12-12
 

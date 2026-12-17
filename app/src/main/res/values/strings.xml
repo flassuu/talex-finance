@@ -676,15 +676,15 @@
     <string name="settings_appearance_hint">Theme, color and motion</string>
     <string name="settings_navigation_title">Navigation</string>
     <string name="settings_navigation_hint">Dock, FAB and hidden zones</string>
-    <string name="settings_navigation_drag_hint">Drag the handle to reorder. The order sets the dock and FAB.</string>
+    <string name="settings_navigation_drag_hint">Drag the handle to reorder. Drag destinations between zones to choose where they appear.</string>
     <string name="settings_nav_zone_dock">Dock</string>
     <string name="settings_nav_zone_fab">FAB menu</string>
     <string name="settings_nav_zone_hidden">Hidden</string>
-    <string name="settings_nav_zone_empty">Nothing here</string>
+    <string name="settings_nav_zone_empty">No items</string>
     <string name="settings_navigation_move_up">Move up</string>
     <string name="settings_navigation_move_down">Move down</string>
     <string name="settings_navigation_move_zone">Move to another zone</string>
-    <string name="settings_navigation_reset">Reset to default</string>
+    <string name="settings_layout_reset">Reset to default</string>
     <string name="settings_currency_title">Currency &amp; Rates</string>
     <string name="settings_currency_hint">Base currency and rates</string>
     <string name="settings_categories_hint">Create, edit and archive</string>
@@ -712,13 +712,13 @@
     <string name="settings_navigation_pick">Choose a destination</string>
     <string name="settings_fan_title">Quick-add fan</string>
     <string name="settings_fan_hint">Types around the plus button</string>
-    <string name="settings_fan_subtitle">Navigation</string>
+
     <string name="settings_layouts_title">Layouts</string>
     <string name="settings_layouts_hint">Overview, navigation, fan and calculator</string>
     <string name="settings_layouts_overview_hint">Blocks, order and visibility</string>
     <string name="settings_calculator_title">Calculator</string>
     <string name="settings_calculator_hint">Keypad, size and auto-open</string>
-    <string name="settings_calculator_subtitle">Layouts</string>
+
     <string name="calculator_section_keypad">Keypad</string>
     <string name="calculator_section_behaviour">Behaviour</string>
     <string name="calculator_layout_title">Digit layout</string>
@@ -731,14 +731,10 @@
     <string name="calculator_size_expanded">Larger</string>
     <string name="calculator_auto_open_title">Auto-open on new transaction</string>
     <string name="calculator_auto_open_hint">Show the calculator as soon as a transaction form opens</string>
-    <string name="settings_fan_description">Hold the plus button and swipe up, then release on a sector to open that transaction type. Choose two to five sectors and drag the handles to order them from left to right; drag types between the two lists to add or remove them.</string>
+    <string name="settings_fan_description">Drag the handle to reorder. Drag types between Sectors and Available to add or remove them.</string>
     <string name="settings_fan_sectors">Sectors</string>
-    <string name="settings_fan_available">Add a type</string>
-    <string name="settings_fan_limits">Keep between two and five sectors</string>
-    <string name="settings_fan_all_active">All types are active</string>
-    <string name="settings_fan_reset">Reset the fan</string>
-    <string name="settings_fan_remove">Remove from the fan</string>
-    <string name="settings_fan_add">Add to the fan</string>
+    <string name="settings_fan_available">Available</string>
+    <string name="settings_fan_all_active">No available types</string>
     <string name="quick_add_fan_hint">Swipe up for types</string>
     <string name="quick_add_fan_action">Add: %1$s</string>
     <string name="cd_search_history">Search history</string>
@@ -800,10 +796,9 @@
     <string name="cd_chart_net_worth">Net worth chart. Latest %1$s.</string>
     <string name="cd_chart_categories">Top category breakdown across %1$d categories.</string>
     <string name="cd_chart_sparkline">Net worth over the last %1$d days. Latest %2$s.</string>
-    <string name="overview_layout_title">Overview layout</string>
+    <string name="overview_layout_title">Overview</string>
     <string name="overview_layout_empty">Every block is hidden. Turn them on in Settings > Layouts.</string>
-    <string name="overview_layout_reset">Reset to default</string>
-    <string name="overview_layout_hint">Drag the handle to reorder. The switch hides a block.</string>
+    <string name="overview_layout_hint">Drag the handle to reorder. Drag blocks between Active and Inactive to show or hide them.</string>
     <string name="overview_block_net_worth">Net worth</string>
     <string name="overview_block_capital">Capital split</string>
     <string name="overview_block_profile">Capital profile</string>
@@ -922,5 +917,5 @@
     <string name="overview_layout_active">Active</string>
     <string name="overview_layout_inactive">Inactive</string>
     <string name="overview_layout_active_empty">No active blocks</string>
-    <string name="overview_layout_inactive_empty">Nothing hidden</string>
+    <string name="overview_layout_inactive_empty">No inactive blocks</string>
 </resources>

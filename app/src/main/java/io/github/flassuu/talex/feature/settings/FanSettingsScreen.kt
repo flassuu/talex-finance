@@ -1,8 +1,6 @@
 package io.github.flassuu.talex.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,11 +15,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DragHandle
-import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -92,10 +87,6 @@ private sealed interface FanSlot {
     data class Reset(val placeholder: Boolean = false) : FanSlot {
         override val key = "reset"
     }
-
-    data class Limits(val placeholder: Boolean = false) : FanSlot {
-        override val key = "limits"
-    }
 }
 
 private data class FanLists(
@@ -116,7 +107,6 @@ private fun buildFanSlots(
     } else {
         available.forEach { add(FanSlot.Type(it, FanZone.AVAILABLE)) }
     }
-    add(FanSlot.Limits())
     add(FanSlot.Reset())
 }
 
@@ -203,8 +193,10 @@ fun FanSettingsScreen(
     val available = current.available
 
     fun commitSlots(next: List<FanSlot>) {
-        slotsState.value = next
-        viewModel.setFan(slotsToLists(next).active)
+        val lists = slotsToLists(next)
+        // Rebuild the canonical flat list so an empty zone regains its placeholder.
+        slotsState.value = buildFanSlots(lists.active, lists.available)
+        viewModel.setFan(lists.active)
     }
 
     fun moveWithin(zone: FanZone, type: QuickAddType, delta: Int) {
@@ -258,7 +250,7 @@ fun FanSettingsScreen(
         topBar = {
             TalexLargeTopBar(
                 title = stringResource(R.string.settings_fan_title),
-                subtitle = stringResource(R.string.settings_fan_subtitle),
+                subtitle = stringResource(R.string.settings_layouts_title),
                 onBack = onBack,
             )
         },
@@ -277,20 +269,14 @@ fun FanSettingsScreen(
         ) {
             items(slotsState.value, key = { it.key }) { slot ->
                 when (slot) {
-                    is FanSlot.Intro -> Column(
-                        modifier = Modifier.padding(bottom = paddings.small),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_fan_description),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    is FanSlot.Intro -> LayoutEditorHint(
+                        text = stringResource(R.string.settings_fan_description),
+                        paddings = paddings,
+                    )
 
                     is FanSlot.Header -> {
                         val sectorsHeader = slot.zone == FanZone.ACTIVE
-                        FanHeader(
+                        LayoutZoneHeader(
                             title = if (sectorsHeader) {
                                 stringResource(R.string.settings_fan_sectors)
                             } else {
@@ -315,7 +301,7 @@ fun FanSettingsScreen(
                                 type = slot.type,
                                 zone = slot.zone,
                                 height = rowHeight,
-                                shape = fanRowShape(index, zoneList.size),
+                                shape = layoutRowShape(index, zoneList.size),
                                 isDragging = isDragging,
                                 paddings = paddings,
                                 onMoveUp = { moveWithin(slot.zone, slot.type, -1) },
@@ -344,108 +330,22 @@ fun FanSettingsScreen(
                     }
 
                     is FanSlot.Placeholder -> ReorderableItem(reorderState, key = slot.key) {
-                        FanPlaceholderRow(
+                        LayoutEmptyRow(
+                            text = stringResource(R.string.settings_fan_all_active),
                             height = rowHeight,
                             paddings = paddings,
                         )
                     }
 
-                    is FanSlot.Limits -> Text(
-                        text = stringResource(R.string.settings_fan_limits),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = paddings.small),
-                    )
-
-                    is FanSlot.Reset -> FilledTonalButton(
+                    is FanSlot.Reset -> LayoutResetButton(
                         onClick = {
                             haptics?.perform(Feel.Confirm)
                             viewModel.resetFan()
                             slotsState.value = buildFanSlots(QuickAddType.DEFAULT_ORDER)
                         },
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        shape = RoundedCornerShape(20.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.RestartAlt,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.width(paddings.small))
-                        Text(stringResource(R.string.settings_fan_reset))
-                    }
+                    )
                 }
             }
-        }
-    }
-}
-
-private fun fanRowShape(index: Int, count: Int): Shape = when {
-    count <= 1 || index == count - 1 -> RoundedCornerShape(
-        topStart = 4.dp,
-        topEnd = 4.dp,
-        bottomStart = 24.dp,
-        bottomEnd = 24.dp,
-    )
-
-    else -> RoundedCornerShape(4.dp)
-}
-
-@Composable
-private fun FanHeader(
-    title: String,
-    count: Int,
-    limit: Int?,
-    alertKey: Int,
-    height: Dp,
-    paddings: TalexPaddings,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth().height(height),
-        shape = RoundedCornerShape(
-            topStart = 24.dp,
-            topEnd = 24.dp,
-            bottomStart = 4.dp,
-            bottomEnd = 4.dp,
-        ),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = paddings.medium),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-            )
-            LayoutCountBadge(count = count, limit = limit, alertKey = alertKey)
-        }
-    }
-}
-
-@Composable
-private fun FanPlaceholderRow(height: Dp, paddings: TalexPaddings) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().height(height),
-        shape = RoundedCornerShape(
-            topStart = 4.dp,
-            topEnd = 4.dp,
-            bottomStart = 24.dp,
-            bottomEnd = 24.dp,
-        ),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Box(
-            modifier = Modifier.fillMaxSize().padding(horizontal = paddings.medium),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Text(
-                text = stringResource(R.string.settings_fan_all_active),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
@@ -466,8 +366,9 @@ private fun FanTypeRow(
     val label = stringResource(type.labelRes)
     val moveUp = stringResource(R.string.settings_navigation_move_up)
     val moveDown = stringResource(R.string.settings_navigation_move_down)
-    val zoneAction = stringResource(
-        if (zone == FanZone.ACTIVE) R.string.settings_fan_remove else R.string.settings_fan_add,
+    val targetZone = if (zone == FanZone.ACTIVE) FanZone.AVAILABLE else FanZone.ACTIVE
+    val zoneAction = stringResource(R.string.settings_navigation_move_zone) + ": " + stringResource(
+        if (targetZone == FanZone.ACTIVE) R.string.settings_fan_sectors else R.string.settings_fan_available,
     )
     val actions = listOf(
         CustomAccessibilityAction(zoneAction) { onMoveToZone(); true },

@@ -1,7 +1,6 @@
 package io.github.flassuu.talex.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,11 +15,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DragHandle
-import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -343,7 +338,7 @@ fun NavigationSettingsScreen(
         topBar = {
             TalexLargeTopBar(
                 title = stringResource(R.string.settings_navigation_title),
-                subtitle = stringResource(R.string.settings_appearance_subtitle),
+                subtitle = stringResource(R.string.settings_layouts_title),
                 onBack = onBack,
             )
         },
@@ -362,28 +357,22 @@ fun NavigationSettingsScreen(
         ) {
             items(slotsState.value, key = { it.key }) { slot ->
                 when (slot) {
-                    NavSlot.Hint -> {
-                        Text(
-                            text = stringResource(R.string.settings_navigation_drag_hint),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = paddings.small),
-                        )
-                    }
+                    NavSlot.Hint -> LayoutEditorHint(
+                        text = stringResource(R.string.settings_navigation_drag_hint),
+                        paddings = paddings,
+                    )
 
-                    is NavSlot.Header -> {
-                        ZoneHeader(
-                            zone = slot.zone,
-                            count = zoneCounts[slot.zone] ?: 0,
-                            limit = if (slot.zone == NavZone.DOCK) DOCK_CAPACITY else null,
-                            alertKey = if (slot.zone == NavZone.DOCK) dockAlert else 0,
-                            height = headerHeight,
-                            paddings = paddings,
-                            modifier = Modifier.padding(
-                                top = if (slot.zone == NavZone.DOCK) 0.dp else 14.dp,
-                            ),
-                        )
-                    }
+                    is NavSlot.Header -> LayoutZoneHeader(
+                        title = zoneLabel(slot.zone),
+                        count = zoneCounts[slot.zone] ?: 0,
+                        limit = if (slot.zone == NavZone.DOCK) DOCK_CAPACITY else null,
+                        alertKey = if (slot.zone == NavZone.DOCK) dockAlert else 0,
+                        height = headerHeight,
+                        paddings = paddings,
+                        modifier = Modifier.padding(
+                            top = if (slot.zone == NavZone.DOCK) 0.dp else 14.dp,
+                        ),
+                    )
 
                     is NavSlot.Route -> {
                         val destination = NavDestination.fromRoute(slot.route)
@@ -427,101 +416,25 @@ fun NavigationSettingsScreen(
 
                     is NavSlot.Placeholder -> {
                         ReorderableItem(reorderState, key = slot.key) {
-                            EmptyZoneRow(height = rowHeight, paddings = paddings)
+                            LayoutEmptyRow(
+                                text = stringResource(R.string.settings_nav_zone_empty),
+                                height = rowHeight,
+                                paddings = paddings,
+                            )
                         }
                     }
 
                     NavSlot.Reset -> {
-                        FilledTonalButton(
+                        LayoutResetButton(
                             onClick = {
                                 haptics?.perform(Feel.Confirm)
                                 viewModel.resetNavigation()
                                 slotsState.value = buildSlots(NavigationSetup())
                             },
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
-                            shape = RoundedCornerShape(20.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.RestartAlt,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(Modifier.width(paddings.small))
-                            Text(stringResource(R.string.settings_navigation_reset))
-                        }
+                        )
                     }
                 }
             }
-        }
-    }
-}
-
-private fun rowShape(index: Int, count: Int): Shape = when {
-    count <= 1 || index == count - 1 -> RoundedCornerShape(
-        topStart = 4.dp,
-        topEnd = 4.dp,
-        bottomStart = 24.dp,
-        bottomEnd = 24.dp,
-    )
-
-    else -> RoundedCornerShape(4.dp)
-}
-
-@Composable
-private fun ZoneHeader(
-    zone: NavZone,
-    count: Int,
-    limit: Int?,
-    alertKey: Int,
-    height: Dp,
-    paddings: TalexPaddings,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth().height(height),
-        shape = RoundedCornerShape(
-            topStart = 24.dp,
-            topEnd = 24.dp,
-            bottomStart = 4.dp,
-            bottomEnd = 4.dp,
-        ),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = paddings.medium),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = zoneLabel(zone),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-            )
-            LayoutCountBadge(count = count, limit = limit, alertKey = alertKey)
-        }
-    }
-}
-
-@Composable
-private fun EmptyZoneRow(height: Dp, paddings: TalexPaddings) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().height(height),
-        shape = RoundedCornerShape(
-            topStart = 4.dp,
-            topEnd = 4.dp,
-            bottomStart = 24.dp,
-            bottomEnd = 24.dp,
-        ),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Box(
-            modifier = Modifier.fillMaxSize().padding(horizontal = paddings.medium),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Text(
-                text = stringResource(R.string.settings_nav_zone_empty),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
@@ -563,7 +476,7 @@ private fun DestinationRow(
     }
     Surface(
         modifier = modifier.fillMaxWidth().height(height),
-        shape = rowShape(index, count),
+        shape = layoutRowShape(index, count),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = if (isDragging) 6.dp else 0.dp,
         shadowElevation = if (isDragging) 10.dp else 0.dp,

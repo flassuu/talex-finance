@@ -470,7 +470,7 @@ type, so a refund, a transfer or a split is one release away instead of two taps
   with TalkBack without the gesture.
 - **Configuration.** **Settings ▸ Layouts ▸ Quick-add fan** lists two to five
   active sectors and the remaining types, all with drag handles; dragging a type
-  between the Sectors and Add a type zones adds or removes it while keeping the
+  between the Sectors and Available zones adds or removes it while keeping the
   fan within two to five sectors. The default is Transfer, Expense, Income,
   Refund. The order and the set live in plaintext preferences (the ADR-0034
   pattern).
@@ -558,11 +558,11 @@ depth for power users"):
 - **Available blocks:** Net Worth hero, Capital (Works / Idle / Lost),
   Investments, Expenses by category, Income vs expenses, Budgets progress, Goals,
   Assets & liabilities, Subscriptions and a compact Insights summary.
-- **Layout editor:** opened from **Settings ▸ Layouts ▸ Overview layout** (the
-  Overview top bar no longer carries an edit action), it lists the blocks with
-  drag handles, a per-block visibility switch and a `Reset to default` action.
-  Reordering uses the same drag physics as the navigation editor, and the empty
-  state points to **Settings ▸ Layouts**.
+- **Layout editor:** opened from **Settings ▸ Layouts ▸ Overview** (the Overview
+  top bar no longer carries an edit action), it lists the blocks with drag
+  handles in Active and Inactive zones and a `Reset to default` action. Dragging
+  a block between the zones shows or hides it with the same drag physics as the
+  other layout editors, and the empty state points to **Settings ▸ Layouts**.
 - **Persistence:** the order and visibility live in plaintext preferences
   (the ADR-0034 pattern), not in the encrypted database — it is UI chrome, not
   financial data.
@@ -699,7 +699,7 @@ view:
    - Three segmented groups (`2.dp` intra-group gap, `14.dp` inter-group spacing):
      - **Group 1 – Experience & Finance:**
        - **Appearance** (*Theme, Dynamic color, Pure black, Blur, Font, Haptics*) -> opens `AppearanceSettingsScreen`.
-       - **Layouts** (*Overview, navigation, fan and calculator*) -> opens `LayoutsSettingsScreen`, which lists **Overview layout** (`OverviewLayoutScreen`), **Navigation** (`NavigationSettingsScreen`), **Quick-add fan** (`FanSettingsScreen`) and **Calculator** (`CalculatorSettingsScreen`).
+       - **Layouts** (*Overview, navigation, fan and calculator*) -> opens `LayoutsSettingsScreen`, which lists **Overview** (`OverviewLayoutScreen`), **Navigation** (`NavigationSettingsScreen`), **Quick-add fan** (`FanSettingsScreen`) and **Calculator** (`CalculatorSettingsScreen`).
        - **Currency & Rates** (*Base currency, Exchange rates, Auto-refresh*) -> opens `RatesScreen` / `ChangeBaseCurrencyScreen`.
        - **Categories** (*Create, edit, unnecessary flag, archive*) -> opens `CategoriesScreen`.
        - **Labels** (*Rename and delete labels*) -> opens `LabelsScreen`.
@@ -733,19 +733,23 @@ view:
        intact. The calculator caret blink is real-time and ignores the speed.
        The haptic feedback switch is in the same section.
 
-- **Layout editor counters and rows:** the Overview layout, Navigation and
-  Quick-add fan editors share one row geometry, rounded group shapes and drag
-  handle; the 48 dp count pill fixes the trailing axis so every row handle
-  centers under it, including two-digit and `count/limit` pills. In Fan both
-  zones carry handles and drag between them; an empty available list shows a
-  placeholder. Every zone header shows a `LayoutCountBadge`: Dock shows
-  `count/3`, FAB and Hidden show plain counts; Fan Sectors shows `count/5` and
-  Add a type shows the remaining count; Overview Active and Inactive show plain
-  counts. Trying to push past a limit returns the extra item to another zone (or
-  keeps a Fan sector in place below two), plays `Feel.Reject`, and lights the
-  counter red once before fading out while shaking it horizontally with a damped
-  decay. Navigation opens directly on the persisted order instead of flashing
-  the default order.
+- **Layout editor counters and rows:** the Overview, Navigation and Quick-add
+  fan editors share one scaffold and row geometry: a `Layouts` subtitle, one
+  short `Drag the handle to reorder...` hint, rounded group shapes, the same
+  section headers, empty rows and drag handle, and a `Reset to default` button
+  with the same top gap. The 48 dp count pill fixes the trailing axis so every
+  row handle centers under it, including two-digit and `count/limit` pills. In
+  Fan both Sectors and Available carry handles and drag between them; an empty
+  Available list shows a placeholder, and every drop rebuilds the canonical slot
+  list so the placeholder returns and the last type can be dragged back out.
+  Every zone header shows a `LayoutCountBadge`: Dock shows `count/3`, FAB and
+  Hidden show plain counts; Fan Sectors shows `count/5` and Available shows the
+  remaining count; Overview Active and Inactive show plain counts. Trying to
+  push past a limit returns the extra item to another zone (or keeps a Fan
+  sector in place below two), plays `Feel.Reject`, and lights the counter red
+  once before fading out while shaking it horizontally with a damped decay.
+  Navigation opens directly on the persisted order instead of flashing the
+  default order.
 - **Settings sub-screens** follow the same pattern: the shared `SettingsSection`
   heading groups each screen into labelled sections (Layouts: Overview,
   Navigation, Quick-add fan, Calculator; Calculator: Keypad, Behaviour;

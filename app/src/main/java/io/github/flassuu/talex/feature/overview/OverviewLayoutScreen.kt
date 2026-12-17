@@ -1,27 +1,19 @@
 package io.github.flassuu.talex.feature.overview
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DragHandle
-import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +27,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -52,7 +43,11 @@ import io.github.flassuu.talex.data.preferences.OverviewLayout
 import io.github.flassuu.talex.core.appearance.LocalTalexPaddings
 import io.github.flassuu.talex.core.appearance.TalexPaddings
 import io.github.flassuu.talex.data.preferences.OverviewPreferences
-import io.github.flassuu.talex.feature.settings.LayoutCountBadge
+import io.github.flassuu.talex.feature.settings.LayoutEditorHint
+import io.github.flassuu.talex.feature.settings.LayoutEmptyRow
+import io.github.flassuu.talex.feature.settings.LayoutResetButton
+import io.github.flassuu.talex.feature.settings.LayoutZoneHeader
+import io.github.flassuu.talex.feature.settings.layoutRowShape
 import io.github.flassuu.talex.ui.component.DockClearance
 import io.github.flassuu.talex.ui.component.TalexLargeTopBar
 import io.github.flassuu.talex.ui.haptics.Feel
@@ -184,17 +179,6 @@ private fun applyMove(slots: List<BlockSlot>, from: LazyListItemInfo, to: LazyLi
     return mutable
 }
 
-private fun rowShape(index: Int, count: Int): Shape = when {
-    count <= 1 || index == count - 1 -> RoundedCornerShape(
-        topStart = 4.dp,
-        topEnd = 4.dp,
-        bottomStart = 24.dp,
-        bottomEnd = 24.dp,
-    )
-
-    else -> RoundedCornerShape(4.dp)
-}
-
 @Composable
 fun OverviewLayoutScreen(
     onBack: () -> Unit,
@@ -252,7 +236,7 @@ fun OverviewLayoutScreen(
         topBar = {
             TalexLargeTopBar(
                 title = stringResource(R.string.overview_layout_title),
-                subtitle = stringResource(R.string.settings_appearance_subtitle),
+                subtitle = stringResource(R.string.settings_layouts_title),
                 onBack = onBack,
             )
         },
@@ -271,15 +255,19 @@ fun OverviewLayoutScreen(
         ) {
             items(slotsState.value, key = { it.key }) { slot ->
                 when (slot) {
-                    BlockSlot.Hint -> Text(
+                    BlockSlot.Hint -> LayoutEditorHint(
                         text = stringResource(R.string.overview_layout_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = paddings.small),
+                        paddings = paddings,
                     )
 
-                    is BlockSlot.Header -> ZoneHeader(
-                        zone = slot.zone,
+                    is BlockSlot.Header -> LayoutZoneHeader(
+                        title = stringResource(
+                            if (slot.zone == BlockZone.ACTIVE) {
+                                R.string.overview_layout_active
+                            } else {
+                                R.string.overview_layout_inactive
+                            },
+                        ),
                         count = if (slot.zone == BlockZone.ACTIVE) {
                             current.active.size
                         } else {
@@ -325,81 +313,28 @@ fun OverviewLayoutScreen(
                     }
 
                     is BlockSlot.Placeholder -> ReorderableItem(reorderState, key = slot.key) {
-                        EmptyZoneRow(zone = slot.zone, height = rowHeight, paddings = paddings)
+                        LayoutEmptyRow(
+                            text = stringResource(
+                                if (slot.zone == BlockZone.ACTIVE) {
+                                    R.string.overview_layout_active_empty
+                                } else {
+                                    R.string.overview_layout_inactive_empty
+                                },
+                            ),
+                            height = rowHeight,
+                            paddings = paddings,
+                        )
                     }
 
-                    BlockSlot.Reset -> FilledTonalButton(
+                    BlockSlot.Reset -> LayoutResetButton(
                         onClick = {
                             haptics?.perform(Feel.Confirm)
                             viewModel.reset()
                             slotsState.value = buildSlots(OverviewLayout())
                         },
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        shape = RoundedCornerShape(20.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.RestartAlt,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.overview_layout_reset))
-                    }
+                    )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun ZoneHeader(
-    zone: BlockZone,
-    count: Int,
-    height: Dp,
-    paddings: TalexPaddings,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth().height(height),
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = paddings.medium),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(
-                    if (zone == BlockZone.ACTIVE) R.string.overview_layout_active
-                    else R.string.overview_layout_inactive,
-                ),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-            )
-            LayoutCountBadge(count = count)
-        }
-    }
-}
-
-@Composable
-private fun EmptyZoneRow(zone: BlockZone, height: Dp, paddings: TalexPaddings) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().height(height),
-        shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 24.dp, bottomEnd = 24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Box(
-            modifier = Modifier.fillMaxSize().padding(horizontal = paddings.medium),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Text(
-                text = stringResource(
-                    if (zone == BlockZone.ACTIVE) R.string.overview_layout_active_empty
-                    else R.string.overview_layout_inactive_empty,
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
@@ -437,7 +372,7 @@ private fun BlockRow(
     }
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = rowShape(index, count),
+        shape = layoutRowShape(index, count),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = if (isDragging) 6.dp else 0.dp,
         shadowElevation = if (isDragging) 8.dp else 0.dp,
