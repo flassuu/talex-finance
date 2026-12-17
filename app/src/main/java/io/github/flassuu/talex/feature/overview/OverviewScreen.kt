@@ -626,6 +626,7 @@ fun OverviewScreen(
                 )
             }
             TalexActionsCapsule(
+                modifier = Modifier.padding(end = 12.dp),
                 actions = listOf(
                     TalexCapsuleAction(
                         icon = if (amountsHidden) Icons.Outlined.VisibilityOff

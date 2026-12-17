@@ -489,7 +489,8 @@ visual hierarchy (D-043):
 
 1. **Top bar:** expressive `Overview` title (`headlineLarge` ExtraBold) on the
    left; a **Search history** shortcut and the shared three-dot action capsule
-   on the right. The capsule holds:
+   on the right, with a 12 dp trailing inset so the circle's right edge lines up
+   with the content tiles. The capsule holds:
    - **Hide/Show amounts** (`Visibility` / `VisibilityOff`, `Feel.ToggleOn/Off`);
    - **Month switcher** (`CalendarMonth`) toggling the month panel with the
      same expand-and-fade logic as the transaction filter bar;
