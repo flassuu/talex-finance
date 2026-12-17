@@ -327,6 +327,7 @@ private fun MainShell(
                 composable(Routes.OVERVIEW) {
                     OverviewScreen(
                         onOpenSearch = { navController.navigate(Routes.TRANSACTIONS_SEARCH) },
+                        onOpenLayout = { navController.navigate(Routes.OVERVIEW_LAYOUT) },
                     )
                 }
                 composable(Routes.OVERVIEW_LAYOUT) {

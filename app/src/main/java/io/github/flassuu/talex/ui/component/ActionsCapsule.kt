@@ -2,6 +2,7 @@ package io.github.flassuu.talex.ui.component
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -25,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -80,6 +82,11 @@ fun TalexActionsCapsule(
         animationSpec = tween(180),
         label = "actionsCapsule",
     )
+    val dotsRotation by animateFloatAsState(
+        targetValue = if (expanded) -90f else 0f,
+        animationSpec = tween(180),
+        label = "actionsCapsuleDots",
+    )
 
     Row(
         modifier = modifier
@@ -95,7 +102,14 @@ fun TalexActionsCapsule(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 actions.forEach { action ->
-                    IconButton(onClick = action.onClick, enabled = action.enabled) {
+                    IconButton(
+                        onClick = {
+                            haptics?.perform(Feel.Tap)
+                            setExpanded(false)
+                            action.onClick()
+                        },
+                        enabled = action.enabled,
+                    ) {
                         Icon(
                             imageVector = action.icon,
                             contentDescription = action.contentDescription,
@@ -116,6 +130,7 @@ fun TalexActionsCapsule(
                     if (expanded) R.string.entry_actions_collapse
                     else R.string.entry_actions_expand,
                 ),
+                modifier = Modifier.rotate(dotsRotation),
             )
         }
     }

@@ -798,6 +798,7 @@
     <string name="cd_chart_categories">Top category breakdown across %1$d categories.</string>
     <string name="cd_chart_sparkline">Net worth over the last %1$d days. Latest %2$s.</string>
     <string name="overview_layout_title">Overview</string>
+    <string name="overview_open_layout">Edit layout</string>
     <string name="overview_layout_empty">Every block is hidden. Turn them on in Settings > Layouts.</string>
     <string name="overview_layout_hint">Drag the handle to reorder. Drag blocks between Active and Inactive to show or hide them.</string>
     <string name="overview_block_net_worth">Net worth</string>

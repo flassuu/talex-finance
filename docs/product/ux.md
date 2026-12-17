@@ -314,8 +314,8 @@ centre and the pill and FAB share the available width:
 - **Container:** `64.dp` tall — the same height as the pill — and at least `64.dp`
   wide, shape `RoundedCornerShape(20.dp)` morphing to a true circle (`32 dp`
   corners on the `64 dp` box) when open,
-  `Modifier.frostedGlass(...)` tinted with `secondaryContainer` /
-  `primaryContainer`.
+  `Modifier.frostedGlass(...)`; the tint stays on the primary colour in both
+  closed and open states, with `onPrimary` content.
 - **Width is shared with the pill.** The FAB wraps its content; the pill takes the
   remaining width. When the FAB needs room for its active label it grows and the
   pill compresses (the gap between them stays `4.dp`); when a slot label needs
@@ -488,9 +488,10 @@ The Overview screen replaces the uniform stack of identical cards with a clear
 visual hierarchy (D-043):
 
 1. **Top bar:** expressive `Overview` title (`headlineLarge` ExtraBold) on the
-   left; quick-action icon buttons on the right:
+   left; a **Search history** shortcut and the shared three-dot action capsule
+   on the right. The capsule holds:
    - **Hide/Show amounts** (`Visibility` / `VisibilityOff`, `Feel.ToggleOn/Off`);
-   - **Search history** shortcut (jumps directly to full-history search).
+   - **Edit layout** shortcut (opens the Overview layout editor directly).
 2. **Insights entry point:** alerts, advice, motivation and forecasts live on a
    dedicated **Insights** screen reached from the dock or the FAB menu. The
    Overview stays a pure capital dashboard and no longer renders a banner or an
@@ -558,11 +559,12 @@ depth for power users"):
 - **Available blocks:** Net Worth hero, Capital (Works / Idle / Lost),
   Investments, Expenses by category, Income vs expenses, Budgets progress, Goals,
   Assets & liabilities, Subscriptions and a compact Insights summary.
-- **Layout editor:** opened from **Settings ▸ Layouts ▸ Overview** (the Overview
-  top bar no longer carries an edit action), it lists the blocks with drag
-  handles in Active and Inactive zones and a `Reset to default` action. Dragging
-  a block between the zones shows or hides it with the same drag physics as the
-  other layout editors, and the empty state points to **Settings ▸ Layouts**.
+- **Layout editor:** opened from **Settings ▸ Layouts ▸ Overview** or the
+  Overview top-bar capsule's **Edit layout** action, it lists the blocks with
+  drag handles in Active and Inactive zones and a `Reset to default` action.
+  Dragging a block between the zones shows or hides it with the same drag
+  physics as the other layout editors, and the empty state points to
+  **Settings ▸ Layouts**.
 - **Persistence:** the order and visibility live in plaintext preferences
   (the ADR-0034 pattern), not in the encrypted database — it is UI chrome, not
   financial data.
@@ -626,11 +628,15 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
      every key, `Feel.Tick` on a caret tap, `Feel.Confirm` on `✓`, and
      `Feel.Reject` with a shake on an invalid expression.
 5. **Top-bar actions capsule and dock confirmation:**
-   - The form's top-bar actions collapse into a plain three-dot icon button.
-     Tapping it grows a tonal capsule (`surfaceContainer`) behind `Save`, the
-     refund action when it applies and `Delete`, expanding from the right with a
-     horizontal expand-and-fade; a tap on the three-dot button folds them back,
-     and they collapse on their own after five quiet seconds.
+   - The shared `TalexActionsCapsule` turns top-bar actions into a plain
+     three-dot button that grows a tonal capsule (`surfaceContainer`) from the
+     right with a horizontal expand-and-fade; the three-dot icon rotates `90°`
+     counterclockwise into horizontal dots while open. It is used on the entry
+     form, account detail and Overview. Tapping the button folds it back, tapping
+     an action runs it and folds the capsule, and five quiet seconds collapse it
+     automatically.
+   - On the entry form the capsule holds `Save`, the refund action when it
+     applies and `Delete`.
    - Once the form holds a positive amount and a category (or a refund target or
      a transfer destination), the dock's centre `+` morphs into a confirmation
      check with a scale-and-fade. Tapping it saves the form, so a transaction can

@@ -797,6 +797,7 @@
     <string name="cd_chart_categories">Aufteilung der größten Kategorien über %1$d Kategorien.</string>
     <string name="cd_chart_sparkline">Nettovermögen der letzten %1$d Tage. Zuletzt %2$s.</string>
     <string name="overview_layout_title">Übersicht</string>
+    <string name="overview_open_layout">Layout bearbeiten</string>
     <string name="overview_layout_empty">Alle Blöcke sind ausgeblendet. Aktiviere sie in Einstellungen > Layouts.</string>
     <string name="overview_layout_hint">Ziehe am Griff, um die Reihenfolge zu ändern. Ziehe Blöcke zwischen Aktiv und Inaktiv, um sie ein- oder auszublenden.</string>
     <string name="overview_block_net_worth">Nettovermögen</string>

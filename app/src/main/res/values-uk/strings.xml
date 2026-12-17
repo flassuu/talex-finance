@@ -765,6 +765,7 @@
     <string name="settings_wipe_action">Видалити всі дані</string>
     <string name="slide_to_confirm_action">Підтвердити</string>
     <string name="overview_layout_title">Огляд</string>
+    <string name="overview_open_layout">Редагувати розкладку</string>
     <string name="overview_layout_empty">Усі блоки приховано. Увімкніть їх у Налаштування > Розкладки.</string>
     <string name="overview_layout_hint">Перетягніть за ручку, щоб змінити порядок. Перетягуйте блоки між Активні та Неактивні, щоб показати або приховати їх.</string>
     <string name="overview_block_net_worth">Чистий капітал</string>

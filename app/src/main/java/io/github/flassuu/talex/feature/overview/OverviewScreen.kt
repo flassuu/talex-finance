@@ -41,6 +41,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material.icons.outlined.ViewCarousel
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Card
@@ -99,6 +100,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import io.github.flassuu.talex.ui.component.LocalAmountsHidden
+import io.github.flassuu.talex.ui.component.TalexActionsCapsule
+import io.github.flassuu.talex.ui.component.TalexCapsuleAction
 import io.github.flassuu.talex.ui.component.TalexSheet
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.amountSemantics
@@ -592,6 +595,7 @@ fun OverviewScreen(
     viewModel: OverviewViewModel = hiltViewModel(),
     privacy: PrivacyViewModel = hiltViewModel(),
     onOpenSearch: () -> Unit = {},
+    onOpenLayout: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val layout by viewModel.layout.collectAsStateWithLifecycle()
@@ -608,16 +612,24 @@ fun OverviewScreen(
                     contentDescription = stringResource(R.string.cd_search_history),
                 )
             }
-            IconButton(onClick = privacy::toggle) {
-                Icon(
-                    imageVector = if (amountsHidden) Icons.Outlined.VisibilityOff
-                    else Icons.Outlined.Visibility,
-                    contentDescription = stringResource(
-                        if (amountsHidden) R.string.overview_show_amounts
-                        else R.string.overview_hide_amounts,
+            TalexActionsCapsule(
+                actions = listOf(
+                    TalexCapsuleAction(
+                        icon = if (amountsHidden) Icons.Outlined.VisibilityOff
+                        else Icons.Outlined.Visibility,
+                        contentDescription = stringResource(
+                            if (amountsHidden) R.string.overview_show_amounts
+                            else R.string.overview_hide_amounts,
+                        ),
+                        onClick = privacy::toggle,
                     ),
-                )
-            }
+                    TalexCapsuleAction(
+                        icon = Icons.Outlined.ViewCarousel,
+                        contentDescription = stringResource(R.string.overview_open_layout),
+                        onClick = onOpenLayout,
+                    ),
+                ),
+            )
         },
     ) { padding ->
         val visible = layout.visible
