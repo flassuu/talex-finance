@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.component.BalanceHeroCard
 import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.ui.component.TalexMenu
 import io.github.flassuu.talex.ui.component.TalexTextField
@@ -216,36 +217,10 @@ fun AssetsScreen(
             contentPadding = dockContentPadding(vertical = 8.dp),
         ) {
             item {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
-                        Text(
-                            text = stringResource(R.string.net_worth),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = formatMoney(state.netWorth),
-                            style = MaterialTheme.typography.displaySmall,
-                            color = if (state.netWorth.isNegative) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                            maxLines = 1,
-                            modifier = Modifier.amountSemantics(),
-                            autoSize = TextAutoSize.StepBased(
-                                minFontSize = 22.sp,
-                                maxFontSize = 36.sp,
-                                stepSize = 1.sp,
-                            ),
-                        )
-                    }
-                }
+                BalanceHeroCard(
+                    title = stringResource(R.string.net_worth),
+                    amount = state.netWorth,
+                )
             }
 
             item { SectionTitle(stringResource(R.string.assets_section)) }

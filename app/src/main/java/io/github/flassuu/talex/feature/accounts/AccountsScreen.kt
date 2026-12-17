@@ -18,13 +18,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.rounded.AccountBalance
@@ -42,7 +42,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -73,6 +73,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
+import io.github.flassuu.talex.ui.component.BalanceHeroCard
 import io.github.flassuu.talex.ui.component.TalexDialog
 import io.github.flassuu.talex.ui.component.TalexMenu
 import io.github.flassuu.talex.ui.component.TalexTextField
@@ -85,6 +86,7 @@ import io.github.flassuu.talex.ui.component.CurrencySelector
 import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.money.MoneyFormat
+import io.github.flassuu.talex.core.money.convertMinor
 import io.github.flassuu.talex.core.result.AppError
 import io.github.flassuu.talex.core.result.Outcome
 import io.github.flassuu.talex.domain.model.Account
@@ -149,6 +151,7 @@ class AccountsViewModel @Inject constructor(
         val saving: Boolean = false,
         val baseCurrency: CurrencyCode = CurrencyCode.EUR,
         val rates: List<Rate> = emptyList(),
+        val latestRates: Map<Pair<String, String>, String> = emptyMap(),
         val totalBalance: Money = Money.zero(CurrencyCode.EUR),
         val eligibleAccountCount: Int = 0,
         val includedAccountCount: Int = 0,
@@ -190,6 +193,7 @@ class AccountsViewModel @Inject constructor(
             saving = isSaving,
             baseCurrency = base,
             rates = rates,
+            latestRates = latestRates,
             totalBalance = computeTotalBalance(accounts, base, latestRates),
             eligibleAccountCount = eligible.size,
             includedAccountCount = eligible.count { it.includeInTotalBalance },
@@ -360,7 +364,7 @@ fun AccountsScreen(
                 .map { (type, accounts) -> type to accounts.sortedWith(comparator) }
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = dockContentPadding(vertical = 8.dp),
+                contentPadding = dockContentPadding(),
             ) {
                 item(key = "total-balance") {
                     TotalBalanceHero(
@@ -372,7 +376,12 @@ fun AccountsScreen(
                 }
                 grouped.forEach { (type, accounts) ->
                     item(key = "header-$type") {
-                        AccountGroupHeader(type = type, accounts = accounts)
+                        AccountGroupHeader(
+                            type = type,
+                            accounts = accounts,
+                            baseCurrency = state.baseCurrency,
+                            rates = state.latestRates,
+                        )
                     }
                     item(key = "group-$type") {
                         TalexSegmentedGroup {
@@ -434,11 +443,23 @@ private val accountTypeOrder = listOf(
 )
 
 @Composable
-private fun AccountGroupHeader(type: AccountType, accounts: List<Account>) {
+private fun AccountGroupHeader(
+    type: AccountType,
+    accounts: List<Account>,
+    baseCurrency: CurrencyCode,
+    rates: Map<Pair<String, String>, String>,
+) {
     val included = accounts.filter { it.countsTowardAnalytics }
-    val currencies = included.map { it.balance.currency }.distinct()
-    val subtotal = if (currencies.size == 1 && included.isNotEmpty()) {
-        included.fold(Money.zero(currencies.first())) { total, account -> total + account.balance }
+    val subtotal = if (included.isNotEmpty()) {
+        val total = included.sumOf { account ->
+            convertMinor(
+                account.balance.amountMinor,
+                account.balance.currency,
+                baseCurrency,
+                rates,
+            )
+        }
+        Money(total, baseCurrency)
     } else {
         null
     }
@@ -662,75 +683,32 @@ private fun TotalBalanceHero(
     eligibleCount: Int,
     onChooseAccounts: () -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        scheme.primaryContainer.copy(alpha = 0.42f),
-                        scheme.surfaceContainerLow,
-                    ),
-                ),
+    BalanceHeroCard(
+        title = stringResource(R.string.accounts_total_balance),
+        amount = total,
+        caption = if (eligibleCount > 0) {
+            pluralStringResource(
+                R.plurals.accounts_total_balance_included,
+                includedCount,
+                includedCount,
+                eligibleCount,
             )
-            .border(1.dp, scheme.outlineVariant, RoundedCornerShape(28.dp))
-            .padding(20.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.accounts_total_balance),
-                style = MaterialTheme.typography.titleMedium,
-                color = scheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-            FilledTonalButton(
+        } else {
+            null
+        },
+        trailing = {
+            FilledTonalIconButton(
                 onClick = onChooseAccounts,
-                shape = RoundedCornerShape(20.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                shape = CircleShape,
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Tune,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.accounts_total_balance_choose),
-                    style = MaterialTheme.typography.labelMedium,
+                    imageVector = Icons.Outlined.Visibility,
+                    contentDescription = stringResource(R.string.accounts_total_balance_choose),
+                    modifier = Modifier.size(20.dp),
                 )
             }
-        }
-        Text(
-            text = formatMoney(total),
-            style = MaterialTheme.typography.displayMedium,
-            color = if (total.isNegative) scheme.error else scheme.onSurface,
-            maxLines = 1,
-            modifier = Modifier.amountSemantics(),
-            autoSize = TextAutoSize.StepBased(
-                minFontSize = 24.sp,
-                maxFontSize = 45.sp,
-                stepSize = 1.sp,
-            ),
-        )
-        if (eligibleCount > 0) {
-            Text(
-                text = pluralStringResource(
-                    R.plurals.accounts_total_balance_included,
-                    includedCount,
-                    includedCount,
-                    eligibleCount,
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
-    }
+        },
+    )
 }
 
 @Composable
