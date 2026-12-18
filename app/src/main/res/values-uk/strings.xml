@@ -249,7 +249,7 @@
     <string name="add_split_line">Додати частину</string>
     <string name="remove_split_line">Видалити частину</string>
     <string name="split_remaining">Залишилось</string>
-    <string name="split_total">Разом</string>
+    <string name="split_total">Загальна сума</string>
 
     <!-- Recurring -->
     <string name="recurring_title">Регулярні</string>

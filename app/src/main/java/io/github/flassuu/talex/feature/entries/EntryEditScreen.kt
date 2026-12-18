@@ -1319,11 +1319,18 @@ fun EntryEditScreen(
                     val totalMinor = form.lines.sumOf { line ->
                         MoneyFormat.parse(line.amount, currency)?.amountMinor ?: 0L
                     }
-                    val totalSigned = if (form.type == EntryType.EXPENSE) -totalMinor else totalMinor
-                    Text(
-                        text = stringResource(R.string.split_total) + ": " +
-                            formatMoney(Money(totalSigned, currency)),
-                        style = MaterialTheme.typography.titleMedium,
+                    val totalText = BigDecimal(totalMinor)
+                        .movePointLeft(currency.fractionDigits)
+                        .setScale(currency.fractionDigits, RoundingMode.UNNECESSARY)
+                        .toPlainString()
+                    HeroAmountCard(
+                        value = totalText,
+                        currency = currency,
+                        label = stringResource(R.string.split_total),
+                        onValueChange = {},
+                        enabled = false,
+                        accentContainer = amountAccent.first,
+                        accentContent = amountAccent.second,
                     )
                 } else {
                     HeroAmountCard(

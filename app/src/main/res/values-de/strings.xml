@@ -254,7 +254,7 @@
     <string name="add_split_line">Zeile hinzufügen</string>
     <string name="remove_split_line">Zeile entfernen</string>
     <string name="split_remaining">Verbleibend</string>
-    <string name="split_total">Gesamt</string>
+    <string name="split_total">Gesamtbetrag</string>
 
     <!-- Recurring -->
     <string name="recurring_title">Wiederkehrend</string>
