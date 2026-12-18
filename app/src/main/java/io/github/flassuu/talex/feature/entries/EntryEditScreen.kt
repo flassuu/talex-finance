@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -69,7 +70,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -219,6 +222,8 @@ class EntryEditViewModel @Inject constructor(
         val destinationAccountId: String? = null,
         val destinationAmount: String = "",
         val transferLinked: Boolean = true,
+        val transferRate: String = "",
+        val transferRateManual: Boolean = false,
         val error: AppError? = null,
     )
 
@@ -324,6 +329,7 @@ class EntryEditViewModel @Inject constructor(
                             transfer.destinationAmount.amountMinor,
                             transfer.destinationAmount.currency.fractionDigits,
                         ),
+                        transferRate = formatRate(transfer.rate, 4),
                         date = transfer.date,
                         description = transfer.description,
                         transferGroupId = transfer.id,
@@ -370,11 +376,17 @@ class EntryEditViewModel @Inject constructor(
             destinationAccountId = if (type == EntryType.TRANSFER) form.destinationAccountId else null,
             destinationAmount = if (type == EntryType.TRANSFER) form.destinationAmount else "",
             transferLinked = if (type == EntryType.TRANSFER) true else form.transferLinked,
+            transferRate = if (type == EntryType.TRANSFER) form.transferRate else "",
+            transferRateManual = if (type == EntryType.TRANSFER) form.transferRateManual else false,
         )
     }
 
     fun onDestinationAccountChange(id: String) = updateForm { form ->
-        resyncTransfer(form.copy(destinationAccountId = id, error = null), preferSource = true)
+        val next = refreshTransferRate(
+            form.copy(destinationAccountId = id, error = null),
+            autoFill = true,
+        )
+        resyncTransfer(next, preferSource = true)
     }
 
     fun onDestinationAmountChange(value: String) {
@@ -388,6 +400,16 @@ class EntryEditViewModel @Inject constructor(
     fun onTransferLinkedChange(linked: Boolean) = updateForm { form ->
         val next = form.copy(transferLinked = linked, error = null)
         if (next.type == EntryType.TRANSFER && linked) {
+            val rated = refreshTransferRate(next, autoFill = next.transferRate.isBlank())
+            resyncTransfer(rated, preferSource = rated.amount.isNotBlank())
+        } else {
+            next
+        }
+    }
+
+    fun onTransferRateChange(value: String) = updateForm { form ->
+        val next = form.copy(transferRate = value, transferRateManual = true, error = null)
+        if (next.type == EntryType.TRANSFER && next.transferLinked) {
             resyncTransfer(next, preferSource = next.amount.isNotBlank())
         } else {
             next
@@ -425,23 +447,51 @@ class EntryEditViewModel @Inject constructor(
         }
     }
 
+    private fun transferAccounts(form: FormState): Pair<Account, Account>? {
+        val accounts = _uiState.value.accounts
+        val source = accounts.firstOrNull { it.id == form.accountId } ?: return null
+        val destination = accounts.firstOrNull { it.id == form.destinationAccountId } ?: return null
+        return source to destination
+    }
+
+    private fun refreshTransferRate(form: FormState, autoFill: Boolean): FormState {
+        if (form.type != EntryType.TRANSFER) return form
+        val (source, destination) = transferAccounts(form) ?: return form
+        if (source.currency == destination.currency) {
+            return form.copy(transferRate = "", transferRateManual = false)
+        }
+        if (autoFill || !form.transferRateManual || form.transferRate.isBlank()) {
+            val rate = exchangeRate(
+                source.currency,
+                destination.currency,
+                _uiState.value.rates,
+                form.date,
+            )
+            return form.copy(
+                transferRate = rate?.let { formatRate(it, 4) }.orEmpty(),
+                transferRateManual = false,
+            )
+        }
+        return form
+    }
+
+    private fun parsedTransferRate(form: FormState): BigDecimal? =
+        form.transferRate.trim().replace(',', '.').toBigDecimalOrNull()
+            ?.takeIf { it.signum() > 0 }
+
     private fun syncFromSource(form: FormState): FormState {
         if (form.type != EntryType.TRANSFER || !form.transferLinked) return form
-        val accounts = _uiState.value.accounts
-        val source = accounts.firstOrNull { it.id == form.accountId } ?: return form
-        val destination = accounts.firstOrNull { it.id == form.destinationAccountId } ?: return form
+        val (source, destination) = transferAccounts(form) ?: return form
         if (form.amount.isBlank()) return form.copy(destinationAmount = "")
         val sourceMinor = parseMinor(form.amount, source.currency) ?: return form
         val destinationMinor = if (source.currency == destination.currency) {
             sourceMinor
         } else {
-            convertAtDate(
-                Money(sourceMinor, source.currency),
-                destination.currency,
-                _uiState.value.rates,
-                form.date,
-            )
-        } ?: return form
+            val rate = parsedTransferRate(form) ?: return form
+            BigDecimal(sourceMinor).multiply(rate)
+                .setScale(0, java.math.RoundingMode.HALF_UP)
+                .toLong()
+        }
         return form.copy(
             destinationAmount = amountToText(
                 abs(destinationMinor),
@@ -452,21 +502,16 @@ class EntryEditViewModel @Inject constructor(
 
     private fun syncFromDestination(form: FormState): FormState {
         if (form.type != EntryType.TRANSFER || !form.transferLinked) return form
-        val accounts = _uiState.value.accounts
-        val source = accounts.firstOrNull { it.id == form.accountId } ?: return form
-        val destination = accounts.firstOrNull { it.id == form.destinationAccountId } ?: return form
+        val (source, destination) = transferAccounts(form) ?: return form
         if (form.destinationAmount.isBlank()) return form.copy(amount = "")
         val destinationMinor = parseMinor(form.destinationAmount, destination.currency) ?: return form
         val sourceMinor = if (source.currency == destination.currency) {
             destinationMinor
         } else {
-            convertAtDate(
-                Money(destinationMinor, destination.currency),
-                source.currency,
-                _uiState.value.rates,
-                form.date,
-            )
-        } ?: return form
+            val rate = parsedTransferRate(form) ?: return form
+            BigDecimal(destinationMinor).divide(rate, 0, java.math.RoundingMode.HALF_UP)
+                .toLong()
+        }
         return form.copy(
             amount = amountToText(abs(sourceMinor), source.currency.fractionDigits),
         )
@@ -502,13 +547,15 @@ class EntryEditViewModel @Inject constructor(
     }
 
     fun onAccountChange(id: String) = updateForm { form ->
-        resyncTransfer(form.copy(accountId = id, error = null), preferSource = true)
+        val next = refreshTransferRate(form.copy(accountId = id, error = null), autoFill = true)
+        resyncTransfer(next, preferSource = true)
     }
 
     fun onCategoryChange(id: String?) = updateForm { it.copy(categoryId = id) }
 
     fun onDateChange(date: LocalDate) = updateForm { form ->
-        resyncTransfer(form.copy(date = date), preferSource = true)
+        val next = refreshTransferRate(form.copy(date = date), autoFill = true)
+        resyncTransfer(next, preferSource = true)
     }
 
     fun onDescriptionChange(value: String) = updateForm { it.copy(description = value, error = null) }
@@ -1029,18 +1076,30 @@ fun EntryEditScreen(
     val currentEditing by rememberUpdatedState(state.editing)
     val selectedAccount = state.accounts.firstOrNull { it.id == form.accountId }
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val expenseBase = if (isDark) Color(0xFFFF8A80) else Color(0xFFB71C1C)
+    val incomeBase = if (isDark) Color(0xFF7BD88F) else Color(0xFF2E7D32)
+    val transferBase = if (isDark) Color(0xFFB39DDB) else Color(0xFF5E35B1)
+    val refundBase = if (isDark) Color(0xFFE0B45C) else Color(0xFF8A5A00)
     val accentBase = when {
-        form.type == EntryType.INCOME ->
-            if (isDark) Color(0xFF7BD88F) else Color(0xFF2E7D32)
-        form.type == EntryType.TRANSFER ->
-            if (isDark) Color(0xFFB39DDB) else Color(0xFF5E35B1)
-        form.type == EntryType.REFUND ->
-            if (isDark) Color(0xFFE0B45C) else Color(0xFF8A5A00)
-        else ->
-            if (isDark) Color(0xFFFF8A80) else Color(0xFFB71C1C)
+        form.type == EntryType.INCOME -> incomeBase
+        form.type == EntryType.TRANSFER -> transferBase
+        form.type == EntryType.REFUND -> refundBase
+        else -> expenseBase
     }
     // Red for spending, green for income, violet for transfer, amber for a refund.
     val amountAccent = accentBase.copy(alpha = 0.22f) to accentBase
+    val expenseAccent = expenseBase.copy(alpha = 0.22f) to expenseBase
+    val incomeAccent = incomeBase.copy(alpha = 0.22f) to incomeBase
+    val sentAccent = if (form.type == EntryType.TRANSFER && !form.transferLinked) {
+        expenseAccent
+    } else {
+        amountAccent
+    }
+    val receivedAccent = if (form.type == EntryType.TRANSFER && !form.transferLinked) {
+        incomeAccent
+    } else {
+        amountAccent
+    }
     val selectedCategory = state.categories.firstOrNull { it.id == form.categoryId }
     val accountText = selectedAccount?.let { it.name + " (" + it.currency.value + ")" }
         ?: stringResource(R.string.entry_account_label)
@@ -1200,41 +1259,27 @@ fun EntryEditScreen(
                 }
                 val sourceCurrency = selectedAccount?.currency
                 val destinationCurrency = destination?.currency
-                val rate = if (
-                    sourceCurrency != null &&
-                    destinationCurrency != null &&
-                    sourceCurrency != destinationCurrency
-                ) {
-                    exchangeRate(sourceCurrency, destinationCurrency, state.rates, form.date)
-                } else {
-                    null
-                }
-                SelectorField(
-                    label = stringResource(R.string.transfer_source_account_label),
-                    value = accountText,
-                    onClick = { showAccountPicker = true },
-                )
                 HeroAmountCard(
                     value = form.amount,
                     currency = sourceCurrency ?: CurrencyCode.EUR,
                     label = stringResource(R.string.transfer_source_amount_label),
                     onValueChange = viewModel::onAmountChange,
                     isError = form.error == AppError.AMOUNT_INVALID,
-                    accentContainer = amountAccent.first,
-                    accentContent = amountAccent.second,
+                    accentContainer = sentAccent.first,
+                    accentContent = sentAccent.second,
+                )
+                SelectorField(
+                    label = stringResource(R.string.transfer_source_account_label),
+                    value = accountText,
+                    onClick = { showAccountPicker = true },
                 )
                 TransferRateRow(
                     linked = form.transferLinked,
                     fromCurrency = sourceCurrency,
                     toCurrency = destinationCurrency,
-                    rate = rate,
+                    rateText = form.transferRate,
                     onLinkedChange = viewModel::onTransferLinkedChange,
-                )
-                SelectorField(
-                    label = stringResource(R.string.transfer_destination_account_label),
-                    value = destination?.let { it.name + " (" + it.currency.value + ")" }
-                        ?: stringResource(R.string.transfer_destination_account_label),
-                    onClick = { showDestinationPicker = true },
+                    onRateChange = viewModel::onTransferRateChange,
                 )
                 HeroAmountCard(
                     value = form.destinationAmount,
@@ -1242,8 +1287,14 @@ fun EntryEditScreen(
                     label = stringResource(R.string.transfer_destination_amount_label),
                     onValueChange = viewModel::onDestinationAmountChange,
                     isError = form.error == AppError.AMOUNT_INVALID,
-                    accentContainer = amountAccent.first,
-                    accentContent = amountAccent.second,
+                    accentContainer = receivedAccent.first,
+                    accentContent = receivedAccent.second,
+                )
+                SelectorField(
+                    label = stringResource(R.string.transfer_destination_account_label),
+                    value = destination?.let { it.name + " (" + it.currency.value + ")" }
+                        ?: stringResource(R.string.transfer_destination_account_label),
+                    onClick = { showDestinationPicker = true },
                 )
                 TalexTextField(
                     value = form.description,
@@ -1785,65 +1836,115 @@ private fun TransferRateRow(
     linked: Boolean,
     fromCurrency: CurrencyCode?,
     toCurrency: CurrencyCode?,
-    rate: BigDecimal?,
+    rateText: String,
     onLinkedChange: (Boolean) -> Unit,
+    onRateChange: (String) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val differentCurrencies =
+        fromCurrency != null && toCurrency != null && fromCurrency != toCurrency
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(scheme.surfaceContainerLow)
+            .padding(4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         RateModeButton(
             active = linked,
             icon = Icons.Outlined.KeyboardArrowDown,
             contentDescription = stringResource(R.string.transfer_rate_linked),
             onClick = { onLinkedChange(true) },
+            modifier = Modifier.weight(0.24f).fillMaxHeight(),
         )
+        Box(
+            modifier = Modifier
+                .weight(0.52f)
+                .height(48.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(
+                    if (differentCurrencies) scheme.surfaceContainerHigh else Color.Transparent,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (differentCurrencies && fromCurrency != null && toCurrency != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                ) {
+                    Text(
+                        text = "1 ${fromCurrency.value} =",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                    BasicTextField(
+                        value = rateText,
+                        onValueChange = onRateChange,
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.titleMedium.copy(
+                            color = scheme.onSurface,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        ),
+                        cursorBrush = SolidColor(scheme.primary),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.width(62.dp),
+                        decorationBox = { inner ->
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(scheme.surfaceContainer)
+                                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (rateText.isEmpty()) {
+                                    Text(
+                                        text = "0",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = scheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                    )
+                                }
+                                inner()
+                            }
+                        },
+                    )
+                    Text(
+                        text = toCurrency.value,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
         RateModeButton(
             active = !linked,
             icon = Icons.Outlined.Close,
             contentDescription = stringResource(R.string.transfer_rate_unlinked),
             onClick = { onLinkedChange(false) },
+            modifier = Modifier.weight(0.24f).fillMaxHeight(),
         )
-        if (
-            fromCurrency != null &&
-            toCurrency != null &&
-            fromCurrency != toCurrency &&
-            rate != null
-        ) {
-            Text(
-                text = stringResource(
-                    R.string.transfer_rate_format,
-                    fromCurrency.value,
-                    formatRate(rate, 4),
-                    toCurrency.value,
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (linked) scheme.onSurface else scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-        }
     }
 }
 
 @Composable
 private fun RateModeButton(
     active: Boolean,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(
-                if (active) scheme.surfaceContainerHigh else Color.Transparent,
-            )
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (active) scheme.surfaceContainerHigh else Color.Transparent)
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -1851,6 +1952,7 @@ private fun RateModeButton(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = if (active) scheme.onSurface else scheme.onSurfaceVariant.copy(alpha = 0.55f),
+            modifier = Modifier.size(26.dp),
         )
     }
 }

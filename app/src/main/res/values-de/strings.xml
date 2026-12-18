@@ -241,7 +241,6 @@
     <string name="transfer_rate_hint">Gib den empfangenen Betrag oder den Kurs ein</string>
     <string name="transfer_rate_linked">Beträge per Kurs verknüpfen</string>
     <string name="transfer_rate_unlinked">Beträge getrennt eingeben</string>
-    <string name="transfer_rate_format">1 %1$s = %2$s %3$s</string>
     <string name="transfer_needs_two_accounts">Du brauchst mindestens zwei Konten für eine Übertragung.</string>
     <string name="add_transfer_action">Übertragung hinzufügen</string>
     <string name="delete_transfer">Übertragung löschen</string>

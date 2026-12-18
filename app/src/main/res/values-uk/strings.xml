@@ -236,7 +236,6 @@
     <string name="transfer_rate_hint">Введіть отриману суму або курс</string>
     <string name="transfer_rate_linked">Пов’язати суми за курсом</string>
     <string name="transfer_rate_unlinked">Ввести суми окремо</string>
-    <string name="transfer_rate_format">1 %1$s = %2$s %3$s</string>
     <string name="transfer_needs_two_accounts">Для переказу потрібно щонайменше два рахунки.</string>
     <string name="add_transfer_action">Додати переказ</string>
     <string name="delete_transfer">Видалити переказ</string>
