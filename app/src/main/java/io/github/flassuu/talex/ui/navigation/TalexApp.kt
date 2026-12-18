@@ -250,7 +250,8 @@ private fun MainShell(
     LaunchedEffect(currentRoute) {
         when {
             currentRoute == Routes.TRANSACTIONS_FILTERED ||
-                currentRoute == Routes.TRANSACTIONS_BY_LABEL -> activeSection = Routes.TRANSACTIONS
+                currentRoute == Routes.TRANSACTIONS_BY_LABEL ||
+                currentRoute == Routes.TRANSACTIONS_SEARCH -> activeSection = Routes.TRANSACTIONS
             currentRoute != null && isTopLevelRoute(currentRoute) -> activeSection = currentRoute
         }
     }
