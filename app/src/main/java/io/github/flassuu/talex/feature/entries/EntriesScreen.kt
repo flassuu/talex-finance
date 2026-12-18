@@ -114,6 +114,7 @@ import io.github.flassuu.talex.data.preferences.CategoryColorPreferences
 import io.github.flassuu.talex.data.preferences.SortPreferences
 import io.github.flassuu.talex.ui.component.EmptyStateCard
 import io.github.flassuu.talex.ui.component.TalexDayHeader
+import io.github.flassuu.talex.ui.component.TalexLoadingScreen
 import io.github.flassuu.talex.ui.component.TalexSearchBar
 import io.github.flassuu.talex.ui.component.SegmentedListItem
 import io.github.flassuu.talex.ui.component.TalexScreen
@@ -642,10 +643,7 @@ fun TransactionsScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(28.dp),
-                        strokeWidth = 3.dp,
-                    )
+                    TalexLoadingScreen()
                     LaunchedEffect(state.loading, state.hasMore) {
                         if (state.hasMore && !state.loading) viewModel.loadMore()
                     }

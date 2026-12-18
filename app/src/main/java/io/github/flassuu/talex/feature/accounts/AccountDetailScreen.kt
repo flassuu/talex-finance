@@ -61,6 +61,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.ui.component.HeroAmountCard
 import io.github.flassuu.talex.ui.component.TalexDialog
+import io.github.flassuu.talex.ui.component.TalexLoadingScreen
 import io.github.flassuu.talex.ui.component.TalexTextField
 import io.github.flassuu.talex.ui.component.TalexSegmentedPicker
 import io.github.flassuu.talex.ui.component.TonalAmountField
@@ -438,12 +439,7 @@ fun AccountDetailScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
         if (account == null) {
-            Box(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator()
-            }
+            TalexLoadingScreen(modifier = Modifier.padding(padding))
             return@Scaffold
         }
 
