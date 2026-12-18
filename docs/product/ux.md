@@ -1012,10 +1012,10 @@ same segmented style as the rest of Settings:
   warning badge, three slide-to-confirm rows and a press-and-hold confirmation
   (ADR-0065, superseding ADR-0053). Opening the dialog plays a strong double
   warning haptic. Releasing a slide in the middle springs the handle back to the
-  start; completing one plays `Feel.Confirm`. The final button fills over five
-  seconds while held with rising haptic intensity, and releasing early resets it;
-  the wipe runs only after the fill completes. Closing the dialog clears all
-  confirmations.
+  start; completing one plays `Feel.Confirm`. The final button reads
+  `Delete all data (Hold)` and fills over five seconds while held with rising
+  haptic intensity; releasing early resets it and the wipe runs only after the
+  fill completes. Closing the dialog clears all confirmations.
 
 ### 8.7 Feedback and undo
 
