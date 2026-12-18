@@ -697,14 +697,19 @@ private fun TotalBalanceHero(
             null
         },
         trailing = {
-            FilledTonalIconButton(
-                onClick = onChooseAccounts,
-                shape = CircleShape,
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .clickable(role = Role.Button, onClick = onChooseAccounts),
+                contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Visibility,
                     contentDescription = stringResource(R.string.accounts_total_balance_choose),
-                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(18.dp),
                 )
             }
         },

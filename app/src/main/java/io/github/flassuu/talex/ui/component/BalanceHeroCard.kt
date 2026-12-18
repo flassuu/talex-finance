@@ -48,7 +48,7 @@ fun BalanceHeroCard(
                 ),
             )
             .border(1.dp, scheme.outlineVariant, RoundedCornerShape(28.dp))
-            .padding(20.dp),
+            .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 12.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -58,20 +58,20 @@ fun BalanceHeroCard(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = scheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).padding(start = 4.dp),
             )
             trailing?.invoke()
         }
         Text(
             text = formatMoney(amount),
-            style = MaterialTheme.typography.displayMedium,
+            style = MaterialTheme.typography.displaySmall,
             color = if (amount.isNegative) scheme.error else scheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.amountSemantics(),
+            modifier = Modifier.amountSemantics().padding(start = 4.dp),
             autoSize = TextAutoSize.StepBased(
-                minFontSize = 24.sp,
-                maxFontSize = 45.sp,
+                minFontSize = 22.sp,
+                maxFontSize = 36.sp,
                 stepSize = 1.sp,
             ),
         )
@@ -80,7 +80,7 @@ fun BalanceHeroCard(
                 text = caption,
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(start = 4.dp, top = 4.dp),
             )
         }
     }
