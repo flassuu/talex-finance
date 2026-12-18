@@ -1342,6 +1342,7 @@ class TransferRepositoryImpl @Inject constructor(
         val description = input.description.trim().ifEmpty { DEFAULT_DESCRIPTION }
         return try {
             database.withTransaction {
+                val payee = input.payee?.trim()?.takeIf { it.isNotEmpty() }
                 database.entryDao().insert(
                     transferEntry(
                         id = sourceEntryId,
@@ -1352,6 +1353,7 @@ class TransferRepositoryImpl @Inject constructor(
                         description = description,
                         groupId = groupId,
                         now = now,
+                        payee = payee,
                     ),
                 )
                 database.entryDao().insert(
@@ -1364,8 +1366,11 @@ class TransferRepositoryImpl @Inject constructor(
                         description = description,
                         groupId = groupId,
                         now = now,
+                        payee = payee,
                     ),
                 )
+                linkLabels(database, sourceEntryId, input.labelNames, now)
+                linkLabels(database, destinationEntryId, input.labelNames, now)
                 database.transferDao().insertGroup(
                     transferGroup(
                         id = groupId,
@@ -1408,6 +1413,7 @@ class TransferRepositoryImpl @Inject constructor(
         val description = input.description.trim().ifEmpty { DEFAULT_DESCRIPTION }
         return try {
             database.withTransaction {
+                val payee = input.payee?.trim()?.takeIf { it.isNotEmpty() }
                 database.entryDao().update(
                     source.copy(
                         accountId = input.sourceAccountId,
@@ -1415,6 +1421,7 @@ class TransferRepositoryImpl @Inject constructor(
                         currency = input.sourceAmount.currency.value,
                         date = input.date.toString(),
                         description = description,
+                        payee = payee,
                         updatedAt = now,
                     ),
                 )
@@ -1425,9 +1432,14 @@ class TransferRepositoryImpl @Inject constructor(
                         currency = input.destinationAmount.currency.value,
                         date = input.date.toString(),
                         description = description,
+                        payee = payee,
                         updatedAt = now,
                     ),
                 )
+                database.labelDao().deleteLabelsForEntry(source.id)
+                database.labelDao().deleteLabelsForEntry(destination.id)
+                linkLabels(database, source.id, input.labelNames, now)
+                linkLabels(database, destination.id, input.labelNames, now)
                 database.transferDao().updateGroup(
                     transferGroup(
                         id = group.id,
@@ -1514,6 +1526,7 @@ class TransferRepositoryImpl @Inject constructor(
         description: String,
         groupId: String,
         now: Long,
+        payee: String? = null,
     ) = EntryEntity(
         id = id,
         accountId = accountId,
@@ -1522,6 +1535,7 @@ class TransferRepositoryImpl @Inject constructor(
         currency = currency,
         date = date,
         description = description,
+        payee = payee,
         transferGroupId = groupId,
         createdAt = now,
         updatedAt = now,

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Undo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -73,6 +75,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -107,10 +110,15 @@ import io.github.flassuu.talex.domain.model.CategoryKind
 import io.github.flassuu.talex.domain.model.Entry
 import io.github.flassuu.talex.domain.model.EntryLineInput
 import io.github.flassuu.talex.domain.model.EntryType
+import io.github.flassuu.talex.domain.model.Rate
+import io.github.flassuu.talex.domain.money.convertAtDate
+import io.github.flassuu.talex.domain.money.exchangeRate
+import io.github.flassuu.talex.domain.money.formatRate
 import io.github.flassuu.talex.domain.repository.AccountRepository
 import io.github.flassuu.talex.domain.repository.CategoryRepository
 import io.github.flassuu.talex.domain.repository.EntryRepository
 import io.github.flassuu.talex.domain.repository.LabelRepository
+import io.github.flassuu.talex.domain.repository.RateRepository
 import io.github.flassuu.talex.data.preferences.CalculatorPreferences
 import io.github.flassuu.talex.data.preferences.CalculatorSettings
 import io.github.flassuu.talex.data.preferences.CategoryColorPreferences
@@ -166,6 +174,7 @@ class EntryEditViewModel @Inject constructor(
     private val saveEntry: SaveEntryUseCase,
     private val saveTransfer: SaveTransferUseCase,
     private val transferRepository: TransferRepository,
+    private val rateRepository: RateRepository,
     private val calculatorPreferences: CalculatorPreferences,
     private val undoBus: UndoBus,
 ) : ViewModel() {
@@ -209,6 +218,7 @@ class EntryEditViewModel @Inject constructor(
         val transferGroupId: String? = null,
         val destinationAccountId: String? = null,
         val destinationAmount: String = "",
+        val transferLinked: Boolean = true,
         val error: AppError? = null,
     )
 
@@ -229,6 +239,7 @@ class EntryEditViewModel @Inject constructor(
         val refundCandidates: List<Entry> = emptyList(),
         val existingLabels: List<String> = emptyList(),
         val colors: Map<String, Long> = emptyMap(),
+        val rates: List<Rate> = emptyList(),
     )
 
     private val _uiState = MutableStateFlow(UiState())
@@ -254,6 +265,11 @@ class EntryEditViewModel @Inject constructor(
                 }
             }.collect { colors ->
                 _uiState.update { it.copy(colors = colors) }
+            }
+        }
+        viewModelScope.launch {
+            rateRepository.observeAll().collect { rates ->
+                _uiState.update { it.copy(rates = rates) }
             }
         }
         viewModelScope.launch {
@@ -336,6 +352,7 @@ class EntryEditViewModel @Inject constructor(
                     refundCandidates = candidates,
                     existingLabels = current.existingLabels,
                     colors = current.colors,
+                    rates = current.rates,
                 )
             }
         }
@@ -352,14 +369,108 @@ class EntryEditViewModel @Inject constructor(
             refundedEntryId = if (type == EntryType.REFUND) form.refundedEntryId else null,
             destinationAccountId = if (type == EntryType.TRANSFER) form.destinationAccountId else null,
             destinationAmount = if (type == EntryType.TRANSFER) form.destinationAmount else "",
+            transferLinked = if (type == EntryType.TRANSFER) true else form.transferLinked,
         )
     }
 
-    fun onDestinationAccountChange(id: String) =
-        updateForm { it.copy(destinationAccountId = id, error = null) }
+    fun onDestinationAccountChange(id: String) = updateForm { form ->
+        resyncTransfer(form.copy(destinationAccountId = id, error = null), preferSource = true)
+    }
 
-    fun onDestinationAmountChange(value: String) =
-        updateForm { it.copy(destinationAmount = value, error = null) }
+    fun onDestinationAmountChange(value: String) {
+        val evaluated = evaluateInput(value)
+        updateForm { form ->
+            val next = form.copy(destinationAmount = evaluated, error = null)
+            if (next.type == EntryType.TRANSFER) syncFromDestination(next) else next
+        }
+    }
+
+    fun onTransferLinkedChange(linked: Boolean) = updateForm { form ->
+        val next = form.copy(transferLinked = linked, error = null)
+        if (next.type == EntryType.TRANSFER && linked) {
+            resyncTransfer(next, preferSource = next.amount.isNotBlank())
+        } else {
+            next
+        }
+    }
+
+    private fun evaluateInput(value: String): String {
+        val trimmed = value.trimEnd()
+        return if (trimmed.endsWith("=")) {
+            AmountCalculator.evaluate(trimmed.dropLast(1))
+                ?.stripTrailingZeros()
+                ?.toPlainString()
+                ?: value
+        } else {
+            value
+        }
+    }
+
+    private fun parseMinor(value: String, currency: CurrencyCode): Long? {
+        if (value.isBlank()) return null
+        return MoneyFormat.parse(value, currency)?.amountMinor
+            ?: AmountCalculator.evaluate(value)?.toPlainString()
+                ?.let { MoneyFormat.parse(it, currency) }
+                ?.amountMinor
+    }
+
+    private fun resyncTransfer(form: FormState, preferSource: Boolean): FormState {
+        if (form.type != EntryType.TRANSFER || !form.transferLinked) return form
+        return when {
+            preferSource && form.amount.isNotBlank() -> syncFromSource(form)
+            !preferSource && form.destinationAmount.isNotBlank() -> syncFromDestination(form)
+            form.amount.isNotBlank() -> syncFromSource(form)
+            form.destinationAmount.isNotBlank() -> syncFromDestination(form)
+            else -> form
+        }
+    }
+
+    private fun syncFromSource(form: FormState): FormState {
+        if (form.type != EntryType.TRANSFER || !form.transferLinked) return form
+        val accounts = _uiState.value.accounts
+        val source = accounts.firstOrNull { it.id == form.accountId } ?: return form
+        val destination = accounts.firstOrNull { it.id == form.destinationAccountId } ?: return form
+        if (form.amount.isBlank()) return form.copy(destinationAmount = "")
+        val sourceMinor = parseMinor(form.amount, source.currency) ?: return form
+        val destinationMinor = if (source.currency == destination.currency) {
+            sourceMinor
+        } else {
+            convertAtDate(
+                Money(sourceMinor, source.currency),
+                destination.currency,
+                _uiState.value.rates,
+                form.date,
+            )
+        } ?: return form
+        return form.copy(
+            destinationAmount = amountToText(
+                abs(destinationMinor),
+                destination.currency.fractionDigits,
+            ),
+        )
+    }
+
+    private fun syncFromDestination(form: FormState): FormState {
+        if (form.type != EntryType.TRANSFER || !form.transferLinked) return form
+        val accounts = _uiState.value.accounts
+        val source = accounts.firstOrNull { it.id == form.accountId } ?: return form
+        val destination = accounts.firstOrNull { it.id == form.destinationAccountId } ?: return form
+        if (form.destinationAmount.isBlank()) return form.copy(amount = "")
+        val destinationMinor = parseMinor(form.destinationAmount, destination.currency) ?: return form
+        val sourceMinor = if (source.currency == destination.currency) {
+            destinationMinor
+        } else {
+            convertAtDate(
+                Money(destinationMinor, destination.currency),
+                source.currency,
+                _uiState.value.rates,
+                form.date,
+            )
+        } ?: return form
+        return form.copy(
+            amount = amountToText(abs(sourceMinor), source.currency.fractionDigits),
+        )
+    }
 
     /** Picks the original expense for a general refund and prefills account and amount. */
     fun selectRefundOriginal(original: Entry) {
@@ -383,22 +494,22 @@ class EntryEditViewModel @Inject constructor(
 
     fun onAmountChange(value: String) {
         // An expression ending in "=" is reduced in place (roadmap 6.8).
-        val evaluated = if (value.trimEnd().endsWith("=")) {
-            AmountCalculator.evaluate(value.trimEnd().dropLast(1))
-                ?.stripTrailingZeros()
-                ?.toPlainString()
-                ?: value
-        } else {
-            value
+        val evaluated = evaluateInput(value)
+        updateForm { form ->
+            val next = form.copy(amount = evaluated, error = null)
+            if (next.type == EntryType.TRANSFER) syncFromSource(next) else next
         }
-        updateForm { it.copy(amount = evaluated, error = null) }
     }
 
-    fun onAccountChange(id: String) = updateForm { it.copy(accountId = id, error = null) }
+    fun onAccountChange(id: String) = updateForm { form ->
+        resyncTransfer(form.copy(accountId = id, error = null), preferSource = true)
+    }
 
     fun onCategoryChange(id: String?) = updateForm { it.copy(categoryId = id) }
 
-    fun onDateChange(date: LocalDate) = updateForm { it.copy(date = date) }
+    fun onDateChange(date: LocalDate) = updateForm { form ->
+        resyncTransfer(form.copy(date = date), preferSource = true)
+    }
 
     fun onDescriptionChange(value: String) = updateForm { it.copy(description = value, error = null) }
 
@@ -546,6 +657,8 @@ class EntryEditViewModel @Inject constructor(
                         destinationAmount = destinationAmount.abs(),
                         date = form.date,
                         description = form.description,
+                        payee = form.payee.trim().ifEmpty { null },
+                        labelNames = form.labels,
                     ),
                 )
                 when (result) {
@@ -729,9 +842,36 @@ class EntryEditViewModel @Inject constructor(
             state.copy(
                 form = next,
                 isDirty = initialForm?.let { initial ->
-                    initial.copy(error = null) != next.copy(error = null)
+                    hasEnteredChanges(initial, next)
                 } ?: false,
             )
+        }
+    }
+
+    /**
+     * The unsaved dialog is reserved for real entered content. Switching the
+     * operation type or toggling an empty mode (split with no lines) is not a
+     * reason to warn.
+     */
+    private fun hasEnteredChanges(initial: FormState, current: FormState): Boolean =
+        initial.amount.trim() != current.amount.trim() ||
+            initial.accountId != current.accountId ||
+            initial.categoryId != current.categoryId ||
+            initial.date != current.date ||
+            initial.description.trim() != current.description.trim() ||
+            initial.payee.trim() != current.payee.trim() ||
+            initial.notes.trim() != current.notes.trim() ||
+            initial.labels != current.labels ||
+            initial.labelInput.trim() != current.labelInput.trim() ||
+            initial.destinationAccountId != current.destinationAccountId ||
+            initial.destinationAmount.trim() != current.destinationAmount.trim() ||
+            initial.refundedEntryId != current.refundedEntryId ||
+            meaningfulLines(initial) != meaningfulLines(current)
+
+    private fun meaningfulLines(form: FormState): List<LineState> {
+        if (!form.split) return emptyList()
+        return form.lines.filter { line ->
+            line.categoryId != null || line.amount.isNotBlank() || line.note.isNotBlank()
         }
     }
 
@@ -807,20 +947,22 @@ fun EntryEditScreen(
             title = { Text(stringResource(R.string.unsaved_changes_title)) },
             text = { Text(stringResource(R.string.unsaved_changes_message)) },
             confirmButton = {
-                TextButton(onClick = ::saveAndExit) {
-                    Text(stringResource(R.string.save_action))
-                }
-            },
-            dismissButton = {
-                Row {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     TextButton(onClick = ::cancelExit) {
                         Text(stringResource(R.string.cancel_action))
                     }
+                    Spacer(Modifier.weight(1f))
                     TextButton(onClick = ::discardExit) {
                         Text(
                             text = stringResource(R.string.discard_action),
                             color = MaterialTheme.colorScheme.error,
                         )
+                    }
+                    TextButton(onClick = ::saveAndExit) {
+                        Text(stringResource(R.string.save_action))
                     }
                 }
             },
@@ -1052,67 +1194,102 @@ fun EntryEditScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
 
-            if (form.split) {
-                val currency = selectedAccount?.currency ?: CurrencyCode.EUR
-                val totalMinor = form.lines.sumOf { line ->
-                    MoneyFormat.parse(line.amount, currency)?.amountMinor ?: 0L
+            if (form.type == EntryType.TRANSFER) {
+                val destination = form.destinationAccountId?.let { id ->
+                    state.accounts.firstOrNull { it.id == id }
                 }
-                val totalSigned = if (form.type == EntryType.EXPENSE) -totalMinor else totalMinor
-                Text(
-                    text = stringResource(R.string.split_total) + ": " +
-                        formatMoney(Money(totalSigned, currency)),
-                    style = MaterialTheme.typography.titleMedium,
+                val sourceCurrency = selectedAccount?.currency
+                val destinationCurrency = destination?.currency
+                val rate = if (
+                    sourceCurrency != null &&
+                    destinationCurrency != null &&
+                    sourceCurrency != destinationCurrency
+                ) {
+                    exchangeRate(sourceCurrency, destinationCurrency, state.rates, form.date)
+                } else {
+                    null
+                }
+                SelectorField(
+                    label = stringResource(R.string.transfer_source_account_label),
+                    value = accountText,
+                    onClick = { showAccountPicker = true },
                 )
-            } else {
                 HeroAmountCard(
                     value = form.amount,
-                    currency = selectedAccount?.currency ?: CurrencyCode.EUR,
-                    label = stringResource(
-                        if (form.type == EntryType.TRANSFER) R.string.transfer_source_amount_label
-                        else R.string.entry_amount_label,
-                    ),
+                    currency = sourceCurrency ?: CurrencyCode.EUR,
+                    label = stringResource(R.string.transfer_source_amount_label),
                     onValueChange = viewModel::onAmountChange,
                     isError = form.error == AppError.AMOUNT_INVALID,
                     accentContainer = amountAccent.first,
                     accentContent = amountAccent.second,
                 )
-            }
-
-            TalexTextField(
-                value = form.description,
-                onValueChange = viewModel::onDescriptionChange,
-                label = stringResource(R.string.entry_description_label),
-                isError = form.error == AppError.DESCRIPTION_TOO_LONG,
-                singleLine = false,
-                minLines = 2,
-            )
-
-            SelectorField(
-                label = stringResource(
-                    if (form.type == EntryType.TRANSFER) R.string.transfer_source_account_label
-                    else R.string.entry_account_label,
-                ),
-                value = accountText,
-                onClick = { showAccountPicker = true },
-            )
-
-            if (form.type == EntryType.TRANSFER) {
-                val destination = form.destinationAccountId?.let { id ->
-                    state.accounts.firstOrNull { it.id == id }
-                }
+                TransferRateRow(
+                    linked = form.transferLinked,
+                    fromCurrency = sourceCurrency,
+                    toCurrency = destinationCurrency,
+                    rate = rate,
+                    onLinkedChange = viewModel::onTransferLinkedChange,
+                )
                 SelectorField(
                     label = stringResource(R.string.transfer_destination_account_label),
                     value = destination?.let { it.name + " (" + it.currency.value + ")" }
                         ?: stringResource(R.string.transfer_destination_account_label),
                     onClick = { showDestinationPicker = true },
                 )
-                TonalAmountField(
+                HeroAmountCard(
                     value = form.destinationAmount,
-                    onValueChange = viewModel::onDestinationAmountChange,
+                    currency = destinationCurrency ?: sourceCurrency ?: CurrencyCode.EUR,
                     label = stringResource(R.string.transfer_destination_amount_label),
-                    currency = destination?.currency ?: selectedAccount?.currency ?: CurrencyCode.EUR,
+                    onValueChange = viewModel::onDestinationAmountChange,
+                    isError = form.error == AppError.AMOUNT_INVALID,
                     accentContainer = amountAccent.first,
                     accentContent = amountAccent.second,
+                )
+                TalexTextField(
+                    value = form.description,
+                    onValueChange = viewModel::onDescriptionChange,
+                    label = stringResource(R.string.entry_description_label),
+                    isError = form.error == AppError.DESCRIPTION_TOO_LONG,
+                    singleLine = false,
+                    minLines = 2,
+                )
+            } else {
+                if (form.split) {
+                    val currency = selectedAccount?.currency ?: CurrencyCode.EUR
+                    val totalMinor = form.lines.sumOf { line ->
+                        MoneyFormat.parse(line.amount, currency)?.amountMinor ?: 0L
+                    }
+                    val totalSigned = if (form.type == EntryType.EXPENSE) -totalMinor else totalMinor
+                    Text(
+                        text = stringResource(R.string.split_total) + ": " +
+                            formatMoney(Money(totalSigned, currency)),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                } else {
+                    HeroAmountCard(
+                        value = form.amount,
+                        currency = selectedAccount?.currency ?: CurrencyCode.EUR,
+                        label = stringResource(R.string.entry_amount_label),
+                        onValueChange = viewModel::onAmountChange,
+                        isError = form.error == AppError.AMOUNT_INVALID,
+                        accentContainer = amountAccent.first,
+                        accentContent = amountAccent.second,
+                    )
+                }
+
+                TalexTextField(
+                    value = form.description,
+                    onValueChange = viewModel::onDescriptionChange,
+                    label = stringResource(R.string.entry_description_label),
+                    isError = form.error == AppError.DESCRIPTION_TOO_LONG,
+                    singleLine = false,
+                    minLines = 2,
+                )
+
+                SelectorField(
+                    label = stringResource(R.string.entry_account_label),
+                    value = accountText,
+                    onClick = { showAccountPicker = true },
                 )
             }
 
@@ -1600,6 +1777,81 @@ private fun DateField(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun TransferRateRow(
+    linked: Boolean,
+    fromCurrency: CurrencyCode?,
+    toCurrency: CurrencyCode?,
+    rate: BigDecimal?,
+    onLinkedChange: (Boolean) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        RateModeButton(
+            active = linked,
+            icon = Icons.Outlined.KeyboardArrowDown,
+            contentDescription = stringResource(R.string.transfer_rate_linked),
+            onClick = { onLinkedChange(true) },
+        )
+        RateModeButton(
+            active = !linked,
+            icon = Icons.Outlined.Close,
+            contentDescription = stringResource(R.string.transfer_rate_unlinked),
+            onClick = { onLinkedChange(false) },
+        )
+        if (
+            fromCurrency != null &&
+            toCurrency != null &&
+            fromCurrency != toCurrency &&
+            rate != null
+        ) {
+            Text(
+                text = stringResource(
+                    R.string.transfer_rate_format,
+                    fromCurrency.value,
+                    formatRate(rate, 4),
+                    toCurrency.value,
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (linked) scheme.onSurface else scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RateModeButton(
+    active: Boolean,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(
+                if (active) scheme.surfaceContainerHigh else Color.Transparent,
+            )
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (active) scheme.onSurface else scheme.onSurfaceVariant.copy(alpha = 0.55f),
+        )
     }
 }
 

@@ -18,6 +18,8 @@ data class SaveTransferInput(
     val destinationAmount: Money,
     val date: LocalDate,
     val description: String = "",
+    val payee: String? = null,
+    val labelNames: List<String> = emptyList(),
 )
 
 /**
@@ -71,6 +73,8 @@ class SaveTransferUseCase @Inject constructor(
             destinationAmount = input.destinationAmount,
             date = input.date,
             description = input.description,
+            payee = input.payee,
+            labelNames = input.labelNames,
         )
         return if (input.id == null) {
             transferRepository.create(transferInput)

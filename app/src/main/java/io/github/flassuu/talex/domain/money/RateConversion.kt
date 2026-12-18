@@ -31,6 +31,27 @@ fun convertAtDate(money: Money, to: CurrencyCode, rates: List<Rate>, date: Local
     return null
 }
 
+/**
+ * The rate from one unit of [from] to [to] on [date] (direct or inverse pair),
+ * or null when no usable rate is stored yet. Same currency is always one.
+ */
+fun exchangeRate(
+    from: CurrencyCode,
+    to: CurrencyCode,
+    rates: List<Rate>,
+    date: LocalDate,
+): BigDecimal? {
+    if (from == to) return BigDecimal.ONE
+    val direct = rates
+        .filter { it.base == from && it.quote == to && !it.date.isAfter(date) }
+        .maxByOrNull { it.date }
+    if (direct != null && direct.rate.signum() > 0) return direct.rate
+    val inverse = rates
+        .filter { it.base == to && it.quote == from && !it.date.isAfter(date) && it.rate.signum() != 0 }
+        .maxByOrNull { it.date }
+    return inverse?.let { BigDecimal.ONE.divide(it.rate, 8, RoundingMode.HALF_UP) }
+}
+
 /** True when a rate from [from] to [to] exists on or before [date] (direct or inverse). */
 fun hasRateAtDate(from: CurrencyCode, to: CurrencyCode, rates: List<Rate>, date: LocalDate): Boolean {
     if (from == to) return true

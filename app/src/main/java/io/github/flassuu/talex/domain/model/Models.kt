@@ -189,6 +189,8 @@ data class TransferInput(
     val destinationAmount: Money,
     val date: LocalDate,
     val description: String,
+    val payee: String? = null,
+    val labelNames: List<String> = emptyList(),
 )
 
 /** A validated, ready-to-write entry. The use case fills it after checking account and category. */
