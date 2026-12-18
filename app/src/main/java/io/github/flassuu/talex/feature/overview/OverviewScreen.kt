@@ -898,6 +898,12 @@ private fun OverviewTopBar(
 ) {
     val p = progress.coerceIn(0f, 1f)
     val dummyFocus = remember { FocusRequester() }
+    var capsuleExpanded by remember { mutableStateOf(false) }
+    val menuAlpha by animateFloatAsState(
+        targetValue = if (capsuleExpanded) 0f else 1f,
+        animationSpec = tween(durationMillis = 140),
+        label = "overviewMenuFade",
+    )
     Surface(color = MaterialTheme.colorScheme.surface) {
         Box(
             modifier = Modifier
@@ -918,7 +924,9 @@ private fun OverviewTopBar(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .align(Alignment.CenterStart)
-                        .graphicsLayer { alpha = (1f - p * 2f).coerceIn(0f, 1f) },
+                        .graphicsLayer {
+                            alpha = (1f - p * 2f).coerceIn(0f, 1f) * menuAlpha
+                        },
                 )
                 Box(
                     modifier = Modifier
@@ -928,7 +936,10 @@ private fun OverviewTopBar(
                             alpha = (1f - p * 1.6f).coerceIn(0f, 1f)
                         },
                 ) {
-                    TalexActionsCapsule(actions = capsuleActions)
+                    TalexActionsCapsule(
+                        actions = capsuleActions,
+                        onExpandedChange = { capsuleExpanded = it },
+                    )
                 }
                 TalexSearchBar(
                     query = "",
@@ -937,11 +948,12 @@ private fun OverviewTopBar(
                     expanded = false,
                     progress = p,
                     collapsedBackground = false,
-                    onClickCollapsed = onSearchClick,
+                    onClickCollapsed = if (capsuleExpanded) null else onSearchClick,
                     modifier = Modifier
                         .align(Alignment.CenterStart)
                         .offset(x = lerpDp(total - 100.dp, 0.dp, p))
-                        .width(lerpDp(48.dp, total, p)),
+                        .width(lerpDp(48.dp, total, p))
+                        .graphicsLayer { alpha = menuAlpha },
                 )
             }
         }
