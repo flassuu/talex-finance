@@ -6,6 +6,16 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-18
+
+### Added
+
+- Security gains a `Skip passphrase` switch for real profiles: when on, the database key is wrapped by an app-private Android Keystore key, the app opens straight into the shell on cold start and does not auto-lock in the background; the switch clears on wipe, resets on restore and re-wraps on passphrase change (ADR-0062).
+- Appearance is grouped into Colors, Effects, Interface and Motion sections, and a new animation speed slider (0.75× to 2.5×, default 1×) scales every animation in the app.
+- A Layouts hub in Settings gathers Overview, Navigation, Quick-add fan and Calculator layout; the Calculator screen offers Normal or Reversed digit rows, a Smaller or Larger opening size, and auto-open on new transactions. The choices live in plaintext `talex.calculator` preferences and in the settings export (ADR-0057).
+- Every Overview tile opens its owning screen: the hero opens Accounts, Works opens Assets, Idle opens Accounts, Lost opens Recurring, Cash flow opens Transactions, Spending opens Category Reports, Investments and Assets open their screens, Budgets and Goals open their lists, Subscriptions opens Recurring and Insights opens the Insights feed.
+- The Accounts screen gains a gradient Total balance hero tile (no chart) with the chosen base-currency total and an included-accounts caption, plus a Choose button that opens a checkable sheet of non-archived accounts with Select all/Deselect all. Accounts gain two persisted inclusion flags (schema v8, ADR-0060) exported in the accounts CSV; older CSVs import with both flags on.
+
 ### Changed
 
 - The Transactions screen loads entries in keyset-paged chunks of 40 on scroll, fetching labels only for loaded page ids; short filtered pages auto-fill from the next pages and non-date sorts fall back to one complete ordered load.
@@ -45,14 +55,6 @@ All notable changes to Talex are documented here. The format follows
 - Category Reports move the category rows to the category-colour design: 36 dp category-tint icon tile, transaction count, slim colourful share bar and percentage, with category-coloured monthly series bars and percentages in the detail view. All Reports text is at least `bodyMedium`; tile captions and empty hints use `bodyMedium` too.
 - The Overview layout editor shows the same block icon as each tile (ADR-0061). Every zone header shows a count pill, with limits such as `3/3` on Dock and `3/5` on Fan Sectors. Every Fan row has a drag handle and types move between Sectors and Available by drag, with a placeholder when every type is active.
 - Overview cards now share one `OverviewTile` system: the net-worth hero and the Works / Idle / Lost trio stay the hero tier, every other block is a 24 dp card with an icon, a title, an optional period or count caption and a chevron; each card is a tactile door to its screen. Top categories and the donut merge into one Spending tile with a `List / Donut` toggle, and Investments, Budgets, Goals, Assets, Subscriptions and Insights show real previews (accounts, total limits, goal due dates, net assets, next charges, first insight message). The cash flow tile compares income and expenses with the previous month and states the selected month. The old donut block key is dropped on load. ADR-0059.
-
-### Added
-
-- Security gains a `Skip passphrase` switch for real profiles: when on, the database key is wrapped by an app-private Android Keystore key, the app opens straight into the shell on cold start and does not auto-lock in the background; the switch clears on wipe, resets on restore and re-wraps on passphrase change (ADR-0062).
-- Appearance is grouped into Colors, Effects, Interface and Motion sections, and a new animation speed slider (0.75× to 2.5×, default 1×) scales every animation in the app.
-- A Layouts hub in Settings gathers Overview, Navigation, Quick-add fan and Calculator layout; the Calculator screen offers Normal or Reversed digit rows, a Smaller or Larger opening size, and auto-open on new transactions. The choices live in plaintext `talex.calculator` preferences and in the settings export (ADR-0057).
-- Every Overview tile opens its owning screen: the hero opens Accounts, Works opens Assets, Idle opens Accounts, Lost opens Recurring, Cash flow opens Transactions, Spending opens Category Reports, Investments and Assets open their screens, Budgets and Goals open their lists, Subscriptions opens Recurring and Insights opens the Insights feed.
-- The Accounts screen gains a gradient Total balance hero tile (no chart) with the chosen base-currency total and an included-accounts caption, plus a Choose button that opens a checkable sheet of non-archived accounts with Select all/Deselect all. Accounts gain two persisted inclusion flags (schema v8, ADR-0060) exported in the accounts CSV; older CSVs import with both flags on.
 
 ### Fixed
 
