@@ -160,6 +160,10 @@ fun SlideToConfirm(
                             perSecond >= SlideFlickFraction
                         if (complete) {
                             dragValue = 1f
+                            haptics?.perform(Feel.Confirm)
+                            // Notify the parent before the settle animation so a
+                            // gesture cancellation can never drop the confirmation.
+                            onConfirm()
                             progress.animateTo(
                                 targetValue = 1f,
                                 animationSpec = if (reduced) {
@@ -169,8 +173,6 @@ fun SlideToConfirm(
                                 },
                                 initialVelocity = perSecond,
                             )
-                            haptics?.perform(Feel.Confirm)
-                            onConfirm()
                         } else {
                             dragValue = 0f
                             progress.animateTo(

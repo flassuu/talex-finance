@@ -511,13 +511,6 @@ private fun DangerZoneDialog(
                     onConfirm = { onConfirm(SettingsViewModel.WipeStep.IRREVERSIBLE) },
                     enabled = !busy,
                 )
-                Text(
-                    text = stringResource(R.string.settings_wipe_hold_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
                 HoldToDeleteButton(
                     enabled = state.armed && !busy,
                     onComplete = onWipe,
@@ -551,7 +544,7 @@ private fun HoldToDeleteButton(
     val currentEnabled by rememberUpdatedState(enabled)
     val currentComplete by rememberUpdatedState(onComplete)
     val shape = RoundedCornerShape(18.dp)
-    val label = stringResource(R.string.settings_wipe_action)
+    val label = stringResource(R.string.settings_wipe_hold_action)
 
     fun startHold() {
         if (!currentEnabled || holdJob != null) return

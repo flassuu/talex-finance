@@ -659,7 +659,7 @@
     <string name="settings_wipe_step_backup">I have a backup or accept the loss</string>
     <string name="settings_wipe_step_irreversible">I know this cannot be undone</string>
     <string name="settings_wipe_action">Delete all data</string>
-    <string name="settings_wipe_hold_hint">Press and hold the button below for 5 seconds to delete everything.</string>
+    <string name="settings_wipe_hold_action">Delete all data (Hold)</string>
     <string name="slide_to_confirm_action">Confirm</string>
     <string name="settings_passphrase_changed">Passphrase changed. Unlock with the new one.</string>
     <string name="passphrase_current_label">Current passphrase</string>

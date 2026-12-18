@@ -788,7 +788,7 @@
     <string name="settings_wipe_step_backup">У мене є копія або я приймаю втрату</string>
     <string name="settings_wipe_step_irreversible">Я знаю, що це неможливо скасувати</string>
     <string name="settings_wipe_action">Видалити всі дані</string>
-    <string name="settings_wipe_hold_hint">Натисніть і утримуйте кнопку нижче 5 секунд, щоб видалити все.</string>
+    <string name="settings_wipe_hold_action">Видалити всі дані (Утримуйте)</string>
     <string name="slide_to_confirm_action">Підтвердити</string>
     <string name="overview_layout_title">Огляд</string>
     <string name="overview_open_layout">Редагувати розкладку</string>

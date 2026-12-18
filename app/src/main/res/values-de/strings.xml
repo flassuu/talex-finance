@@ -658,7 +658,7 @@
     <string name="settings_wipe_step_backup">Ich habe eine Sicherung oder akzeptiere den Verlust</string>
     <string name="settings_wipe_step_irreversible">Ich weiß, dass dies nicht rückgängig geht</string>
     <string name="settings_wipe_action">Alle Daten löschen</string>
-    <string name="settings_wipe_hold_hint">Halte die Schaltfläche unten 5 Sekunden gedrückt, um alles zu löschen.</string>
+    <string name="settings_wipe_hold_action">Alle Daten löschen (Halten)</string>
     <string name="slide_to_confirm_action">Bestätigen</string>
     <string name="settings_passphrase_changed">Passphrase geändert. Entsperre mit der neuen.</string>
     <string name="passphrase_current_label">Aktuelle Passphrase</string>
