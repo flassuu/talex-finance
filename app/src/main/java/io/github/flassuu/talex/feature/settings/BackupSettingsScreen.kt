@@ -92,7 +92,6 @@ fun BackupSettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val haptics = LocalTalexHaptics.current
     var dangerOpen by remember { mutableStateOf(false) }
     val hostState = remember { SnackbarHostState() }
     val messageText = state.message?.let { message ->
@@ -246,10 +245,7 @@ fun BackupSettingsScreen(
             SettingsSection(stringResource(R.string.settings_wipe_title))
 
             Button(
-                onClick = {
-                    haptics?.perform(Feel.Warning)
-                    dangerOpen = true
-                },
+                onClick = { dangerOpen = true },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.errorContainer,
                     contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -581,32 +577,32 @@ private fun HoldToDeleteButton(
     }
 
     val fraction = progress.value.coerceIn(0f, 1f)
-    val contentColor = when {
-        fraction > 0.5f -> scheme.onError
-        enabled -> scheme.onSurface
-        else -> scheme.onSurfaceVariant.copy(alpha = 0.6f)
+    val baseContainer = if (enabled) {
+        scheme.surfaceContainerHighest
+    } else {
+        scheme.surfaceContainerHighest.copy(alpha = 0.55f)
     }
+    val baseContent = if (enabled) {
+        scheme.onSurface
+    } else {
+        scheme.onSurfaceVariant.copy(alpha = 0.6f)
+    }
+    val containerColor = androidx.compose.ui.graphics.lerp(
+        baseContainer,
+        scheme.errorContainer,
+        fraction,
+    )
+    val contentColor = androidx.compose.ui.graphics.lerp(
+        baseContent,
+        scheme.onErrorContainer,
+        fraction,
+    )
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(56.dp)
             .clip(shape)
-            .background(
-                if (enabled) {
-                    scheme.surfaceContainerHighest
-                } else {
-                    scheme.surfaceContainerHighest.copy(alpha = 0.55f)
-                },
-            )
-            .drawBehind {
-                if (fraction > 0f) {
-                    drawRoundRect(
-                        color = scheme.error,
-                        size = Size(size.width * fraction, size.height),
-                        cornerRadius = CornerRadius(size.height / 2f),
-                    )
-                }
-            }
+            .background(containerColor)
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
                 detectTapGestures(

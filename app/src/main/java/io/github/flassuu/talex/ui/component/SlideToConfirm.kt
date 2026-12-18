@@ -92,22 +92,14 @@ fun SlideToConfirm(
     val density = LocalDensity.current
     val progress = remember { Animatable(if (confirmed) 1f else 0f) }
     var dragValue by remember { mutableStateOf(if (confirmed) 1f else 0f) }
-    val active by remember { derivedStateOf { progress.value > 0.02f } }
     val completed by remember { derivedStateOf { confirmed || progress.value >= 0.985f } }
     val confirmLabel = stringResource(R.string.slide_to_confirm_action)
-    val thumbColor by animateColorAsState(
-        targetValue = if (active) scheme.error else scheme.surfaceContainerHigh,
-        animationSpec = tween(durationMillis = 140),
-        label = "slideThumb",
-    )
-    val iconTint by animateColorAsState(
-        targetValue = if (active) scheme.onError else scheme.onSurfaceVariant,
-        animationSpec = tween(durationMillis = 140),
-        label = "slideIcon",
-    )
 
     LaunchedEffect(confirmed) {
-        if (confirmed && progress.value < 1f) progress.animateTo(1f, tween(140))
+        if (confirmed) {
+            haptics?.perform(Feel.Confirm)
+            if (progress.value < 1f) progress.animateTo(1f, tween(140))
+        }
     }
 
     BoxWithConstraints(
@@ -117,10 +109,15 @@ fun SlideToConfirm(
             .clip(CircleShape)
             .background(scheme.surfaceContainerLow)
             .drawBehind {
-                if (progress.value > 0.001f) {
+                val p = progress.value.coerceIn(0f, 1f)
+                if (p > 0.001f) {
+                    val edgePx = SlideEdge.toPx()
+                    val thumbPx = SlideThumb.toPx()
+                    val travel = (size.width - thumbPx - edgePx * 2f).coerceAtLeast(1f)
+                    val fillWidth = edgePx + thumbPx + travel * p + edgePx * p * p * p
                     drawRoundRect(
                         color = scheme.errorContainer.copy(alpha = 0.55f),
-                        size = Size(size.width * progress.value, size.height),
+                        size = Size(fillWidth.coerceAtMost(size.width), size.height),
                         cornerRadius = CornerRadius(size.height / 2f),
                     )
                 }
@@ -160,7 +157,6 @@ fun SlideToConfirm(
                             perSecond >= SlideFlickFraction
                         if (complete) {
                             dragValue = 1f
-                            haptics?.perform(Feel.Confirm)
                             // Notify the parent before the settle animation so a
                             // gesture cancellation can never drop the confirmation.
                             onConfirm()
@@ -201,19 +197,34 @@ fun SlideToConfirm(
                 .padding(horizontal = 54.dp),
         )
 
+        val thumbProgress = progress.value.coerceIn(0f, 1f)
+        val thumbFillWidth = { width: Float -> width * thumbProgress }
+        val iconTint = androidx.compose.ui.graphics.lerp(
+            scheme.onSurfaceVariant,
+            scheme.onError,
+            thumbProgress,
+        )
         Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .padding(SlideEdge)
                 .offset {
                     IntOffset(
-                        (travelPx * progress.value.coerceIn(0f, 1f)).roundToInt(),
+                        (travelPx * thumbProgress).roundToInt(),
                         0,
                     )
                 }
                 .size(SlideThumb)
                 .clip(CircleShape)
-                .background(thumbColor),
+                .background(scheme.surfaceContainerHigh)
+                .drawBehind {
+                    if (thumbProgress > 0f) {
+                        drawRect(
+                            color = scheme.error,
+                            size = Size(thumbFillWidth(size.width), size.height),
+                        )
+                    }
+                },
             contentAlignment = Alignment.Center,
         ) {
             AnimatedContent(
