@@ -75,6 +75,7 @@ import io.github.flassuu.talex.domain.repository.CategoryRepository
 import io.github.flassuu.talex.domain.usecase.CreateCategoryInput
 import io.github.flassuu.talex.domain.usecase.CreateCategoryUseCase
 import io.github.flassuu.talex.domain.usecase.RenameCategoryUseCase
+import io.github.flassuu.talex.ui.component.TalexLoadingScreen
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
 import io.github.flassuu.talex.ui.component.SegmentedListItem
@@ -133,6 +134,7 @@ class CategoriesViewModel @Inject constructor(
         val message: Message? = null,
         val parents: List<Category> = emptyList(),
         val colors: Map<String, Long> = emptyMap(),
+        val loading: Boolean = false,
     )
 
     private val local = MutableStateFlow(Local())
@@ -155,7 +157,11 @@ class CategoriesViewModel @Inject constructor(
             it.id to (colors[it.id] ?: colorPreferences.defaultFor(it.id))
         }
         UiState(categories, form, l.message, parents, resolvedColors)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        UiState(loading = true),
+    )
 
     fun openCreate(kind: CategoryKind, parent: Category? = null) {
         local.value = Local(
@@ -312,6 +318,10 @@ fun CategoriesScreen(
         actions = { SortMenuButton(sort, showBackground = true) },
         snackbarHost = { TalexSnackbarHost(snackbarHostState) },
     ) { padding ->
+        if (state.loading) {
+            TalexLoadingScreen(modifier = Modifier.padding(padding))
+            return@TalexScreen
+        }
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = dockContentPadding(),

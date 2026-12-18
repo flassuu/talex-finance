@@ -40,6 +40,7 @@ import io.github.flassuu.talex.domain.insights.Alert
 import io.github.flassuu.talex.domain.insights.Motivation
 import io.github.flassuu.talex.domain.insights.Prediction
 import io.github.flassuu.talex.ui.component.EmptyStateCard
+import io.github.flassuu.talex.ui.component.TalexLoadingScreen
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.dockContentPadding
 
@@ -53,6 +54,10 @@ fun InsightsScreen(viewModel: InsightsViewModel = hiltViewModel()) {
     val insights = state.insights
 
     TalexScreen(title = stringResource(R.string.insights_title)) { padding ->
+        if (state.loading) {
+            TalexLoadingScreen(modifier = Modifier.padding(padding))
+            return@TalexScreen
+        }
         if (insights.isEmpty) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),

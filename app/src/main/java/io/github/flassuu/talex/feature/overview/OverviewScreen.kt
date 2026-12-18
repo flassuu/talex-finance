@@ -125,6 +125,7 @@ import io.github.flassuu.talex.ui.component.LocalAmountsHidden
 import io.github.flassuu.talex.ui.component.TalexActionsCapsule
 import io.github.flassuu.talex.ui.component.TalexCapsuleAction
 import io.github.flassuu.talex.ui.component.TalexDialog
+import io.github.flassuu.talex.ui.component.TalexLoadingScreen
 import io.github.flassuu.talex.ui.component.TalexMonthPickerDialog
 import io.github.flassuu.talex.ui.component.TalexMonthStepper
 import io.github.flassuu.talex.ui.component.TalexSheet
@@ -307,6 +308,7 @@ class OverviewViewModel @Inject constructor(
         val insightFeed: Insights = Insights(),
         /** (income, expenses) in base minor units for the last six months. */
         val cashFlowMonths: List<Pair<Long, Long>> = emptyList(),
+        val loading: Boolean = false,
     )
 
     private val selectedMonth = MutableStateFlow(YearMonth.now())
@@ -387,7 +389,11 @@ class OverviewViewModel @Inject constructor(
                 },
             )
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        UiState(loading = true),
+    )
 
     /** The persisted block order and visibility (Phase 9.1, ADR-0043). */
     val layout: StateFlow<OverviewLayout> = overviewPreferences.layout
@@ -822,6 +828,10 @@ fun OverviewScreen(
             )
         },
     ) { padding ->
+        if (state.loading) {
+            TalexLoadingScreen(modifier = Modifier.padding(padding))
+            return@TalexScreen
+        }
         val visible = layout.visible
         Column(
             modifier = Modifier

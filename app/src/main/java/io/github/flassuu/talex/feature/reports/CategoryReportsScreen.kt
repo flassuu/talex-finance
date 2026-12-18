@@ -70,6 +70,7 @@ import io.github.flassuu.talex.feature.analytics.AnalyticsPeriod
 import io.github.flassuu.talex.feature.analytics.convertAtDate
 import io.github.flassuu.talex.ui.component.CategoryShareBar
 import io.github.flassuu.talex.ui.component.EmptyStateCard
+import io.github.flassuu.talex.ui.component.TalexLoadingScreen
 import io.github.flassuu.talex.ui.component.TalexMonthPickerDialog
 import io.github.flassuu.talex.ui.component.TalexMonthStepper
 import io.github.flassuu.talex.ui.component.TalexScreen
@@ -122,6 +123,7 @@ class CategoryReportsViewModel @Inject constructor(
         val detail: CategoryDetail? = null,
         val base: CurrencyCode = CurrencyCode.EUR,
         val colors: Map<String, Long> = emptyMap(),
+        val loading: Boolean = false,
     )
 
     private data class Local(
@@ -168,7 +170,11 @@ class CategoryReportsViewModel @Inject constructor(
             base = base,
             colors = colors,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        UiState(loading = true),
+    )
 
     fun setPeriod(period: AnalyticsPeriod) = local.update { it.copy(period = period) }
 
@@ -294,6 +300,10 @@ fun CategoryReportsScreen(viewModel: CategoryReportsViewModel = hiltViewModel())
     TalexScreen(
         title = stringResource(R.string.reports_title),
     ) { padding ->
+        if (state.loading) {
+            TalexLoadingScreen(modifier = Modifier.padding(padding))
+            return@TalexScreen
+        }
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             TalexMonthStepper(
                 month = month,

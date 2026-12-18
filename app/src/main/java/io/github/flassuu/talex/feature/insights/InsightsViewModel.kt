@@ -54,6 +54,7 @@ class InsightsViewModel @Inject constructor(
 
     data class UiState(
         val insights: Insights = Insights(),
+        val loading: Boolean = false,
     )
 
     private data class AccountsValuations(
@@ -127,5 +128,9 @@ class InsightsViewModel @Inject constructor(
         )
         UiState(insights = insights)
     }.flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            UiState(loading = true),
+        )
 }

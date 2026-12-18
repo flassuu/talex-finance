@@ -107,6 +107,7 @@ class RatesViewModel @Inject constructor(
         val precisionInput: String = "",
         val busy: Boolean = false,
         val message: UiMessage? = null,
+        val loading: Boolean = false,
     ) {
         val customDaysInvalid: Boolean
             get() = sync.schedule == RateRefreshSchedule.CUSTOM &&
@@ -222,7 +223,11 @@ class RatesViewModel @Inject constructor(
             busy = state.busy,
             message = state.message,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        UiState(loading = true),
+    )
 
     fun refresh() {
         if (local.value.busy) return

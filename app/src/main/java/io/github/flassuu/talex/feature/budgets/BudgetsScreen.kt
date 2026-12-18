@@ -79,6 +79,7 @@ import io.github.flassuu.talex.domain.repository.RateRepository
 import io.github.flassuu.talex.domain.repository.SettingsRepository
 import io.github.flassuu.talex.feature.analytics.AnalyticsPeriod
 import io.github.flassuu.talex.ui.component.EmptyStateCard
+import io.github.flassuu.talex.ui.component.TalexLoadingScreen
 import io.github.flassuu.talex.ui.component.TalexMonthPickerDialog
 import io.github.flassuu.talex.ui.component.TalexMonthStepper
 import io.github.flassuu.talex.ui.component.TalexScreen
@@ -133,6 +134,7 @@ class BudgetsViewModel @Inject constructor(
         val month: YearMonth = YearMonth.now(),
         val form: FormState? = null,
         val undo: Undo? = null,
+        val loading: Boolean = false,
     )
 
     private data class Computed(
@@ -186,7 +188,11 @@ class BudgetsViewModel @Inject constructor(
 
     val uiState: StateFlow<UiState> = combine(computed, form, undoState) { c, f, u ->
         UiState(c.statuses, c.categories, c.baseCurrency, c.month, f, u)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        UiState(loading = true),
+    )
 
     fun setMonth(month: YearMonth) {
         selectedMonth.update { month }
@@ -319,7 +325,9 @@ fun BudgetsScreen(viewModel: BudgetsViewModel = hiltViewModel()) {
                 onNext = { viewModel.setMonth(state.month.plusMonths(1)) },
                 onMonthClick = { monthPickerOpen = true },
             )
-            if (state.statuses.isEmpty()) {
+            if (state.loading) {
+                TalexLoadingScreen(modifier = Modifier.weight(1f).fillMaxWidth())
+            } else if (state.statuses.isEmpty()) {
                 Box(
                     modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp),
                     contentAlignment = Alignment.Center,

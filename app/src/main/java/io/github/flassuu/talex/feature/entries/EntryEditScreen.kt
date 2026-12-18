@@ -101,6 +101,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.ui.component.TalexDialog
+import io.github.flassuu.talex.ui.component.TalexLoadingScreen
 import io.github.flassuu.talex.core.money.CurrencyCode
 import io.github.flassuu.talex.core.money.Money
 import io.github.flassuu.talex.core.money.MoneyFormat
@@ -1181,7 +1182,10 @@ fun EntryEditScreen(
             )
         },
     ) { padding ->
-        if (state.loading) return@TalexScreen
+        if (state.loading) {
+            TalexLoadingScreen(modifier = Modifier.padding(padding))
+            return@TalexScreen
+        }
 
         Column(
             modifier = Modifier

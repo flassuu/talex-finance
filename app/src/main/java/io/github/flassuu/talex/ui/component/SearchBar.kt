@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +45,7 @@ fun TalexSearchBar(
     modifier: Modifier = Modifier,
     collapsedBackground: Boolean = true,
     onClickCollapsed: (() -> Unit)? = null,
+    onClose: (() -> Unit)? = null,
 ) {
     val p = progress.coerceIn(0f, 1f)
     val backgroundAlpha = if (collapsedBackground) 1f else p.coerceIn(0f, 1f)
@@ -95,14 +97,43 @@ fun TalexSearchBar(
                 },
             )
         }
-        Icon(
-            imageVector = Icons.Outlined.Search,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        val closeVisible = p > 0.5f
+        val closeClickable = expanded && onClose != null
+        Box(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .padding(end = (11f + (16f - 11f) * p).dp)
-                .size(24.dp),
-        )
+                .padding(end = (3f + (8f - 3f) * p).dp)
+                .size(40.dp)
+                .graphicsLayer { rotationZ = 90f * p }
+                .then(
+                    if (closeClickable) {
+                        Modifier.clickable(onClick = { onClose?.invoke() })
+                    } else {
+                        Modifier
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .size(24.dp)
+                    .graphicsLayer { alpha = ((0.5f - p) * 4f).coerceIn(0f, 1f) },
+            )
+            Icon(
+                imageVector = Icons.Outlined.Close,
+                contentDescription = if (closeVisible) {
+                    stringResource(R.string.search_close)
+                } else {
+                    null
+                },
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .size(24.dp)
+                    .graphicsLayer { alpha = ((p - 0.5f) * 4f).coerceIn(0f, 1f) },
+            )
+        }
     }
 }

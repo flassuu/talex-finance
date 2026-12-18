@@ -52,6 +52,7 @@ class LabelsViewModel @Inject constructor(
         val create: CreateState? = null,
         val delete: Label? = null,
         val message: UiMessage? = null,
+        val loading: Boolean = false,
     )
 
     private data class LocalState(
@@ -65,7 +66,11 @@ class LabelsViewModel @Inject constructor(
 
     val uiState: StateFlow<UiState> = combine(labels.observeLabels(), local) { list, state ->
         UiState(list, state.rename, state.create, state.delete, state.message)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        UiState(loading = true),
+    )
 
     fun startRename(label: Label) = local.update {
         it.copy(rename = RenameState(label = label, name = label.name))

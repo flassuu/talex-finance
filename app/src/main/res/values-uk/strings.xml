@@ -168,6 +168,7 @@
     <!-- Transactions -->
     <string name="search_hint">Пошук за описом, отримувачем або нотатками</string>
     <string name="search_placeholder">Пошук операцій</string>
+    <string name="search_close">Закрити пошук</string>
     <string name="search_empty">Немає збігів</string>
     <string name="search_empty_hint">Спробуйте інше слово або очистіть пошук.</string>
     <string name="transactions_empty">Ще немає операцій</string>

@@ -63,6 +63,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.ui.component.TalexDialog
+import io.github.flassuu.talex.ui.component.TalexLoadingScreen
 import io.github.flassuu.talex.ui.component.TalexMenu
 import io.github.flassuu.talex.ui.component.EntryTypeBar
 import io.github.flassuu.talex.ui.component.EntryTypeOption
@@ -165,6 +166,7 @@ class RecurringViewModel @Inject constructor(
         val colors: Map<String, Long> = emptyMap(),
         val baseCurrency: CurrencyCode = CurrencyCode.EUR,
         val rates: List<Rate> = emptyList(),
+        val loading: Boolean = false,
     )
 
     private val local = MutableStateFlow(Local())
@@ -208,7 +210,11 @@ class RecurringViewModel @Inject constructor(
 
     val uiState: StateFlow<UiState> = combine(baseState, market) { state, (base, rates) ->
         state.copy(baseCurrency = base, rates = rates)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        UiState(loading = true),
+    )
 
     fun openCreate() {
         val firstAccount = uiState.value.accounts.values.firstOrNull { !it.archived }
@@ -353,7 +359,9 @@ fun RecurringScreen(viewModel: RecurringViewModel = hiltViewModel()) {
             )
         },
     ) { padding ->
-        if (state.rules.isEmpty()) {
+        if (state.loading) {
+            TalexLoadingScreen(modifier = Modifier.padding(padding))
+        } else if (state.rules.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
                 contentAlignment = Alignment.Center,

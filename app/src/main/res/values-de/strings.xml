@@ -169,6 +169,7 @@
     <!-- Transactions -->
     <string name="search_hint">Beschreibung, Empfänger oder Notizen durchsuchen</string>
     <string name="search_placeholder">Buchungen durchsuchen</string>
+    <string name="search_close">Suche schließen</string>
     <string name="search_empty">Keine Treffer</string>
     <string name="search_empty_hint">Versuche ein anderes Wort oder lösche die Suche.</string>
     <string name="transactions_empty">Noch keine Buchungen</string>

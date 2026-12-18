@@ -169,6 +169,7 @@
     <!-- Transactions -->
     <string name="search_hint">Search description, payee or notes</string>
     <string name="search_placeholder">Search transactions</string>
+    <string name="search_close">Close search</string>
     <string name="search_empty">No matches</string>
     <string name="search_empty_hint">Try another word or clear the search.</string>
     <string name="transactions_empty">No transactions yet</string>

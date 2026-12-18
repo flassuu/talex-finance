@@ -54,6 +54,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.ui.component.BalanceHeroCard
 import io.github.flassuu.talex.ui.component.TalexDialog
+import io.github.flassuu.talex.ui.component.TalexLoadingScreen
 import io.github.flassuu.talex.ui.component.TalexMenu
 import io.github.flassuu.talex.ui.component.TalexTextField
 import io.github.flassuu.talex.ui.component.HeroAmountCard
@@ -115,6 +116,7 @@ class AssetsViewModel @Inject constructor(
         val liabilities: List<Account> = emptyList(),
         val valuationAccounts: List<Account> = emptyList(),
         val form: FormState? = null,
+        val loading: Boolean = false,
     )
 
     private data class Computed(
@@ -154,7 +156,11 @@ class AssetsViewModel @Inject constructor(
 
     val uiState: StateFlow<UiState> = combine(computed, form) { c, f ->
         UiState(c.baseCurrency, c.netWorth, c.assets, c.liabilities, c.valuationAccounts, f)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        UiState(loading = true),
+    )
 
     fun openValuation() {
         val first = uiState.value.valuationAccounts.firstOrNull()
@@ -212,6 +218,10 @@ fun AssetsScreen(
             }
         },
     ) { padding ->
+        if (state.loading) {
+            TalexLoadingScreen(modifier = Modifier.padding(padding))
+            return@TalexScreen
+        }
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = dockContentPadding(vertical = 8.dp),

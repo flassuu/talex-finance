@@ -44,6 +44,7 @@ import io.github.flassuu.talex.ui.component.LocalAmountsHidden
 import io.github.flassuu.talex.ui.component.MetricTile
 import io.github.flassuu.talex.ui.component.PeriodSelector
 import io.github.flassuu.talex.ui.component.SignedBarChart
+import io.github.flassuu.talex.ui.component.TalexLoadingScreen
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.categoryDisplayName
 import io.github.flassuu.talex.ui.component.formatMoney
@@ -56,6 +57,11 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
     val chartHidden = stringResource(R.string.cd_chart_hidden)
 
     TalexScreen(title = stringResource(R.string.analytics_title)) { padding ->
+        val data = state.data
+        if (data == null) {
+            TalexLoadingScreen(modifier = Modifier.padding(padding))
+            return@TalexScreen
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -65,9 +71,6 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             PeriodSelector(period = state.period, onPeriodChange = viewModel::setPeriod)
-
-            val data = state.data
-            if (data == null) return@Column
 
             Row(
                 modifier = Modifier.height(IntrinsicSize.Min),

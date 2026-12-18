@@ -57,6 +57,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.ui.component.TalexDialog
+import io.github.flassuu.talex.ui.component.TalexLoadingScreen
 import io.github.flassuu.talex.ui.component.TalexMenu
 import io.github.flassuu.talex.ui.component.TalexMorphSurface
 import io.github.flassuu.talex.ui.component.TalexMoreMenuButton
@@ -124,6 +125,7 @@ class GoalsViewModel @Inject constructor(
         val goals: List<Goal> = emptyList(),
         val form: FormState? = null,
         val availableCurrencies: List<CurrencyCode> = emptyList(),
+        val loading: Boolean = false,
     )
 
     private val form = MutableStateFlow<FormState?>(null)
@@ -140,7 +142,11 @@ class GoalsViewModel @Inject constructor(
         val current = f?.currency
         if (current != null && current !in available) available.add(current)
         UiState(goals, f, available)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        UiState(loading = true),
+    )
 
     fun openCreate() {
         viewModelScope.launch {
@@ -234,7 +240,9 @@ fun GoalsScreen(
             )
         },
     ) { padding ->
-        if (state.goals.isEmpty()) {
+        if (state.loading) {
+            TalexLoadingScreen(modifier = Modifier.padding(padding))
+        } else if (state.goals.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
                 contentAlignment = Alignment.Center,

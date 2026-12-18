@@ -75,6 +75,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.flassuu.talex.R
 import io.github.flassuu.talex.ui.component.BalanceHeroCard
 import io.github.flassuu.talex.ui.component.TalexDialog
+import io.github.flassuu.talex.ui.component.TalexLoadingScreen
 import io.github.flassuu.talex.ui.component.TalexMenu
 import io.github.flassuu.talex.ui.component.TalexTextField
 import io.github.flassuu.talex.ui.component.TalexPickerField
@@ -156,6 +157,7 @@ class AccountsViewModel @Inject constructor(
         val eligibleAccountCount: Int = 0,
         val includedAccountCount: Int = 0,
         val availableCurrencies: List<CurrencyCode> = emptyList(),
+        val loading: Boolean = false,
     )
 
     private val createOpen = MutableStateFlow(false)
@@ -199,7 +201,11 @@ class AccountsViewModel @Inject constructor(
             includedAccountCount = eligible.count { it.includeInTotalBalance },
             availableCurrencies = pickableCurrencies(base, rates),
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        UiState(loading = true),
+    )
 
     fun openCreate() {
         viewModelScope.launch {
@@ -340,7 +346,9 @@ fun AccountsScreen(
             )
         },
     ) { padding ->
-        if (visibleAccounts.isEmpty()) {
+        if (state.loading) {
+            TalexLoadingScreen(modifier = Modifier.padding(padding))
+        } else if (visibleAccounts.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
                 contentAlignment = Alignment.Center,

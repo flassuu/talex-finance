@@ -41,6 +41,7 @@ import io.github.flassuu.talex.R
 import io.github.flassuu.talex.ui.component.showTalexSnackbar
 import io.github.flassuu.talex.ui.component.TalexSnackbarHost
 import io.github.flassuu.talex.ui.component.TalexDialog
+import io.github.flassuu.talex.ui.component.TalexLoadingScreen
 import io.github.flassuu.talex.ui.component.TalexTextField
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.TalexTopBarActionButton
@@ -78,7 +79,9 @@ fun LabelsScreen(
         },
         snackbarHost = { TalexSnackbarHost(hostState) },
     ) { padding ->
-        if (state.labels.isEmpty()) {
+        if (state.loading) {
+            TalexLoadingScreen(modifier = Modifier.padding(padding))
+        } else if (state.labels.isEmpty()) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

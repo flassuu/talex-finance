@@ -66,6 +66,7 @@ import io.github.flassuu.talex.domain.model.Goal
 import io.github.flassuu.talex.domain.model.GoalContribution
 import io.github.flassuu.talex.domain.model.GoalContributionInput
 import io.github.flassuu.talex.domain.repository.GoalRepository
+import io.github.flassuu.talex.ui.component.TalexLoadingScreen
 import io.github.flassuu.talex.ui.component.TalexScreen
 import io.github.flassuu.talex.ui.component.TalexTopBarActionButton
 import io.github.flassuu.talex.ui.component.amountSemantics
@@ -107,6 +108,7 @@ class GoalDetailViewModel @Inject constructor(
     data class UiState(
         val goal: Goal? = null,
         val form: FormState? = null,
+        val loading: Boolean = false,
     )
 
     private val form = MutableStateFlow<FormState?>(null)
@@ -120,7 +122,11 @@ class GoalDetailViewModel @Inject constructor(
             goal = goals.firstOrNull { it.id == goalId }?.copy(contributions = contributions),
             form = f,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        UiState(loading = true),
+    )
 
     fun openContribution() {
         form.value = FormState(date = LocalDate.now())
@@ -180,7 +186,9 @@ fun GoalDetailScreen(
             )
         },
     ) { padding ->
-        if (goal == null) {
+        if (state.loading) {
+            TalexLoadingScreen(modifier = Modifier.padding(padding))
+        } else if (goal == null) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

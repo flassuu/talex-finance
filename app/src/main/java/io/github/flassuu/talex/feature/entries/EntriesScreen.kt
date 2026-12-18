@@ -608,6 +608,10 @@ fun TransactionsScreen(
                 onQuery = viewModel::setQuery,
                 focusRequester = focusRequester,
                 onSearchClick = { searchOpen = true },
+                onCloseSearch = {
+                    viewModel.clearQuery()
+                    searchOpen = false
+                },
                 onSortClick = { sortMenuOpen = !sortMenuOpen },
             )
         },
@@ -803,6 +807,7 @@ private fun TransactionsTopBar(
     onQuery: (String) -> Unit,
     focusRequester: FocusRequester,
     onSearchClick: () -> Unit,
+    onCloseSearch: () -> Unit,
     onSortClick: () -> Unit,
 ) {
     val progress = remember {
@@ -879,6 +884,7 @@ private fun TransactionsTopBar(
                     expanded = searchOpen,
                     progress = p,
                     onClickCollapsed = onSearchClick,
+                    onClose = onCloseSearch,
                     modifier = Modifier
                         .align(Alignment.CenterStart)
                         .offset(x = lerpDp(total - 48.dp, 52.dp, p))
