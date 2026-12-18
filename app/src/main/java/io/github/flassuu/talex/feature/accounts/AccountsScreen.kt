@@ -364,7 +364,7 @@ fun AccountsScreen(
                 .map { (type, accounts) -> type to accounts.sortedWith(comparator) }
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = dockContentPadding(),
+                contentPadding = dockContentPadding(vertical = 8.dp),
             ) {
                 item(key = "total-balance") {
                     TotalBalanceHero(
