@@ -922,8 +922,8 @@ private fun OverviewTopBar(
                 )
                 Box(
                     modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .offset(x = lerpDp(total - 48.dp, total, p))
+                        .align(Alignment.CenterEnd)
+                        .offset(x = lerpDp(0.dp, total, p))
                         .graphicsLayer {
                             alpha = (1f - p * 1.6f).coerceIn(0f, 1f)
                         },
