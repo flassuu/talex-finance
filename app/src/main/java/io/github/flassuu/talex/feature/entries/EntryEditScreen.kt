@@ -69,6 +69,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -77,10 +78,12 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -141,7 +144,10 @@ import io.github.flassuu.talex.ui.component.TalexActionsCapsule
 import io.github.flassuu.talex.ui.component.TalexCapsuleAction
 import io.github.flassuu.talex.ui.component.TalexPickerField
 import io.github.flassuu.talex.ui.component.TalexPickerSheet
+import io.github.flassuu.talex.ui.component.TalexSegmentedGroup
+import io.github.flassuu.talex.ui.component.TalexSheet
 import io.github.flassuu.talex.ui.component.TalexTextField
+import io.github.flassuu.talex.ui.component.segmentShape
 import io.github.flassuu.talex.ui.component.TonalAmountField
 import io.github.flassuu.talex.ui.component.DockClearance
 import io.github.flassuu.talex.ui.component.TalexScreen
@@ -1103,6 +1109,13 @@ fun EntryEditScreen(
     val selectedCategory = state.categories.firstOrNull { it.id == form.categoryId }
     val accountText = selectedAccount?.let { it.name + " (" + it.currency.value + ")" }
         ?: stringResource(R.string.entry_account_label)
+    val accountFieldLabel = stringResource(
+        when (form.type) {
+            EntryType.TRANSFER -> R.string.transfer_source_account_label
+            EntryType.REFUND -> R.string.transfer_destination_account_label
+            else -> R.string.entry_account_label
+        },
+    )
     val categoryText = selectedCategory?.let { categoryDisplayName(it) }
         ?: stringResource(R.string.category_none)
 
@@ -1269,7 +1282,7 @@ fun EntryEditScreen(
                     accentContent = sentAccent.second,
                 )
                 SelectorField(
-                    label = stringResource(R.string.transfer_source_account_label),
+                    label = accountFieldLabel,
                     value = accountText,
                     onClick = { showAccountPicker = true },
                 )
@@ -1296,14 +1309,6 @@ fun EntryEditScreen(
                         ?: stringResource(R.string.transfer_destination_account_label),
                     onClick = { showDestinationPicker = true },
                 )
-                TalexTextField(
-                    value = form.description,
-                    onValueChange = viewModel::onDescriptionChange,
-                    label = stringResource(R.string.entry_description_label),
-                    isError = form.error == AppError.DESCRIPTION_TOO_LONG,
-                    singleLine = false,
-                    minLines = 2,
-                )
             } else {
                 if (form.split) {
                     val currency = selectedAccount?.currency ?: CurrencyCode.EUR
@@ -1328,32 +1333,23 @@ fun EntryEditScreen(
                     )
                 }
 
-                TalexTextField(
-                    value = form.description,
-                    onValueChange = viewModel::onDescriptionChange,
-                    label = stringResource(R.string.entry_description_label),
-                    isError = form.error == AppError.DESCRIPTION_TOO_LONG,
-                    singleLine = false,
-                    minLines = 2,
-                )
+                if (form.type == EntryType.REFUND) {
+                    val linked = form.refundedEntryId?.let { id ->
+                        state.refundCandidates.firstOrNull { it.id == id }
+                    }
+                    SelectorField(
+                        label = stringResource(R.string.refund_for_label),
+                        value = linked?.let {
+                            it.description.ifBlank { it.date.toString() } + " · " + formatMoney(it.amount)
+                        } ?: stringResource(R.string.refund_for_select),
+                        onClick = { showRefundPicker = true },
+                    )
+                }
 
                 SelectorField(
-                    label = stringResource(R.string.entry_account_label),
+                    label = accountFieldLabel,
                     value = accountText,
                     onClick = { showAccountPicker = true },
-                )
-            }
-
-            if (form.type == EntryType.REFUND) {
-                val linked = form.refundedEntryId?.let { id ->
-                    state.refundCandidates.firstOrNull { it.id == id }
-                }
-                SelectorField(
-                    label = stringResource(R.string.refund_for_label),
-                    value = linked?.let {
-                        it.description.ifBlank { it.date.toString() } + " · " + formatMoney(it.amount)
-                    } ?: stringResource(R.string.refund_for_select),
-                    onClick = { showRefundPicker = true },
                 )
             }
 
@@ -1425,6 +1421,15 @@ fun EntryEditScreen(
                 onPrevious = { viewModel.onDateChange(form.date.minusDays(1)) },
                 onNext = { viewModel.onDateChange(form.date.plusDays(1)) },
                 onClick = { showDatePicker = true },
+            )
+
+            TalexTextField(
+                value = form.description,
+                onValueChange = viewModel::onDescriptionChange,
+                label = stringResource(R.string.entry_description_label),
+                isError = form.error == AppError.DESCRIPTION_TOO_LONG,
+                singleLine = false,
+                minLines = 2,
             )
 
             TalexTextField(
@@ -1568,7 +1573,7 @@ fun EntryEditScreen(
 
     if (showAccountPicker) {
         TalexPickerSheet(
-            title = stringResource(R.string.entry_account_label),
+            title = accountFieldLabel,
             items = state.accounts,
             isSelected = { it.id == form.accountId },
             label = { it.name + " (" + it.currency.value + ")" },
@@ -1594,6 +1599,12 @@ fun EntryEditScreen(
             isSelected = { it.id == form.destinationAccountId },
             label = { it.name + " (" + it.currency.value + ")" },
             isEnabled = { !it.archived },
+            trailingContent = { account ->
+                Text(
+                    text = formatMoney(account.balance),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            },
             onSelect = {
                 viewModel.onDestinationAccountChange(it.id)
                 showDestinationPicker = false
@@ -1661,15 +1672,9 @@ fun EntryEditScreen(
     }
 
     if (showRefundPicker) {
-        TalexPickerSheet(
-            title = stringResource(R.string.refund_for_label),
+        RefundPickerSheet(
             items = state.refundCandidates,
-            isSelected = { it.id == form.refundedEntryId },
-            label = { candidate ->
-                candidate.description.ifBlank { candidate.date.toString() } + " · " +
-                    formatMoney(candidate.amount) + " · " + candidate.date.toString()
-            },
-            emptyText = stringResource(R.string.refund_for_empty),
+            selectedId = form.refundedEntryId,
             onSelect = {
                 viewModel.selectRefundOriginal(it)
                 showRefundPicker = false
@@ -1832,6 +1837,80 @@ private fun DateField(
 }
 
 @Composable
+private fun RefundPickerSheet(
+    items: List<Entry>,
+    selectedId: String?,
+    onSelect: (Entry) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    TalexSheet(
+        onDismiss = onDismiss,
+        title = stringResource(R.string.refund_for_label),
+        scrollable = true,
+    ) {
+        if (items.isEmpty()) {
+            Text(
+                text = stringResource(R.string.refund_for_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 12.dp),
+            )
+        } else {
+            TalexSegmentedGroup {
+                items.forEachIndexed { index, candidate ->
+                    val selected = candidate.id == selectedId
+                    val scheme = MaterialTheme.colorScheme
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = segmentShape(index, items.size),
+                        color = if (selected) {
+                            scheme.primary.copy(alpha = 0.16f)
+                        } else {
+                            scheme.surfaceContainer
+                        },
+                        onClick = { onSelect(candidate) },
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = candidate.description.ifBlank {
+                                    stringResource(R.string.no_description)
+                                },
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (selected) scheme.primary else scheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1.4f),
+                            )
+                            Text(
+                                text = formatMoney(candidate.amount),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (selected) scheme.primary else scheme.onSurface,
+                                maxLines = 1,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+                            )
+                            Text(
+                                text = candidate.date.toString(),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = scheme.onSurfaceVariant,
+                                maxLines = 1,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.weight(0.9f),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun TransferRateRow(
     linked: Boolean,
     fromCurrency: CurrencyCode?,
@@ -1841,6 +1920,21 @@ private fun TransferRateRow(
     onRateChange: (String) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    val imeVisible = WindowInsets.ime.getBottom(density) > 0
+    val focusManager = LocalFocusManager.current
+    var rateFocused by remember { mutableStateOf(false) }
+    var imeWasVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(imeVisible, rateFocused) {
+        if (imeVisible) {
+            imeWasVisible = true
+        } else if (imeWasVisible && rateFocused) {
+            imeWasVisible = false
+            focusManager.clearFocus()
+        } else if (!imeVisible) {
+            imeWasVisible = false
+        }
+    }
     val differentCurrencies =
         fromCurrency != null && toCurrency != null && fromCurrency != toCurrency
     Row(
@@ -1890,9 +1984,15 @@ private fun TransferRateRow(
                             color = scheme.onSurface,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         ),
-                        cursorBrush = SolidColor(scheme.primary),
+                        cursorBrush = if (rateFocused && imeVisible) {
+                            SolidColor(scheme.primary)
+                        } else {
+                            SolidColor(Color.Transparent)
+                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.width(62.dp),
+                        modifier = Modifier
+                            .width(62.dp)
+                            .onFocusChanged { rateFocused = it.isFocused },
                         decorationBox = { inner ->
                             Box(
                                 modifier = Modifier

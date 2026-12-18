@@ -630,14 +630,6 @@ private fun RecurringDialog(
                     accentContainer = amountAccent.first,
                     accentContent = amountAccent.second,
                 )
-                TalexTextField(
-                    value = form.description,
-                    onValueChange = onDescriptionChange,
-                    label = stringResource(R.string.entry_description_label),
-                    singleLine = true,
-                    isError = form.error == AppError.DESCRIPTION_REQUIRED,
-                    modifier = Modifier.fillMaxWidth(),
-                )
                 TalexPickerField(
                     label = stringResource(R.string.entry_account_label),
                     value = selectedAccount?.let { it.name + " (" + it.currency.value + ")" }
@@ -661,6 +653,14 @@ private fun RecurringDialog(
                     value = form.anchorDate.toString(),
                     options = emptyList(),
                     onClick = { showDatePicker = true },
+                )
+                TalexTextField(
+                    value = form.description,
+                    onValueChange = onDescriptionChange,
+                    label = stringResource(R.string.entry_description_label),
+                    singleLine = true,
+                    isError = form.error == AppError.DESCRIPTION_REQUIRED,
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 TalexSegmentedGroup {
                     SegmentedSwitchItem(
