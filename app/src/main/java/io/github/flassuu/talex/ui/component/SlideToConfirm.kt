@@ -114,11 +114,12 @@ fun SlideToConfirm(
                     val edgePx = SlideEdge.toPx()
                     val thumbPx = SlideThumb.toPx()
                     val travel = (size.width - thumbPx - edgePx * 2f).coerceAtLeast(1f)
-                    val fillWidth = edgePx + thumbPx + travel * p + edgePx * p * p * p
+                    val fillWidth = thumbPx + travel * p
                     drawRoundRect(
-                        color = scheme.errorContainer.copy(alpha = 0.55f),
-                        size = Size(fillWidth.coerceAtMost(size.width), size.height),
-                        cornerRadius = CornerRadius(size.height / 2f),
+                        color = scheme.errorContainer,
+                        topLeft = androidx.compose.ui.geometry.Offset(edgePx, edgePx),
+                        size = Size(fillWidth, thumbPx),
+                        cornerRadius = CornerRadius(thumbPx / 2f),
                     )
                 }
             }
@@ -198,7 +199,11 @@ fun SlideToConfirm(
         )
 
         val thumbProgress = progress.value.coerceIn(0f, 1f)
-        val thumbFillWidth = { width: Float -> width * thumbProgress }
+        val thumbColor = androidx.compose.ui.graphics.lerp(
+            scheme.surfaceContainerHigh,
+            scheme.error,
+            thumbProgress,
+        )
         val iconTint = androidx.compose.ui.graphics.lerp(
             scheme.onSurfaceVariant,
             scheme.onError,
@@ -216,15 +221,7 @@ fun SlideToConfirm(
                 }
                 .size(SlideThumb)
                 .clip(CircleShape)
-                .background(scheme.surfaceContainerHigh)
-                .drawBehind {
-                    if (thumbProgress > 0f) {
-                        drawRect(
-                            color = scheme.error,
-                            size = Size(thumbFillWidth(size.width), size.height),
-                        )
-                    }
-                },
+                .background(thumbColor),
             contentAlignment = Alignment.Center,
         ) {
             AnimatedContent(

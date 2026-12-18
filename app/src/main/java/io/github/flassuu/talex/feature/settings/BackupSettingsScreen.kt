@@ -57,10 +57,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -470,14 +473,14 @@ private fun DangerZoneDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.error,
+                        color = MaterialTheme.colorScheme.errorContainer,
                         modifier = Modifier.size(40.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Outlined.WarningAmber,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onError,
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier.size(22.dp),
                             )
                         }
@@ -587,22 +590,21 @@ private fun HoldToDeleteButton(
     } else {
         scheme.onSurfaceVariant.copy(alpha = 0.6f)
     }
-    val containerColor = androidx.compose.ui.graphics.lerp(
-        baseContainer,
-        scheme.errorContainer,
-        fraction,
-    )
-    val contentColor = androidx.compose.ui.graphics.lerp(
-        baseContent,
-        scheme.onErrorContainer,
-        fraction,
-    )
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(56.dp)
             .clip(shape)
-            .background(containerColor)
+            .background(baseContainer)
+            .drawBehind {
+                if (fraction > 0f) {
+                    drawRoundRect(
+                        color = scheme.errorContainer,
+                        size = Size(size.width * fraction, size.height),
+                        cornerRadius = CornerRadius(size.height / 2f),
+                    )
+                }
+            }
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
                 detectTapGestures(
@@ -619,15 +621,48 @@ private fun HoldToDeleteButton(
             Icon(
                 imageVector = Icons.Outlined.WarningAmber,
                 contentDescription = null,
-                tint = contentColor,
+                tint = baseContent,
                 modifier = Modifier.size(20.dp),
             )
             Text(
                 text = label,
-                color = contentColor,
+                color = baseContent,
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(start = 8.dp),
             )
+        }
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clearAndSetSemantics { }
+                .drawWithContent {
+                    if (fraction > 0f) {
+                        clipRect(
+                            left = 0f,
+                            top = 0f,
+                            right = size.width * fraction,
+                            bottom = size.height,
+                        ) {
+                            this@drawWithContent.drawContent()
+                        }
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Outlined.WarningAmber,
+                    contentDescription = null,
+                    tint = scheme.onErrorContainer,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = label,
+                    color = scheme.onErrorContainer,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
         }
     }
 }
