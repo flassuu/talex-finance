@@ -136,6 +136,47 @@ interface EntryDao {
     @Query("SELECT * FROM entries WHERE deleted_at IS NULL ORDER BY date DESC, id DESC")
     suspend fun getAllWithLines(): List<EntryWithLines>
 
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM entries
+        WHERE deleted_at IS NULL
+          AND (:beforeDate IS NULL OR date < :beforeDate OR (date = :beforeDate AND id < :beforeId))
+        ORDER BY date DESC, id DESC
+        LIMIT :limit
+        """,
+    )
+    suspend fun getPageWithLinesDesc(
+        beforeDate: String?,
+        beforeId: String?,
+        limit: Int,
+    ): List<EntryWithLines>
+
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM entries
+        WHERE deleted_at IS NULL
+          AND (:afterDate IS NULL OR date > :afterDate OR (date = :afterDate AND id > :afterId))
+        ORDER BY date ASC, id ASC
+        LIMIT :limit
+        """,
+    )
+    suspend fun getPageWithLinesAsc(
+        afterDate: String?,
+        afterId: String?,
+        limit: Int,
+    ): List<EntryWithLines>
+
+    @Query(
+        """
+        SELECT (SELECT COUNT(*) FROM entries) AS count,
+               (SELECT COALESCE(MAX(updated_at), 0) FROM entries) AS updatedAt,
+               (SELECT COUNT(*) FROM entry_labels) AS labelLinkCount
+        """,
+    )
+    fun observeVersion(): Flow<EntryVersion>
+
     @Query("SELECT * FROM entries WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): EntryEntity?
 
@@ -293,6 +334,15 @@ interface LabelDao {
         """,
     )
     suspend fun allEntryLabels(): List<EntryLabelName>
+
+    @Query(
+        """
+        SELECT et.entry_id AS entry_id, t.name AS name FROM entry_labels et
+        INNER JOIN labels t ON t.id = et.label_id
+        WHERE et.entry_id IN (:entryIds)
+        """,
+    )
+    suspend fun entryLabelsFor(entryIds: List<String>): List<EntryLabelName>
 
     @Query(
         """

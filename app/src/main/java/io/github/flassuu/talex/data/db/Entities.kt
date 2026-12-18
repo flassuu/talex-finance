@@ -149,6 +149,13 @@ data class EntryWithLines(
     @Relation(parentColumn = "id", entityColumn = "entry_id") val lines: List<EntryLineEntity>,
 )
 
+/** Lightweight invalidation token for the paged transaction list. */
+data class EntryVersion(
+    val count: Int,
+    val updatedAt: Long,
+    val labelLinkCount: Int,
+)
+
 @Entity(tableName = "transfer_groups")
 data class TransferGroupEntity(
     @PrimaryKey val id: String,

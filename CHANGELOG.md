@@ -8,6 +8,7 @@ All notable changes to Talex are documented here. The format follows
 
 ### Changed
 
+- The Transactions screen loads entries in keyset-paged chunks of 40 on scroll, fetching labels only for loaded page ids; short filtered pages auto-fill from the next pages and non-date sorts fall back to one complete ordered load.
 - The calculator above dialogs now uses the same opaque `surfaceContainerHigh` panel as the regular overlay, and the dialog lifts by the covered part of its height while the calculator is open so the form stays visible.
 - Accounts: the Total balance choose action is a circular tonal eye icon button, the screen uses the standard top content padding, and account-type subtotals convert mixed currencies into the base currency instead of disappearing. The Assets net worth card now uses the same gradient `BalanceHeroCard` as the Accounts Total balance hero.
 - Budgets and Category Reports use the always-visible Overview month stepper with the year/month grid picker; future months stay disabled.

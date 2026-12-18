@@ -90,6 +90,25 @@ interface EntryRepository {
     /** Entries with their split lines, for reporting and the overview. */
     fun observeAllWithLines(): Flow<List<Entry>>
 
+    /**
+     * One keyset page of non-deleted entries for the transaction list, ordered
+     * by date and id. `beforeDate`/`beforeId` are the last item of the previous
+     * descending page; `afterDate`/`afterId` (passed as the same pair) continue
+     * an ascending page.
+     */
+    suspend fun getTransactionPage(
+        cursorDate: String?,
+        cursorId: String?,
+        limit: Int,
+        ascending: Boolean,
+    ): List<Entry> = emptyList()
+
+    /** Label names keyed by entry id, fetched only for the loaded page ids. */
+    suspend fun labelsForEntries(entryIds: List<String>): Map<String, List<String>> = emptyMap()
+
+    /** Emits when entries or their label links change, to reset paged loading. */
+    fun observeEntryVersion(): Flow<Long> = flowOf(0L)
+
     suspend fun get(id: String): Entry?
 
     suspend fun create(input: EntryInput): Outcome<Entry>

@@ -785,6 +785,10 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
 ### 8.4 Transactions, Accounts, Budgets, Goals, Assets and Analytics
 
 - **Transactions (`EntriesScreen`):**
+  - Transactions load in pages of 40 in date order; a footer spinner loads the
+    next page when it scrolls into view (and auto-fills short filtered pages),
+    so the full history is never loaded into memory at once. Other sort orders
+    load the complete set once to keep the global order correct.
   - Expandable/frosted search and filter bar in the top app bar (search query +
     time, type, account, category, label and order pills, with Order last).
     Active pills and the selected row in a filter sheet use a muted primary

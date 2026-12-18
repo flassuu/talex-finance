@@ -1117,6 +1117,37 @@ class EntryRepositoryImpl @Inject constructor(
             .catch { emit(emptyList()) }
     }
 
+    override suspend fun getTransactionPage(
+        cursorDate: String?,
+        cursorId: String?,
+        limit: Int,
+        ascending: Boolean,
+    ): List<Entry> {
+        val database = provider.get() ?: return emptyList()
+        val rows = if (ascending) {
+            database.entryDao().getPageWithLinesAsc(cursorDate, cursorId, limit)
+        } else {
+            database.entryDao().getPageWithLinesDesc(cursorDate, cursorId, limit)
+        }
+        return rows.map { it.toDomain() }
+    }
+
+    override suspend fun labelsForEntries(entryIds: List<String>): Map<String, List<String>> {
+        if (entryIds.isEmpty()) return emptyMap()
+        val database = provider.get() ?: return emptyMap()
+        return database.labelDao().entryLabelsFor(entryIds)
+            .groupBy({ it.entryId }, { it.name })
+    }
+
+    override fun observeEntryVersion(): Flow<Long> {
+        val database = provider.get() ?: return flowOf(0L)
+        return database.entryDao().observeVersion()
+            .map { version ->
+                version.updatedAt * 31 + version.count * 7 + version.labelLinkCount.toLong()
+            }
+            .catch { emit(0L) }
+    }
+
     override suspend fun get(id: String): Entry? {
         val database = provider.get() ?: return null
         val entity = database.entryDao().getById(id) ?: return null

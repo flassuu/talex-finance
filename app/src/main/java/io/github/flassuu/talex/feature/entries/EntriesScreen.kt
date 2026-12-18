@@ -53,6 +53,7 @@ import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
@@ -129,11 +130,18 @@ import io.github.flassuu.talex.ui.component.entryTypeLabel
 import io.github.flassuu.talex.ui.component.amountSemantics
 import io.github.flassuu.talex.ui.component.formatMoney
 import io.github.flassuu.talex.ui.component.segmentShape
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -143,16 +151,17 @@ import java.util.Locale
 import javax.inject.Inject
 
 private const val SORT_SCREEN = "transactions"
+private const val PAGE_SIZE = 40
 
 enum class TransactionPeriod { ALL, THIS_WEEK, THIS_MONTH, THIS_YEAR, CUSTOM, SINGLE_DAY }
 
 @HiltViewModel
 class EntriesViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    entryRepository: EntryRepository,
+    private val entryRepository: EntryRepository,
     accountRepository: AccountRepository,
     categoryRepository: CategoryRepository,
-    labelRepository: LabelRepository,
+    private val labelRepository: LabelRepository,
     colorPreferences: CategoryColorPreferences,
     private val sortPreferences: SortPreferences,
     settingsRepository: SettingsRepository,
@@ -196,6 +205,8 @@ class EntriesViewModel @Inject constructor(
         val selectedCategoryIds: Set<String> = emptySet(),
         val selectedAccountIds: Set<String> = emptySet(),
         val selectedLabelNames: Set<String> = emptySet(),
+        val hasMore: Boolean = false,
+        val loading: Boolean = true,
     )
 
     private data class Controls(
@@ -281,27 +292,120 @@ class EntriesViewModel @Inject constructor(
         Inputs(controls, filters, overrides, env)
     }
 
-    private val entriesWithLabels = combine(
-        entryRepository.observeAllWithLines(),
-        entryRepository.observeLabelsByEntry(),
-        labelRepository.observeLabels(),
-    ) { entries, labels, allLabels ->
-        Triple(
-            entries,
-            labels,
-            allLabels.map { it.name }.sortedWith(localeCollator()),
-        )
+    private data class PagedData(
+        val entries: List<Entry> = emptyList(),
+        val labelsByEntry: Map<String, List<String>> = emptyMap(),
+        val hasMore: Boolean = false,
+        val loading: Boolean = true,
+    )
+
+    private val paged = MutableStateFlow(PagedData())
+    private var pagingJob: Job? = null
+    private var pagingGeneration = 0
+
+    init {
+        viewModelScope.launch {
+            combine(
+                sort,
+                entryRepository.observeEntryVersion(),
+                labelRepository.observeLabels(),
+            ) { currentSort, _, _ -> currentSort }
+                .collectLatest { currentSort -> resetPaging(currentSort) }
+        }
+    }
+
+    private fun resetPaging(currentSort: TransactionSort) {
+        pagingGeneration += 1
+        val generation = pagingGeneration
+        pagingJob?.cancel()
+        paged.value = PagedData(loading = true)
+        pagingJob = viewModelScope.launch {
+            loadPage(generation, currentSort, reset = true)
+        }
+    }
+
+    /** Loads the next scroll page of transactions, or one full pass for global sorts. */
+    fun loadMore() {
+        val currentSort = sort.value
+        if (currentSort != TransactionSort.DATE_DESC && currentSort != TransactionSort.DATE_ASC) return
+        val current = paged.value
+        if (current.loading || !current.hasMore) return
+        val generation = pagingGeneration
+        paged.value = current.copy(loading = true)
+        pagingJob = viewModelScope.launch {
+            loadPage(generation, currentSort, reset = false)
+        }
+    }
+
+    private suspend fun loadPage(
+        generation: Int,
+        currentSort: TransactionSort,
+        reset: Boolean,
+    ) {
+        try {
+            if (currentSort != TransactionSort.DATE_DESC && currentSort != TransactionSort.DATE_ASC) {
+                // Amount/type/account/category/label sorts need a global order, so
+                // they load the whole set once instead of date-ordered pages.
+                val all = entryRepository.observeAllWithLines().first()
+                if (generation != pagingGeneration) return
+                val labels = mutableMapOf<String, List<String>>()
+                all.map { it.id }.chunked(800).forEach { ids ->
+                    labels += entryRepository.labelsForEntries(ids)
+                }
+                if (generation != pagingGeneration) return
+                paged.value = PagedData(
+                    entries = all,
+                    labelsByEntry = labels,
+                    hasMore = false,
+                    loading = false,
+                )
+                return
+            }
+            val current = paged.value
+            val cursor = if (reset) null else current.entries.lastOrNull()
+            val page = entryRepository.getTransactionPage(
+                cursorDate = cursor?.date?.toString(),
+                cursorId = cursor?.id,
+                limit = PAGE_SIZE,
+                ascending = currentSort == TransactionSort.DATE_ASC,
+            )
+            if (generation != pagingGeneration) return
+            val labels = if (page.isEmpty()) {
+                emptyMap()
+            } else {
+                entryRepository.labelsForEntries(page.map { it.id })
+            }
+            if (generation != pagingGeneration) return
+            val entries = if (reset) page else current.entries + page
+            val labelsByEntry = if (reset) labels else current.labelsByEntry + labels
+            paged.value = PagedData(
+                entries = entries,
+                labelsByEntry = labelsByEntry,
+                hasMore = page.size == PAGE_SIZE,
+                loading = false,
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            if (generation == pagingGeneration) {
+                paged.update { it.copy(loading = false, hasMore = false) }
+            }
+        }
+    }
+
+    private val allLabelsFlow = labelRepository.observeLabels().map { labels ->
+        labels.map { it.name }.sortedWith(localeCollator())
     }
 
     val uiState: StateFlow<UiState> = combine(
-        entriesWithLabels,
+        paged,
         accountRepository.observeAccounts(),
         categoryRepository.observeCategories(),
         inputs,
-    ) { entryData, accounts, categories, inputs ->
-        val entries = entryData.first
-        val labelsByEntry = entryData.second
-        val allLabels = entryData.third
+        allLabelsFlow,
+    ) { pagedData, accounts, categories, inputs, allLabels ->
+        val entries = pagedData.entries
+        val labelsByEntry = pagedData.labelsByEntry
         val (currentSort, currentQuery) = inputs.controls
         val currentFilters = inputs.filters
         val overrides = inputs.overrides
@@ -412,6 +516,8 @@ class EntriesViewModel @Inject constructor(
             selectedCategoryIds = currentFilters.categoryIds,
             selectedAccountIds = currentFilters.accountIds,
             selectedLabelNames = currentFilters.labelNames,
+            hasMore = pagedData.hasMore,
+            loading = pagedData.loading,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
@@ -526,7 +632,21 @@ fun TransactionsScreen(
                     onLabelSelection = viewModel::setLabelSelection,
                 )
             }
-            if (state.entries.isEmpty()) {
+            val loadingOrMore = state.loading || state.hasMore
+            if (state.entries.isEmpty() && loadingOrMore) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(28.dp),
+                        strokeWidth = 3.dp,
+                    )
+                    LaunchedEffect(state.loading, state.hasMore) {
+                        if (state.hasMore && !state.loading) viewModel.loadMore()
+                    }
+                }
+            } else if (state.entries.isEmpty()) {
                 Box(
                     modifier = Modifier.fillMaxSize().padding(24.dp),
                     contentAlignment = Alignment.Center,
@@ -637,8 +757,39 @@ fun TransactionsScreen(
                             )
                         }
                     }
+                    if (loadingOrMore) {
+                        item(key = "load-more") {
+                            LoadMoreFooter(
+                                loading = state.loading,
+                                hasMore = state.hasMore,
+                                onLoadMore = viewModel::loadMore,
+                            )
+                        }
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun LoadMoreFooter(
+    loading: Boolean,
+    hasMore: Boolean,
+    onLoadMore: () -> Unit,
+) {
+    LaunchedEffect(loading, hasMore) {
+        if (hasMore && !loading) onLoadMore()
+    }
+    Box(
+        modifier = Modifier.fillMaxWidth().height(56.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(22.dp),
+                strokeWidth = 2.dp,
+            )
         }
     }
 }
