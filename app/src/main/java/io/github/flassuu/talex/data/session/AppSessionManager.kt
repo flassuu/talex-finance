@@ -61,6 +61,14 @@ class AppSessionManager @Inject constructor(
 
     init {
         recoverInterruptedRekey()
+        // Skip passphrase is a demo-only convenience now. Remove any leftover
+        // preference/key from real profiles that had it enabled before.
+        if (!demoStore.hasProfile() &&
+            (SecurityPreferences.isSkipPassphraseEnabled(context) || skipPassphraseStore.hasStoredKey())
+        ) {
+            skipPassphraseStore.clear()
+            SecurityPreferences.setSkipPassphraseEnabled(context, false)
+        }
         _state.value = if (fileStore.hasMetadata()) LockState.LOCKED else LockState.NOT_INITIALIZED
     }
 
@@ -75,6 +83,9 @@ class AppSessionManager @Inject constructor(
             fileStore.writeMetadata(metadata)
             try {
                 openInto(key)
+                if (SecurityPreferences.isBiometricEnabled(context) && biometricKeyStore.isAvailable()) {
+                    biometricKeyStore.store(key.copyOf())
+                }
                 if (isSkipPassphraseEnabled()) skipPassphraseStore.store(key.copyOf())
             } catch (t: Throwable) {
                 fileStore.deleteMetadata()
@@ -95,10 +106,7 @@ class AppSessionManager @Inject constructor(
             val key = keyDeriver.derive(passphrase, metadata)
             openInto(key)
             confirmRekey()
-            if (SecurityPreferences.isBiometricEnabled(context) &&
-                biometricKeyStore.isAvailable() &&
-                !biometricKeyStore.hasStoredKey()
-            ) {
+            if (SecurityPreferences.isBiometricEnabled(context) && biometricKeyStore.isAvailable()) {
                 biometricKeyStore.store(key.copyOf())
             }
             if (isSkipPassphraseEnabled()) skipPassphraseStore.store(key.copyOf())
@@ -113,9 +121,11 @@ class AppSessionManager @Inject constructor(
 
     suspend fun unlockWithKey(key: ByteArray): Outcome<Unit> = withContext(Dispatchers.Default) {
         try {
-            openInto(key)
+            // Keep a private copy: callers wipe their source array right after.
+            val sessionKey = key.copyOf()
+            openInto(sessionKey)
             confirmRekey()
-            if (isSkipPassphraseEnabled()) skipPassphraseStore.store(key.copyOf())
+            if (isSkipPassphraseEnabled()) skipPassphraseStore.store(sessionKey.copyOf())
             _state.value = LockState.UNLOCKED
             Outcome.Success(Unit)
         } catch (t: Throwable) {
@@ -123,7 +133,8 @@ class AppSessionManager @Inject constructor(
         }
     }
 
-    fun isSkipPassphraseEnabled(): Boolean = SecurityPreferences.isSkipPassphraseEnabled(context)
+    /** Demo profiles have no user passphrase, so they always skip it. */
+    fun isSkipPassphraseEnabled(): Boolean = demoStore.hasProfile()
 
     fun hasStoredSkipKey(): Boolean = skipPassphraseStore.hasStoredKey()
 
@@ -191,6 +202,11 @@ class AppSessionManager @Inject constructor(
 
     fun decryptBiometricKey(): ByteArray? = biometricKeyStore.decryptStoredKey()
 
+    /** Drops a wrapped key that no longer decrypts; the next passphrase unlock re-wraps it. */
+    fun clearStoredBiometricKey() {
+        biometricKeyStore.clear()
+    }
+
     fun disableBiometric() {
         biometricKeyStore.clear()
         SecurityPreferences.setBiometricEnabled(context, false)
@@ -241,7 +257,11 @@ class AppSessionManager @Inject constructor(
                 fileStore.rekeyOldMetadataFile.delete()
                 if (restoreBiometric) biometricKeyStore.store(keyToOpen.copyOf())
                 if (isSkipPassphraseEnabled()) skipPassphraseStore.store(keyToOpen.copyOf())
-                if (clearDemoOnSuccess) demoStore.clear()
+                if (clearDemoOnSuccess) {
+                    demoStore.clear()
+                    skipPassphraseStore.clear()
+                    SecurityPreferences.setSkipPassphraseEnabled(context, false)
+                }
                 // Locking proves the new passphrase and rebinds every data flow.
                 lock()
                 Outcome.Success(Unit)

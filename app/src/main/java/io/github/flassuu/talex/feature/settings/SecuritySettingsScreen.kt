@@ -113,19 +113,6 @@ fun SecuritySettingsScreen(
                 }
             }
 
-            if (!state.isDemo) {
-                TalexSegmentedGroup {
-                    SegmentedSwitchItem(
-                        title = stringResource(R.string.settings_skip_passphrase),
-                        subtitle = stringResource(R.string.settings_skip_passphrase_hint),
-                        checked = state.skipPassphrase,
-                        onCheckedChange = viewModel::setSkipPassphrase,
-                        index = 0,
-                        count = 1,
-                    )
-                }
-            }
-
             if (state.biometricAvailable) {
                 TalexSegmentedGroup {
                     SegmentedSwitchItem(

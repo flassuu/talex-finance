@@ -129,13 +129,15 @@ class UnlockViewModel @Inject constructor(
             _uiState.update { it.copy(busy = true, error = null) }
             val key = withContext(Dispatchers.Default) { session.decryptBiometricKey() }
             if (key == null) {
-                session.disableBiometric()
+                session.clearStoredBiometricKey()
                 _uiState.update {
                     it.copy(busy = false, error = AppError.BIOMETRIC_FAILED, biometricEnrolled = false)
                 }
                 return@launch
             }
-            if (session.unlockWithKey(key) is Outcome.Failure) {
+            val result = session.unlockWithKey(key)
+            key.fill(0)
+            if (result is Outcome.Failure) {
                 _uiState.update { it.copy(busy = false, error = AppError.BIOMETRIC_FAILED) }
             }
         }
