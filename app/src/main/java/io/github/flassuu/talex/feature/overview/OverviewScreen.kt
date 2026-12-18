@@ -17,6 +17,7 @@ import io.github.flassuu.talex.data.preferences.CategoryColorPreferences
 import io.github.flassuu.talex.core.appearance.SeedColor
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.zIndex
@@ -898,12 +899,8 @@ private fun OverviewTopBar(
 ) {
     val p = progress.coerceIn(0f, 1f)
     val dummyFocus = remember { FocusRequester() }
-    var capsuleExpanded by remember { mutableStateOf(false) }
-    val menuAlpha by animateFloatAsState(
-        targetValue = if (capsuleExpanded) 0f else 1f,
-        animationSpec = tween(durationMillis = 140),
-        label = "overviewMenuFade",
-    )
+    val density = LocalDensity.current
+    var capsuleWidth by remember { mutableStateOf(48.dp) }
     Surface(color = MaterialTheme.colorScheme.surface) {
         Box(
             modifier = Modifier
@@ -917,6 +914,7 @@ private fun OverviewTopBar(
                     .padding(horizontal = 16.dp),
             ) {
                 val total = maxWidth
+                val maxTitleWidth = (total - capsuleWidth - 56.dp).coerceAtLeast(0.dp)
                 Text(
                     text = title,
                     style = MaterialTheme.typography.headlineMedium,
@@ -924,22 +922,19 @@ private fun OverviewTopBar(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .align(Alignment.CenterStart)
-                        .graphicsLayer {
-                            alpha = (1f - p * 2f).coerceIn(0f, 1f) * menuAlpha
-                        },
+                        .width(maxTitleWidth)
+                        .graphicsLayer { alpha = (1f - p * 2f).coerceIn(0f, 1f) },
                 )
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .offset(x = lerpDp(0.dp, total, p))
+                        .onSizeChanged { capsuleWidth = with(density) { it.width.toDp() } }
                         .graphicsLayer {
                             alpha = (1f - p * 1.6f).coerceIn(0f, 1f)
                         },
                 ) {
-                    TalexActionsCapsule(
-                        actions = capsuleActions,
-                        onExpandedChange = { capsuleExpanded = it },
-                    )
+                    TalexActionsCapsule(actions = capsuleActions)
                 }
                 TalexSearchBar(
                     query = "",
@@ -948,12 +943,11 @@ private fun OverviewTopBar(
                     expanded = false,
                     progress = p,
                     collapsedBackground = false,
-                    onClickCollapsed = if (capsuleExpanded) null else onSearchClick,
+                    onClickCollapsed = onSearchClick,
                     modifier = Modifier
                         .align(Alignment.CenterStart)
-                        .offset(x = lerpDp(total - 100.dp, 0.dp, p))
-                        .width(lerpDp(48.dp, total, p))
-                        .graphicsLayer { alpha = menuAlpha },
+                        .offset(x = lerpDp(total - capsuleWidth - 52.dp, 0.dp, p))
+                        .width(lerpDp(48.dp, total, p)),
                 )
             }
         }
