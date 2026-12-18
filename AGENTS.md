@@ -9,18 +9,20 @@ schema are implemented.
 
 ## Current state
 
-- Phases 0-9 are complete (0.9.3). Phase 8 added the dedicated Insights feed,
+- Phases 0-9 are complete (0.9.4). Phase 8 added the dedicated Insights feed,
   three navigation zones and the settings depth. Phase 9 added the customizable
   Overview blocks, screen transitions and predictive back, category icons, full
   sorting, the quick-add fan, the full-fidelity CSV dataset set, delete-all-data
   and the German translation. 0.9.1 rebuilt the dock gesture around one state
   machine and the fan around lifted tiles, and redesigned Backup and restore
   with a slide-to-confirm wipe and one settings export file (ADR-0050 to
-  ADR-0056). 0.9.3 unifies money-form field order and adds the calculator to
+  ADR-0056). 0.9.3 unified money-form field order and added the calculator to
   dialogs, a shared month stepper, the compact balance hero, rate-backed
   currency pickers, a hold-to-confirm wipe dialog, a combined goals CSV and
-  scroll-paged transactions (ADR-0064 to ADR-0066). 0.9.3 was built on
-  2026-12-18.
+  scroll-paged transactions (ADR-0064 to ADR-0066). 0.9.4 refined the transfer
+  rate strip and form order, delayed the loading fade, made skip passphrase
+  demo-only and repaired biometric unlock (ADR-0067, ADR-0068). 0.9.4 was built
+  on 2026-12-18.
 - One `:app` module: Kotlin 2.2.20, Compose, Room 2.8.5 over SQLCipher 4.20.0,
   Argon2id via `argon2kt`, Hilt. Versions live in `gradle/libs.versions.toml`.
 - Schema v8 includes accounts, entries, categories, labels, settings, transfers,

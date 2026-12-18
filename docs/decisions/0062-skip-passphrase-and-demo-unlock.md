@@ -1,6 +1,6 @@
 # ADR-0062 – Skip passphrase setting and demo auto-unlock
 
-- **Status:** Accepted
+- **Status:** Accepted; skip-passphrase setting superseded by ADR-0067
 - **Date:** 2026-12-17
 - **Deciders:** project owner
 - **Related questions:** none open

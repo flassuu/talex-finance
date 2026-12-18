@@ -1,6 +1,6 @@
 # ADR-0065 – Danger zone dialog with press-and-hold confirmation
 
-- **Status:** Accepted
+- **Status:** Accepted; interaction details refined in 0.9.4 (ux.md 8.6)
 - **Date:** 2026-12-18
 - **Deciders:** project owner
 - **Related questions:** none open

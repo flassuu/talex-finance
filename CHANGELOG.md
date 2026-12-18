@@ -6,6 +6,27 @@ All notable changes to Talex are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-18
+
+### Added
+
+- The transfer editor gains a full-width rate strip with an auto-filled editable rate, linked or independent amounts, expense/income badge colours when unlinked, account balances in both pickers, and saved payee and labels (ADR-0068).
+- The refund picker shows the description on the left, the amount in the centre and the date on the right; `Refund for` sits above the account field renamed `To account`.
+- Initial loading surfaces stay invisible for 0.5 s and then fade in over 0.5 s, so screens never flash empty states; Overview search morphs its magnifier into a rotating close button that closes the field and keyboard, and opening search from Overview highlights the Transactions tab.
+- The split total becomes a normal non-clickable `Total amount` amount card, and the danger-zone progress fill matches the round thumb with a horizontally filling hold button whose two-tone text stays readable (ADR-0065).
+- Danger-zone badge uses `errorContainer`; the Confirm haptic plays when a slide completes.
+
+### Changed
+
+- Description moves below Date on entry, transfer and recurring forms; the unsaved-changes dialog appears only for entered content and puts Cancel on the left (ADR-0064, ADR-0068).
+- The Overview action capsule expands leftwards, moves the search icon with it and keeps the title fixed with an ellipsis when space runs out.
+
+### Fixed
+
+- Skip passphrase is removed from Security and is demo-only; stale skip keys on real profiles are cleared on launch so enabling it can no longer crash or block loading (ADR-0067).
+- Biometric unlock copies the session key instead of wiping it after a key unlock, refreshes the wrapped biometric key on setup and every passphrase unlock, and discards a stale wrapped key without disabling the setting (ADR-0067).
+- The calculator in dialogs uses the opaque panel and lifts the dialog out of its way; the transfer rate cursor disappears with the keyboard; and the Accounts top spacing and compact balance hero stay aligned.
+
 ## [0.9.3] - 2026-12-18
 
 ### Added

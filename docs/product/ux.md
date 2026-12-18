@@ -519,14 +519,18 @@ visual hierarchy (D-043):
    16 dp rounded boxes): previous/next month buttons and a centred month button.
    Tapping the month opens a month picker dialog with a year stepper and a
    3-column month grid; future months are disabled and the selected month uses
-   the muted primary tint.
+   the muted primary tint. Opening the action capsule expands it leftwards and
+   pushes the search icon left with it; the Overview title stays in place and
+   truncates with an ellipsis when the actions reach it.
    - **Search morph:** tapping the magnifier fades and scales the Overview content
      away and stretches the magnifier into a full-width search pill on the top bar
      (the action capsule fades and slides out), then opens Transactions in search
-     with the keyboard up.
+     with the keyboard up and the Transactions tab highlighted in the dock.
    - Transactions applies the same morph in place: the pill stretches from the
      magnifier while the Sort button travels left with it and stops at the same
-     16 dp content inset, keeping the bar balanced.
+     16 dp content inset, keeping the bar balanced. As the pill opens, its
+     magnifier rotates into a close button; tapping it clears the query, closes
+     the field and hides the keyboard.
 2. **Insights entry point:** alerts, advice, motivation and forecasts live on a
    dedicated **Insights** screen reached from the dock or the FAB menu. The
    Overview stays a pure capital dashboard and no longer renders a banner or an
@@ -678,8 +682,10 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
      `RoundedCornerShape(16.dp)` `surfaceContainer` row.
    - **Account, category and date** open bottom-sheet pickers; the date adds
      previous and next arrows in separate square shapes.
-   - **Description** is multiline and sits above the account; **Payee**, the tag
-     input and the split-line note use the same tonal input.
+   - **Description** is multiline and sits below the date; **Payee**, the label
+     input and the split-line note use the same tonal input. The split form's
+     total is a non-clickable `HeroAmountCard` labelled `Total amount`, shown
+     in the normal amount style without a grey overlay.
    - **Labels** sit under the add-label field, whose `+` is a square tonal
      button. While typing, existing labels appear in a floating autocomplete
      overlay anchored to the field (above it while the keyboard is open, below
@@ -688,19 +694,33 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
      immediately so it appears on Labels and in filters.
    - **Canonical field order (ADR-0064):** every money form starts with the
      amount — right after the type selector when one exists — before name,
-     description, account or category: transaction (type → amount →
-     description → account → category → date → payee → labels), budget (amount
-     → category), goal (amount → name → currency → target date), recurring
-     (type → amount → description → account → category → frequency → anchor
-     date → active), account create (amount → name → type → currency →
+     description, account or category: transaction (type → amount → account →
+     category → date → description → payee → labels), refund (type → amount →
+     Refund for → To account → date → description → payee → labels), transfer
+     (type → Amount sent → From account → rate strip → Amount received → To
+     account → date → description → payee → labels), budget (amount →
+     category), goal (amount → name → currency → target date), recurring
+     (type → amount → account → category → frequency → anchor date →
+     description → active), account create (amount → name → type → currency →
      switches → icon), valuation (amount → account → date), goal contribution
-     (amount → hint → date → note), adjust balance (amount), refund dialog
-     (amount) and the account-edit reference cash flow. Every amount opens the
-     shared calculator: primary amounts through `HeroAmountCard`, secondary
-     amounts (split lines, transfer destination, refund, reference cash flow)
-     through `TonalAmountField`; no amount field uses the system decimal
-     keyboard. The onboarding setup wizard is the only exception, as it runs
-     before the shell hosts the calculator.
+     (amount → hint → date → note), adjust balance (amount) and the
+     account-edit reference cash flow. Every amount opens the shared
+     calculator: primary amounts through `HeroAmountCard`, secondary amounts
+     (split lines, transfer destination, refund, reference cash flow) through
+     `TonalAmountField`; no amount field uses the system decimal keyboard. The
+     onboarding setup wizard is the only exception, as it runs before the shell
+     hosts the calculator.
+   - **Transfer rate strip:** both amount fields use `HeroAmountCard` sized
+     alike. Below the sent amount sit From account and the full-width strip
+     `| ⌄ [1 FROM = rate TO] ✕ |`; To account sits under the received amount.
+     The arrow links the amounts by the editable rate field (auto-filled from
+     stored rates when the accounts/date are chosen, then manually adjustable
+     only here); the cross unlinks them and gives the sent badge the expense
+     red and the received badge the income green, while the linked state keeps
+     both badges transfer violet. Changing either amount recalculates the other
+     when linked; same-currency transfers hide the rate window. Both account
+     pickers show account balances, and transfer payee and labels are saved on
+     both sides.
    - **Rate-backed currency pickers (ADR-0064):** the account-create and goal
      currency pickers offer only the base currency and currencies with a
      stored exchange rate (`pickableCurrencies`), with a hint pointing to
@@ -771,12 +791,14 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
   expressive biometric trigger button. Successful unlock plays `Feel.Confirm`; a
   wrong passphrase plays `Feel.Reject` and shakes the input horizontally with a
   damped spring.Respects full system bar and IME insets on API 26–35+.
-- **No-prompt profiles:** the demo profile never shows the unlock screen: it
-  opens directly on cold start and after any background timeout (a neutral
-  loading surface fills the brief decrypt gap). Real profiles with **Settings ▸
-  Security ▸ Skip passphrase** enabled also open straight into the app and do not
-  auto-lock; the wrapped key lives in the Android Keystore on the device
-  (ADR-0062).
+- **No-prompt profiles:** only the demo profile never shows the unlock screen:
+  it opens directly on cold start and after any background timeout (a neutral
+  loading surface fills the brief decrypt gap). Real profiles always require
+  the passphrase or biometric unlock; the `Skip passphrase` setting is gone,
+  and any stale skip key from earlier versions is cleared on launch. Biometric
+  unlock wraps the database key after setup and after every passphrase unlock,
+  so a rotated or stale wrapped key repairs itself, and the setting stays
+  enabled if a stale key has to be discarded (ADR-0062, ADR-0067).
 - **Onboarding wizard:** 4-step progressive card flow (`Passphrase -> Base
   Currency -> First Account -> Starter Categories`) with an animated segmented
   progress pill at the top and a prominent "Explore Demo Profile" card on step 0
@@ -784,6 +806,10 @@ Daily transaction entry is optimized for one-handed speed and tactile pleasure:
 
 ### 8.4 Transactions, Accounts, Budgets, Goals, Assets and Analytics
 
+- **Initial loading:** every data-backed screen keeps its loading surface
+  invisible for the first 0.5 s and then fades it in over 0.5 s, so fast reads
+  never flash an empty state or a spinner; the animation runs only on screen
+  open.
 - **Transactions (`EntriesScreen`):**
   - Transactions load in pages of 40 in date order; a footer spinner loads the
     next page when it scrolls into view (and auto-fills short filtered pages),
@@ -937,7 +963,7 @@ view:
          a label opens Transactions filtered to that label with the filter bar
          already open.
      - **Group 2 – Protection & Insights:**
-       - **Security & Privacy** (*Master passphrase, Biometric unlock, Auto-lock timeout, Skip passphrase, Hide amounts, Allow screenshots*) -> opens `SecuritySettingsScreen`.
+       - **Security & Privacy** (*Master passphrase, Biometric unlock, Auto-lock timeout, Hide amounts, Allow screenshots*) -> opens `SecuritySettingsScreen`.
        - **Alerts & Insights** (*Proactive signals and thresholds*) -> opens `InsightsSettingsScreen`.
        - **Backup & Portability** (*Encrypted `.talex` snapshot, Restore, CSV import/export*) -> opens `BackupSettingsScreen`.
      - **Group 3 – System:**
@@ -950,7 +976,7 @@ view:
      higher. The system back gesture returns to Settings on every settings
      sub-screen, account detail, goal detail, reports detail, base currency,
      entry form and transaction search; transaction search closes through the
-     system back handler.
+     system back handler or the rotating close button in the search pill.
    - Grouped into four labelled sections, in order: **Colors**, **Effects**,
      **Interface**, **Motion**, using the shared `SettingsSection` heading
      (`titleLarge`, `onSurface`) that every settings sub-screen uses.
@@ -1013,13 +1039,18 @@ same segmented style as the rest of Settings:
   and show an import report with skipped rows. A clear plaintext warning sits
   above the list.
 - **Danger zone:** a red tonal `Delete all data` button opens a dialog with a
-  warning badge, three slide-to-confirm rows and a press-and-hold confirmation
-  (ADR-0065, superseding ADR-0053). Opening the dialog plays a strong double
-  warning haptic. Releasing a slide in the middle springs the handle back to the
-  start; completing one plays `Feel.Confirm`. The final button reads
-  `Delete all data (Hold)` and fills over five seconds while held with rising
-  haptic intensity; releasing early resets it and the wipe runs only after the
-  fill completes. Closing the dialog clears all confirmations.
+  warning badge on `errorContainer`, three slide-to-confirm rows and a
+  press-and-hold confirmation (ADR-0065, superseding ADR-0053). Releasing a
+  slide in the middle springs the handle back to the start; completing one
+  plays `Feel.Confirm`. The red track fill sits inside the same height and
+  margins as the round handle and reaches its trailing edge; the handle itself
+  gains red saturation with progress instead of a partial fill. The final
+  button reads `Delete all data (Hold)` and shows a horizontal fill over five
+  seconds while held with rising haptic intensity; its icon and label switch
+  contrast exactly where the fill passes beneath them, so the text stays
+  readable over both backgrounds. Releasing early resets the timer and fill;
+  the wipe runs only after the fill completes, and closing the dialog clears
+  all confirmations.
 
 ### 8.7 Feedback and undo
 

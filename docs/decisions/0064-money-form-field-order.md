@@ -1,6 +1,6 @@
 # ADR-0064 – Canonical money-form field order and rate-backed currency pickers
 
-- **Status:** Accepted
+- **Status:** Accepted; field order extended by ADR-0068
 - **Date:** 2026-12-18
 - **Deciders:** project owner
 - **Related questions:** none open
